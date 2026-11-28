@@ -66,28 +66,19 @@ SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
 export SOURCE_DATE_EPOCH
 export SOURCE_GIT_HASH="$SHA"
 apt-get build-dep -y -qq . >/dev/null
+# OCHNA-D8: same rename in git dependencies (libcosmic, cosmic-files...): fetch them, rename in cargo's
+# checkouts; every later `cargo vendor`, ours or debian/rules', copies the renamed files with fresh checksums
+if [ -f Cargo.toml ]; then
+    cargo fetch >/dev/null 2>&1 || echo "desktop/build.sh: cargo fetch failed, git dependencies not renamed"
+    CHECKOUTS="${CARGO_HOME:-$HOME/.cargo}/git/checkouts"
+    if [ -d "$CHECKOUTS" ]; then
+        rename_ftl "$CHECKOUTS"
+        echo "desktop/build.sh: COSMIC left in git dependency ftl: $(rename_left "$CHECKOUTS")"
+    fi
+fi
 if [ -f justfile ] && grep -qE '^vendor' justfile; then
     just vendor >/dev/null
 fi
-# OCHNA-D8: same rename inside vendored crates; per-file checksums of changed crates are dropped so cargo accepts them
-if [ -f vendor.tar ]; then
-    mkdir ../vendor-x
-    tar -C ../vendor-x -pxf vendor.tar
-    crates="$(grep -rlIE --include='*.ftl' "$FTL_WORD" ../vendor-x/vendor 2>/dev/null | cut -d/ -f4 | sort -u || true)"
-    for crate in $crates; do
-        rename_ftl "../vendor-x/vendor/$crate"
-        sed -i -E 's/"files":\{[^}]*\}/"files":{}/' "../vendor-x/vendor/$crate/.cargo-checksum.json"
-        echo "desktop/build.sh: renamed in vendored crate $crate"
-    done
-    echo "desktop/build.sh: COSMIC left in vendored ftl: $(rename_left ../vendor-x/vendor)"
-    # OCHNA-D8: repack with the same top-level entries the justfile packed (some have no .cargo)
-    if [ -n "$crates" ]; then
-        (cd ../vendor-x && tar -pcf ../src/vendor.tar $(ls -A))
-    fi
-    rm -rf ../vendor-x
-fi
-# OCHNA-D8: vendor.tar is already made (and renamed); debian/rules must not vendor again in its clean step
-[ -f vendor.tar ] && export VENDOR=0
 dpkg-buildpackage -b -uc -us >/dev/null || die "dpkg-buildpackage $NAME"
 cd ..
 cp ./*.deb "$OUT"/ || die "no .deb produced for $NAME"
