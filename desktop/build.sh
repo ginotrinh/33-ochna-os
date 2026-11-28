@@ -86,6 +86,8 @@ if [ -f vendor.tar ]; then
     fi
     rm -rf ../vendor-x
 fi
+# OCHNA-D8: vendor.tar is already made (and renamed); debian/rules must not vendor again in its clean step
+[ -f vendor.tar ] && export VENDOR=0
 dpkg-buildpackage -b -uc -us >/dev/null || die "dpkg-buildpackage $NAME"
 cd ..
 cp ./*.deb "$OUT"/ || die "no .deb produced for $NAME"
