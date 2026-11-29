@@ -14,6 +14,9 @@ ARCH=amd64
 die() { echo "packaging/apt/build-repo.sh: $*" >&2; exit 1; }
 for t in apt-ftparchive gpg gpgv dpkg-deb gzip xz comm; do command -v "$t" >/dev/null || die "missing tool: $t"; done
 [ ! -e "$SITE" ] || die "$SITE exists"
+# OCHNA-U5: absolute paths, the script changes into the site directory
+[ -f "$PUB" ] || die "no public key $PUB"
+PUB="$(realpath "$PUB")"; DEBS="$(realpath "$DEBS")"
 SIGN_KEY="${SIGN_KEY:-$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="fpr"{print $10; exit}')}"
 [ -n "$SIGN_KEY" ] || die "no secret key in the gpg keyring"
 
