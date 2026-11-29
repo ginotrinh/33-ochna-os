@@ -251,3 +251,8 @@ Tra bằng `gh search repos` (`bindeb-pkg`, `kernel build actions deb`, `custom 
 - Bản vá `desktop/patches/cosmic-applets/0001-dock-running-glow.patch`: vạch sáng dài 70% icon (90% khi nhiều cửa sổ), màu nhấn mờ dần ra hai đầu; nền nút của app đang chạy có ánh màu nhấn đi lên từ đáy (35% độ đục khi focus, 60% mức đó khi không). Gradient iced: góc tính như CSS (`π` từ trên xuống, `π/2` từ trái sang), đọc ở `iced/core/src/angle.rs` của libcosmic `430f3d48`.
 - Không biên dịch thử ở máy anh (thiếu thư viện dev); kiểm bằng CI.
 - Image base run `46262613126` (desktop run `46260828969`): app đang chạy trên dock có nền sáng và vạch sáng (`build/c3-nm-connection-editor-dock.png`); GTK vẫn đạt, `button-layout` `close,minimize,maximize:` có sẵn nhờ `libglib2.0-bin`; quét COSMIC vẫn 0.
+
+## 2026-11-29 · OCHNA-D12 · bộ icon WhiteSur, dock kiểu kính
+
+- Anh hỏi bo tròn icon dock như macOS; dáng icon do bộ icon quyết định (cắt bo trong dock làm méo icon không vuông). Anh chọn WhiteSur làm mặc định (khác lựa chọn "icon hợp Windows" lúc lập SPEC). Gói `ochna-icons-whitesur` build từ `vinceliuice/WhiteSur-icon-theme` commit `73d8040d` (GPL-3.0, 2,146 sao, đẩy lần cuối 2026-09-10) bằng `install.sh -t default`; theme `icon_theme` là `WhiteSur-light`. Xoá `start-here.svg`, `start-here-symbolic.svg` (logo Apple, thương hiệu không có giấy phép tự do) và symlink gãy; logo distro và KDE giữ như các bộ icon trong kho Debian. Deb 5.3 MB (nhiều symlink, xz).
+- Anh thấy ánh sáng dock màu nhấn gần màu hình nền; đổi sang kính trong: nền trắng trong mờ dần từ trên xuống (55%, 22%, 32%), viền trắng 1px (85% khi focus, 55% khi không), vạch dưới icon trắng.

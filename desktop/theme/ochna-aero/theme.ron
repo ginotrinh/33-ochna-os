@@ -12,7 +12,7 @@
     ),
     frosted: true,
     interface_font: "Roboto Condensed",
-    icon_theme: "Cosmic",
+    icon_theme: "WhiteSur-light",
     wallpaper: (
         file: "ochna-aero.png",
         width: 3840,

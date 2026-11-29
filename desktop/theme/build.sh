@@ -44,7 +44,7 @@ Package: $PKG
 Version: $VERSION
 Architecture: all
 Maintainer: OchnaOS <ochna@localhost>
-Depends: cosmic-settings, cosmic-bg, fonts-roboto-unhinted
+Depends: cosmic-settings, cosmic-bg, fonts-roboto-unhinted, ochna-icons-whitesur
 Section: x11
 Priority: optional
 Description: $THEME theme for the ochna-aero desktop
