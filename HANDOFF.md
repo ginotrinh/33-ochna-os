@@ -14,6 +14,7 @@
    - 2026-11-28: 24 thành phần COSMIC build đạt; image có desktop boot tới greeter, user thử đăng nhập vào desktop (panel, dock, applet chạy; `desktop/login-test.sh`, ảnh `build/desktop-first.png`). Bước sau: theme ochna-aero lớp 1 (cấu hình mặc định ở `/usr/share/cosmic`, hình nền), rồi tiêu chí 1 (không còn chữ COSMIC). Còn mở: `pam_env` báo "Unable to open env file: /etc/default/locale" 3 lần mỗi lần boot dù file có trong image (root 0644, `LANG=C.UTF-8`), chưa rõ nguyên nhân.
    - 2026-11-28: theme lớp 1 xong ở máy ảo (gói `ochna-aero-theme`, `desktop/theme/`; ảnh `build/desktop-app.png`): nền sáng, màu nhấn #1559A8, Roboto Condensed, bo góc, hình nền Aero. Tiêu chí 2 chờ anh duyệt bằng mắt; chưa chạy qua CI (cần push rồi chạy `base` với `desktop_run=46151070225`). Còn: nền greeter của tài khoản mới, icon thiếu trên dock.
    - 2026-11-29: tiêu chí 2 anh duyệt; tiêu chí 1 gần xong (OCHNA-D8, đổi tên COSMIC lúc build kể cả crate git); chờ anh chốt chữ COSMIC trong `--help` CLI có tính không.
+   - 2026-11-29: anh chốt sạch tuyệt đối (đổi cả chuỗi Rust, `--help`); deb mới sạch, image base run 46227143000 chưa kiểm xong (mạng chậm). Tiêu chí 5 đạt bằng cấu hình (blur có sẵn trong cosmic-comp). Anh chốt: giữ COSMIC; viền khúc xạ kiểu Liquid Glass và global menu để sau, khi anh đã cài lên máy thì tối ưu trên máy rồi đưa về source.
 
 ## Tồn đọng (backlog)
 

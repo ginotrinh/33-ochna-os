@@ -1,3 +1,5 @@
 # OCHNA-D5: Ubuntu packages the desktop needs on top of base/packages.txt, one per line
 libpam-gnome-keyring
 gnome-keyring
+# OCHNA-D9: portal frontend; xdg-desktop-portal-cosmic does not pull it in (file chooser, screenshot)
+xdg-desktop-portal

@@ -18,6 +18,9 @@ shot() { mon "screendump $V/$1.ppm"; sleep 2; python3 -c "
 from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[2])" "$V/$1.ppm" "$R/build/$1.png"; echo "saved build/$1.png"; }
 SSH=(ssh -q -i "$KEY" -p 2235 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 root@127.0.0.1)
 
+# OCHNA-D9: GPU=1 gives the guest an OpenGL virtio GPU (virgl) on the host render node, for blur and effects
+VGA=(-device virtio-vga -display none)
+[ "${GPU:-0}" = 1 ] && VGA=(-device virtio-vga-gl -display "egl-headless,rendernode=${RENDERNODE:-/dev/dri/renderD128}")
 rm -f "$V/shot.qcow2" "$V/shot-vars.fd" "$V/shot.sock" "$V/shot.pid"
 qemu-img create -q -f qcow2 -F qcow2 -b "$R/out/ochna-base.qcow2" "$V/shot.qcow2"
 cp /usr/share/OVMF/OVMF_VARS_4M.fd "$V/shot-vars.fd"
@@ -25,9 +28,9 @@ qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 4 -machine q35 \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
     -drive if=pflash,format=raw,file="$V/shot-vars.fd" \
     -drive file="$V/shot.qcow2",if=virtio \
-    -device virtio-vga -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2235-:22 \
+    "${VGA[@]}" -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2235-:22 \
     -smbios type=11,value="io.systemd.credential:ssh.authorized_keys.root=$(cat "$KEY.pub")" \
-    -display none -monitor unix:"$V/shot.sock",server,nowait \
+    -monitor unix:"$V/shot.sock",server,nowait \
     -daemonize -pidfile "$V/shot.pid"
 for _ in $(seq 1 60); do "${SSH[@]}" true 2>/dev/null && break; sleep 3; done
 echo "pam_env locale errors this boot: $("${SSH[@]}" 'journalctl -b | grep -c "Unable to open env file: /etc/default/locale"')"
@@ -52,5 +55,5 @@ shot desktop-first
 "${SSH[@]}" 'u=$(id -u ochna); sock=$(ls /run/user/$u | grep -m1 "^wayland-[0-9]*$"); setsid sudo -u ochna env XDG_RUNTIME_DIR=/run/user/$u WAYLAND_DISPLAY=$sock cosmic-settings >/dev/null 2>&1 < /dev/null &'
 sleep 12
 shot desktop-app
-"${SSH[@]}" 'loginctl list-sessions --no-legend; pgrep -a cosmic | awk "{print \$2}" | sort -u | xargs' 2>&1
+"${SSH[@]}" 'journalctl -b --no-pager | grep -iE "cosmic-comp.*(renderer|gles|llvmpipe|virgl|egl)" | tail -4 | cut -c1-200; loginctl list-sessions --no-legend; pgrep -a cosmic | awk "{print \$2}" | sort -u | xargs' 2>&1
 kill "$(cat "$V/shot.pid")"

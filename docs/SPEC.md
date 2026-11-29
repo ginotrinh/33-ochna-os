@@ -61,7 +61,7 @@ Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm d�
 - [x] 2. Theme mặc định khớp token gino-style (bảng đối chiếu màu, bo góc, font kèm ảnh chụp); anh duyệt bằng mắt. — bằng chứng: `desktop/theme/ochna-aero/theme.ron` (accent #1559a8, bg #dcebf8, radius_m 20, radius_l 26, Roboto Condensed); máy ảo `build/desktop-app.png`, `build/greeter-user.png`; anh duyệt ảnh 2026-11-28.
 - [ ] 3. Nút cửa sổ bên trái, tròn, đúng màu ở một app COSMIC và một app GTK.
 - [ ] 4. Dock ở dưới, có đèn sáng dưới app đang chạy.
-- [ ] 5. Kính mờ hiện sau panel, dock và ít nhất một cửa sổ.
+- [x] 5. Kính mờ hiện sau panel, dock và ít nhất một cửa sổ. — bằng chứng: cosmic-comp ghim có blur (`src/backend/render/wayland/blur_effect.rs`); gói theme bật `frosted_windows`, `frosted_panel`, `frosted_applets`; máy ảo GPU virgl, hình nền sọc: `build/gl-blur-default.png` (panel, dock, cửa sổ Settings mờ đồng màu, 2026-11-29).
 - [ ] 6. Chép một bộ icon và một wallpaper mới vào thư mục quy ước thì chúng hiện trong danh sách chọn, chọn xong áp ngay; tài liệu ngắn trong repo chỉ chỗ đặt.
 - [ ] 7. Mọi file icon, wallpaper, font trong repo hay image có giấy phép tự do, ghi nguồn.
 

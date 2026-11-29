@@ -82,6 +82,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     builder.frosted_panel = spec.frosted;
     builder.frosted_applets = spec.frosted;
     builder.frosted_system_interface = spec.frosted;
+    builder.frosted_windows = spec.frosted;
     let theme: Theme = builder.clone().build();
 
     builder.write_entry(&config(out, LIGHT_THEME_BUILDER_ID, ThemeBuilder::VERSION)?)?;
