@@ -1,0 +1,5 @@
+# OCHNA-D13: files removed from a component source before the build (component path)
+cosmic-wallpapers original/COSMIC-logo-Dark.png
+cosmic-wallpapers original/COSMIC-logo-White.png
+cosmic-wallpapers original/COSMIC-Pattern-Dark.png
+cosmic-wallpapers original/COSMIC-Pattern-Light.png

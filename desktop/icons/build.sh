@@ -27,7 +27,18 @@ grep -vE '^\s*(#|$)' "$HERE/aliases.txt" | while read -r alias target; do
     ln -sf "$target.svg" "$APPS/$alias.svg"
 done
 for t in "$WORK"/root/usr/share/icons/WhiteSur*; do gtk-update-icon-cache -q -f "$t"; done
-cp "$WORK/src/COPYING" "$WORK/root/usr/share/doc/$PKG/copyright"
+# OCHNA-D13: machine-readable copyright, full licence text from the source
+{
+    echo 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/'
+    echo "Upstream-Name: WhiteSur icon theme"
+    echo "Source: https://github.com/$REPO"
+    echo
+    echo 'Files: *'
+    echo 'Copyright: Vince Liuice and WhiteSur contributors'
+    echo 'License: GPL-3.0'
+    echo ' Apple logo icons (start-here) removed by OchnaOS. Distribution logos are trademarks of their owners.'
+    echo ' On Debian systems the full text is in /usr/share/common-licenses/GPL-3.'
+} > "$WORK/root/usr/share/doc/$PKG/copyright"
 cat > "$WORK/root/DEBIAN/control" <<EOF
 Package: $PKG
 Version: $VERSION

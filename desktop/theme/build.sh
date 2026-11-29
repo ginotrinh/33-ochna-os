@@ -39,6 +39,9 @@ FILES="$(cd "$WORK" && find usr -type f | sort | sed 's|^|/|')"
 } > "$WORK/DEBIAN/postrm"
 chmod 0755 "$WORK/DEBIAN/preinst" "$WORK/DEBIAN/postrm"
 
+# OCHNA-D13: machine-readable copyright; the wallpaper is drawn by ochna-theme from theme.ron
+mkdir -p "$WORK/usr/share/doc/$PKG"
+printf 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\nUpstream-Name: %s\nSource: https://github.com/ginotrinh/33-ochna-os\n\nFiles: *\nCopyright: OchnaOS contributors\nLicense: GPL-3.0\n On Debian systems the full text is in /usr/share/common-licenses/GPL-3.\n' "$PKG" > "$WORK/usr/share/doc/$PKG/copyright"
 cat > "$WORK/DEBIAN/control" <<EOF
 Package: $PKG
 Version: $VERSION

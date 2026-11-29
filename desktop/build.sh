@@ -38,6 +38,13 @@ if [ -d "$HERE/patches/$NAME" ]; then
     done
 fi
 
+# OCHNA-D13: files listed for this component in desktop/remove.txt are removed before the build
+awk -v n="$NAME" '$1==n {print $2}' "$HERE/remove.txt" | while read -r f; do
+    [ -e "src/$f" ] || die "remove.txt: $f not in $NAME"
+    rm -f "src/$f"
+    echo "desktop/build.sh: removed $f"
+done
+
 # OCHNA-D8: user-visible name ochna-aero instead of COSMIC in translations and desktop entry names;
 # identifiers (DesktopNames, OnlyShowIn, Categories, X-COSMIC-*, COSMIC_*) stay
 FTL_WORD='(^|[^A-Za-z0-9_])COSMIC([^A-Z0-9_]|$)'
