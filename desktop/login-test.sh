@@ -14,13 +14,15 @@ s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(0.3)
 for line in sys.stdin.read().splitlines():
     s.sendall((line + '\n').encode()); time.sleep(0.15)
 time.sleep(1); s.close()" "$V/shot.sock"; }
-shot() { mon "screendump $V/$1.ppm"; sleep 2; python3 -c "
+# OCHNA-D9: with GPU=1 screendump has no surface, so the frame is read over VNC
+shot() { [ "${GPU:-0}" = 1 ] && { python3 "$R/desktop/vnc-shot.py" 127.0.0.1 5907 "$R/build/$1.png"; return; }
+    mon "screendump $V/$1.ppm"; sleep 2; python3 -c "
 from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[2])" "$V/$1.ppm" "$R/build/$1.png"; echo "saved build/$1.png"; }
 SSH=(ssh -q -i "$KEY" -p 2235 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 root@127.0.0.1)
 
 # OCHNA-D9: GPU=1 gives the guest an OpenGL virtio GPU (virgl) on the host render node, for blur and effects
 VGA=(-device virtio-vga -display none)
-[ "${GPU:-0}" = 1 ] && VGA=(-device virtio-vga-gl -display "egl-headless,rendernode=${RENDERNODE:-/dev/dri/renderD128}")
+[ "${GPU:-0}" = 1 ] && VGA=(-device virtio-vga-gl -display "egl-headless,rendernode=${RENDERNODE:-/dev/dri/renderD128}" -vnc 127.0.0.1:7)
 rm -f "$V/shot.qcow2" "$V/shot-vars.fd" "$V/shot.sock" "$V/shot.pid"
 qemu-img create -q -f qcow2 -F qcow2 -b "$R/out/ochna-base.qcow2" "$V/shot.qcow2"
 cp /usr/share/OVMF/OVMF_VARS_4M.fd "$V/shot-vars.fd"
