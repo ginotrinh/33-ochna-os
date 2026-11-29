@@ -230,3 +230,12 @@ Tra bằng `gh search repos` (`bindeb-pkg`, `kernel build actions deb`, `custom 
 - cosmic-comp ở commit ghim có blur thật (`blur_effect.rs`, protocol `background_effect`, khoá theme `frosted_windows`, độ mạnh `frosted`). Máy ảo GPU virgl (`virtio-vga-gl`, `egl-headless`): trên hình nền sọc đỏ đen, panel, dock, cửa sổ Settings mờ đồng màu. Gói theme bật `frosted_windows` mặc định.
 - QEMU `screendump` báo `no surface` khi khách dùng virgl; chụp qua VNC (`-vnc`) bằng một client RFB nhỏ viết tay (không xác thực, encoding raw). `login-test.sh` có `GPU=1`.
 - Image thiếu `xdg-desktop-portal` (bộ điều phối portal): `cosmic-screenshot` lỗi `org.freedesktop.portal.Desktop` không có; thêm vào `desktop/packages.txt`.
+
+## 2026-11-29 · OCHNA-D10 · nút cửa sổ tròn bên trái (tiêu chí 3)
+
+- libcosmic không có tuỳ chọn đặt nút trái: `HeaderBar::view` đẩy `window_controls` vào cuối `end`. cosmic-comp vẽ thanh tiêu đề server-side cũng bằng `cosmic::widget::header_bar`, nên một bản vá libcosmic phủ cả app COSMIC lẫn cửa sổ có SSD.
+- Bản vá `desktop/patches/libcosmic/0001-round-window-controls-left.patch`: nút ở đầu `start`, thứ tự đóng, thu nhỏ, phóng to; nút tròn 16px (`Button::Custom`, bán kính 100) màu theo theme (đóng: `destructive`, còn lại: `accent`), xám và ẩn biểu tượng khi cửa sổ không focus, có màu lại khi rê chuột. Cùng bản vá thêm CSS nút tiêu đề vào `as_gtk4()` cho GTK.
+- 17 thành phần dùng libcosmic: 15 ở rev `430f3d48`, cosmic-comp ở `d922ac38`, cosmic-workspaces ở `8cb10bf6`; bản vá áp sạch cả ba (`git apply --check`). `build.sh` áp vào mọi checkout libcosmic sau `cargo fetch`, trước bước đổi tên, bỏ qua checkout đã vá, dừng build nếu vá hỏng.
+- GTK: cosmic-settings-daemon chỉ xuất CSS cho GTK (`~/.config/gtk-{3,4}.0/gtk.css` trỏ tới `cosmic/light.css`) khi `CosmicTk` `apply_theme_global` bật; gói theme bật khoá này. Vị trí nút: `/etc/xdg/gtk-{3,4}.0/settings.ini` `gtk-decoration-layout` và gschema override `org.gnome.desktop.wm.preferences button-layout`; chưa kiểm cái nào GTK thật sự đọc trong phiên COSMIC.
+- Không build thử trên máy anh được: thiếu thư viện dev hệ thống (`smithay-client-toolkit` build script lỗi), không có docker hay podman; kiểm bằng CI.
+- Kiểm thêm cho tiêu chí 1: `index.theme` của bộ icon (`Name=COSMIC`) và metainfo, appdata (`<name>`, `<summary>`, `<p>`) còn chữ COSMIC; thêm vào bước đổi tên. Các dòng còn lại trong `.desktop` là định danh (`OnlyShowIn`, `Categories`, `DesktopNames`, `UseIn`), `<project_group>` giữ.

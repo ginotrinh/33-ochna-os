@@ -13,8 +13,13 @@ cargo build --release --locked --manifest-path "$HERE/ochna-theme/Cargo.toml"
 rm -rf "$WORK"
 mkdir -p "$WORK/usr" "$WORK/DEBIAN" "$OUT"
 "$HERE/ochna-theme/target/release/ochna-theme" "$HERE/$THEME" "$WORK/usr"
-find "$WORK/usr" -type d -exec chmod 0755 {} +
-find "$WORK/usr" -type f -exec chmod 0644 {} +
+# OCHNA-D10: static files of the theme (GTK settings, gsettings override); /etc files are conffiles
+if [ -d "$HERE/$THEME/files" ]; then
+    cp -r "$HERE/$THEME/files/." "$WORK/"
+    (cd "$WORK" && find etc -type f 2>/dev/null | sed "s|^|/|") > "$WORK/DEBIAN/conffiles"
+fi
+find "$WORK/usr" "$WORK/etc" -type d -exec chmod 0755 {} + 2>/dev/null || true
+find "$WORK/usr" "$WORK/etc" -type f -exec chmod 0644 {} + 2>/dev/null || true
 
 # OCHNA-D7: divert every shipped file so packages that own the same path keep their copy as <file>.cosmic
 FILES="$(cd "$WORK" && find usr -type f | sort | sed 's|^|/|')"

@@ -91,6 +91,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let tk = config(out, "com.system76.CosmicTk", 1)?;
     tk.set("icon_theme", spec.icon_theme.as_str())?;
+    // OCHNA-D10: cosmic-settings-daemon exports the theme (and title button CSS) to GTK only when this is on
+    tk.set("apply_theme_global", true)?;
     tk.set(
         "interface_font",
         FontConfig { family: &spec.interface_font, weight: Named::Normal, stretch: Named::Normal, style: Named::Normal },

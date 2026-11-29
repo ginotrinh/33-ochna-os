@@ -64,6 +64,11 @@ rename_rs src
 echo "desktop/build.sh: COSMIC left in rs prose: $(rs_left src)"
 find src -type f \( -name '*.desktop' -o -name '*.desktop.in' -o -name '*.desktop.in.in' \) -print0 \
     | xargs -0 -r sed -i -E "/^(Name|GenericName|Comment|Keywords)(\[[^]]*\])?=/ { :a; s/$DESKTOP_WORD/\1ochna-aero\2/; ta }"
+# OCHNA-D8: icon theme names (index.theme) and software-centre text (metainfo, appdata)
+find src -type f -name 'index.theme' -print0 \
+    | xargs -0 -r sed -i -E "/^(Name|Comment)(\[[^]]*\])?=/ { :a; s/$DESKTOP_WORD/\1ochna-aero\2/; ta }"
+find src -type f \( -name '*.metainfo.xml*' -o -name '*.appdata.xml*' \) -print0 \
+    | xargs -0 -r sed -i -E "/<(name|summary|p|li|caption|description)[ >]/ { :a; s/$DESKTOP_WORD/\1ochna-aero\2/; ta }"
 echo "desktop/build.sh: COSMIC left in ftl: $(rename_left src), desktop names: $(grep -rIE --include='*.desktop' --include='*.desktop.in' --include='*.desktop.in.in' "^(Name|GenericName|Comment|Keywords).*$DESKTOP_WORD" src 2>/dev/null | grep -c . || true)"
 
 # OCHNA-D2: components this one build-depends on are built first in the same job and installed
@@ -85,6 +90,16 @@ if [ -f Cargo.toml ]; then
     cargo fetch >/dev/null 2>&1 || echo "desktop/build.sh: cargo fetch failed, git dependencies not renamed"
     CHECKOUTS="${CARGO_HOME:-$HOME/.cargo}/git/checkouts"
     if [ -d "$CHECKOUTS" ]; then
+        # OCHNA-D10: desktop/patches/libcosmic into every libcosmic checkout, before the rename; skip if already applied
+        for hb in $(find "$CHECKOUTS" -path '*/src/widget/header_bar.rs'); do
+            lc="${hb%/src/widget/header_bar.rs}"
+            for p in "$HERE"/patches/libcosmic/*.patch; do
+                [ -e "$p" ] || continue
+                patch -d "$lc" -p1 -R --dry-run -s -f < "$p" >/dev/null 2>&1 && continue
+                patch -d "$lc" -p1 -s -f --no-backup-if-mismatch < "$p" || die "libcosmic patch $(basename "$p") in $lc"
+                echo "desktop/build.sh: applied libcosmic $(basename "$p") to $(basename "$lc")"
+            done
+        done
         rename_ftl "$CHECKOUTS"
         rename_rs "$CHECKOUTS"
         echo "desktop/build.sh: COSMIC left in git dependency ftl: $(rename_left "$CHECKOUTS"), rs prose: $(rs_left "$CHECKOUTS")"

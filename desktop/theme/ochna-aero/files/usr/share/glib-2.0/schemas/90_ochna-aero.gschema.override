@@ -1,0 +1,3 @@
+# OCHNA-D10: window buttons on the left, close first
+[org.gnome.desktop.wm.preferences]
+button-layout='close,minimize,maximize:'

@@ -1,0 +1,131 @@
+OCHNA-D10: round window controls on the left of the header bar, same look for GTK title buttons
+
+diff --git a/cosmic-theme/src/output/gtk4_output.rs b/cosmic-theme/src/output/gtk4_output.rs
+index 74b7e26..a8f832d 100644
+--- a/cosmic-theme/src/output/gtk4_output.rs
++++ b/cosmic-theme/src/output/gtk4_output.rs
+@@ -137,6 +137,21 @@ impl Theme {
+         for (i, c) in neutral_steps[5..].iter().enumerate() {
+             css.push_str(&format!("@define-color dark_{i} {};\n", to_rgba(*c)));
+         }
++        // OCHNA-D10: round title buttons in theme colours, matching the libcosmic header bar
++        css.push_str(&format!(
++            "windowcontrols button, .titlebar button.titlebutton {{ min-width: 16px; min-height: 16px; padding: 0; margin: 0 2px; border-radius: 9999px; box-shadow: none; background: {a}; color: {a_on}; }}\n\
++             windowcontrols button:hover, .titlebar button.titlebutton:hover {{ background: {a_hover}; }}\n\
++             windowcontrols button.close, .titlebar button.titlebutton.close {{ background: {d}; color: {d_on}; }}\n\
++             windowcontrols button.close:hover, .titlebar button.titlebutton.close:hover {{ background: {d_hover}; }}\n\
++             windowcontrols button:backdrop, .titlebar button.titlebutton:backdrop {{ background: {idle}; color: transparent; }}\n",
++            a = to_rgba(accent.base),
++            a_on = to_rgba(accent.on),
++            a_hover = to_rgba(accent.hover),
++            d = to_rgba(destructive.base),
++            d_on = to_rgba(destructive.on),
++            d_hover = to_rgba(destructive.hover),
++            idle = to_rgba(self.button.base),
++        ));
+         css
+     }
+ 
+diff --git a/src/widget/header_bar.rs b/src/widget/header_bar.rs
+index 556466f..967963a 100644
+--- a/src/widget/header_bar.rs
++++ b/src/widget/header_bar.rs
+@@ -370,12 +370,12 @@ impl<'a, Message: Clone + 'static> HeaderBar<'a, Message> {
+         let is_ssd = self.is_ssd;
+ 
+         // Take ownership of the regions to be packed.
+-        let start = std::mem::take(&mut self.start);
++        let mut start = std::mem::take(&mut self.start);
+         let center = std::mem::take(&mut self.center);
+-        let mut end = std::mem::take(&mut self.end);
++        let end = std::mem::take(&mut self.end);
+ 
+-        // Also packs the window controls at the very end.
+-        end.push(self.window_controls(space_xxs));
++        // OCHNA-D10: window controls at the very start (left)
++        start.insert(0, self.window_controls(space_xxs));
+ 
+         let padding = if is_ssd {
+             [2, 8, 2, 8]
+@@ -445,37 +445,62 @@ impl<'a, Message: Clone + 'static> HeaderBar<'a, Message> {
+     }
+ 
+     /// Creates the widget for window controls.
++    /// OCHNA-D10: round buttons in theme colours (close: destructive, others: accent), order close, minimize,
++    /// maximize; grey with hidden glyph while the window is not focused, coloured again under the pointer.
+     fn window_controls(&mut self, spacing: u16) -> Element<'a, Message> {
+-        macro_rules! icon {
+-            ($name:expr, $size:expr, $on_press:expr) => {{
+-                widget::icon::from_name($name)
+-                    .apply(widget::button::icon)
+-                    .padding(8)
+-                    .class(theme::Button::HeaderBar)
+-                    .selected(self.focused)
+-                    .icon_size($size)
+-                    .on_press($on_press)
+-            }};
++        fn round(window_focused: bool, hovered: bool, close: bool, theme: &crate::Theme) -> widget::button::Style {
++            let cosmic = theme.cosmic();
++            let component = if close { &cosmic.destructive } else { &cosmic.accent };
++            let lit = window_focused || hovered;
++            let fill = match (lit, hovered) {
++                (false, _) => cosmic.button.base,
++                (true, true) => component.hover,
++                (true, false) => component.base,
++            };
++            let mut style = widget::button::Style::new();
++            style.background = Some(iced::Background::Color(iced::Color::from(fill)));
++            style.border_radius = iced::border::Radius::from(100.0);
++            style.icon_color = Some(if lit {
++                iced::Color::from(component.on)
++            } else {
++                iced::Color::TRANSPARENT
++            });
++            style
+         }
+ 
++        let window_focused = self.focused;
++        let control = |name: &'static str, close: bool, on_press: Message| {
++            widget::icon::from_name(name)
++                .apply(widget::button::icon)
++                .padding(3)
++                .icon_size(10)
++                .class(theme::Button::Custom {
++                    active: Box::new(move |_, t| round(window_focused, false, close, t)),
++                    disabled: Box::new(move |t| round(false, false, close, t)),
++                    hovered: Box::new(move |_, t| round(window_focused, true, close, t)),
++                    pressed: Box::new(move |_, t| round(window_focused, true, close, t)),
++                })
++                .on_press(on_press)
++        };
++
+         widget::row::with_capacity(3)
++            .push_maybe(
++                self.on_close
++                    .take()
++                    .map(|m| control("window-close-symbolic", true, m)),
++            )
+             .push_maybe(
+                 self.on_minimize
+                     .take()
+-                    .map(|m| icon!("window-minimize-symbolic", 16, m)),
++                    .map(|m| control("window-minimize-symbolic", false, m)),
+             )
+             .push_maybe(self.on_maximize.take().map(|m| {
+                 if self.maximized {
+-                    icon!("window-restore-symbolic", 16, m)
++                    control("window-restore-symbolic", false, m)
+                 } else {
+-                    icon!("window-maximize-symbolic", 16, m)
++                    control("window-maximize-symbolic", false, m)
+                 }
+             }))
+-            .push_maybe(
+-                self.on_close
+-                    .take()
+-                    .map(|m| icon!("window-close-symbolic", 16, m)),
+-            )
+             .spacing(spacing)
+             .align_y(iced::Alignment::Center)
+             .into()
+
