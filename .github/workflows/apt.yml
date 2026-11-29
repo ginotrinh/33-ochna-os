@@ -29,7 +29,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: desktop-*
-          merge-multiple: true
           path: debs/desktop
           run-id: ${{ inputs.desktop_run }}
           github-token: ${{ github.token }}
@@ -46,6 +45,15 @@ jobs:
           for f in $(awk '{sub(/^\.\//, "", $2); print $2}' SHA256SUMS); do curl -fsSL -o "$f" "$base/$f"; done
           sha256sum -c SHA256SUMS
           rm SHA256SUMS
+      # OCHNA-U5: one artifact with at least one .deb per desktop component
+      - name: desktop run is complete
+        run: |
+          set -euo pipefail
+          missing=""
+          for n in $(grep -vE '^\s*(#|$)' desktop/components.txt | awk '{print $1}') ochna-extras; do
+            ls debs/desktop/desktop-$n/*.deb >/dev/null 2>&1 || missing="$missing $n"
+          done
+          [ -z "$missing" ] || { echo "desktop run ${{ inputs.desktop_run }} lacks:$missing"; exit 1; }
       - name: build and sign in ubuntu:26.04
         env:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
@@ -61,9 +69,8 @@ jobs:
             packaging/linux-ochna/build.sh debs/kernel
             packaging/keyring/build.sh
             cp out/packaging/*.deb debs/
-            # OCHNA-U5: every desktop component, the extras, the kernel and the keyring must be present
-            { grep -vE "^[[:space:]]*(#|$)" desktop/components.txt | cut -d" " -f1
-              printf "%s\n" ochna-aero-theme ochna-icons-whitesur ochna-update ochna-archive-keyring linux-ochna
+            # OCHNA-U5: the extras, the kernel and the keyring must be present
+            { printf "%s\n" ochna-aero-theme ochna-icons-whitesur ochna-update ochna-archive-keyring linux-ochna
               for f in debs/kernel/linux-*.deb; do dpkg-deb -f "$f" Package; done; } > /tmp/require.txt
             REQUIRE=/tmp/require.txt packaging/apt/build-repo.sh debs site packaging/keyring/ochna-archive-key.asc
             rm -rf "$GNUPGHOME"
