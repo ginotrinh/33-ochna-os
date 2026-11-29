@@ -94,11 +94,11 @@ Cái gì: CI dựng một kho `apt` có ký cho các gói OchnaOS (kernel, deskt
 Vì sao: hiện máy chỉ nhận bản mới bằng cách dựng lại image; gói desktop build lại vẫn mang version upstream nên `apt` không thấy bản mới.
 
 Done when:
-- [ ] 1. CI xuất bản kho `apt` có `InRelease` ký bằng khoá OchnaOS, chứa đủ gói kernel, desktop, theme, icon; gói desktop mang revision OchnaOS (vd `1.11.0-1ochnaN`), lần build sau có version cao hơn lần trước.
+- [x] 1. CI xuất bản kho `apt` có `InRelease` ký bằng khoá OchnaOS, chứa đủ gói kernel, desktop, theme, icon; gói desktop mang revision OchnaOS (vd `1.11.0-1ochnaN`), lần build sau có version cao hơn lần trước. — bằng chứng: run `apt` 46295083187 (desktop run 20, kernel 6.18.65) xuất bản 33 gói, `gpgv: Good signature from "OchnaOS Archive Signing Key"` cho `InRelease` và `Release.gpg`; `apt update --error-on=any` từ máy với keyring tải từ kho thật thoát 0, candidate `linux-ochna 6.18.65-1ochna`, `ochna-update 0.1.0+ochna20`, `cosmic-comp 0.1+ochna20`, `ochna-aero-theme 0.1.0+ochna20`; run 19 ra `+ochna19`, run 20 ra `+ochna20` (`dpkg --compare-versions` tăng dần).
 - [ ] 2. Image có sẵn khoá công khai (gói `ochna-archive-keyring`) và nguồn kho; `apt update` đạt với kho thật, báo lỗi khi `InRelease` bị sửa hoặc ký sai khoá.
 - [ ] 3. `ochna-update` (Rust) chạy `apt update` rồi `full-upgrade`, in danh sách gói sẽ đổi, mã thoát phân biệt đạt, không có gì mới, lỗi; máy ảo dựng từ bản N cập nhật lên bản N+1 (một gói desktop và kernel), khởi động lại vào kernel mới và desktop chạy.
-- [ ] 4. Khoá riêng chỉ nằm trong secret của CI, không có trong repo hay log; tài liệu ngắn cách xoay khoá.
-- [ ] 5. Một lần xuất bản hỏng giữa chừng không để kho ở trạng thái nửa cũ nửa mới (kho cũ vẫn dùng được).
+- [x] 4. Khoá riêng chỉ nằm trong secret của CI, không có trong repo hay log; tài liệu ngắn cách xoay khoá. — bằng chứng: khoá tạo ngoài repo, khoá riêng pipe thẳng vào secret `APT_SIGNING_KEY` rồi xoá khỏi đĩa; `git log --all -p` không có `BEGIN PGP PRIVATE` (0), log 3 run `apt` không có `PRIVATE KEY` (0/0/0); cách xoay khoá ở `packaging/README.md`.
+- [x] 5. Một lần xuất bản hỏng giữa chừng không để kho ở trạng thái nửa cũ nửa mới (kho cũ vẫn dùng được). — bằng chứng: run 46295311134 (`kernel_release=0.0.0`) build failure, deploy skipped; sha256 `InRelease` trên Pages trước và sau giống nhau (`64f35beb…90b3dd`), gói `ochna-update_0.1.0+ochna20` vẫn HTTP 200. Deploy Pages thay cả site một lần và là bước cuối.
 
 Ngoài phạm vi: ISO và trình cài (4c), tự cập nhật theo lịch, delta update, nhiều kênh (stable, testing).
 
