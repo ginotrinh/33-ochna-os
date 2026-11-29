@@ -48,7 +48,20 @@ rename_ftl() {
 rename_left() {
     grep -rIE --include='*.ftl' "$FTL_WORD" "$1" 2>/dev/null | grep -c . || true
 }
+# OCHNA-D8: Rust strings and help text: COSMIC next to a space or ™ is prose; a bare "COSMIC" literal or
+# a path (::COSMIC) is an identifier and stays
+RS_BEFORE='(^|[^A-Za-z0-9_:])COSMIC([ ™])'
+RS_AFTER='( )COSMIC(["'"'"'.,!)]|$)'
+rename_rs() {
+    find "$1" -type f -name '*.rs' -not -path '*/examples/*' -print0 \
+        | xargs -0 -r sed -i -E ":a; s/$RS_BEFORE/\1ochna-aero\2/; ta; :b; s/$RS_AFTER/\1ochna-aero\2/; tb; s/ochna-aero™/ochna-aero/g"
+}
+rs_left() {
+    grep -rIE --include='*.rs' "$RS_BEFORE|$RS_AFTER" "$1" 2>/dev/null | grep -vc '/examples/' || true
+}
 rename_ftl src
+rename_rs src
+echo "desktop/build.sh: COSMIC left in rs prose: $(rs_left src)"
 find src -type f \( -name '*.desktop' -o -name '*.desktop.in' -o -name '*.desktop.in.in' \) -print0 \
     | xargs -0 -r sed -i -E "/^(Name|GenericName|Comment|Keywords)(\[[^]]*\])?=/ { :a; s/$DESKTOP_WORD/\1ochna-aero\2/; ta }"
 echo "desktop/build.sh: COSMIC left in ftl: $(rename_left src), desktop names: $(grep -rIE --include='*.desktop' --include='*.desktop.in' --include='*.desktop.in.in' "^(Name|GenericName|Comment|Keywords).*$DESKTOP_WORD" src 2>/dev/null | grep -c . || true)"
@@ -73,7 +86,8 @@ if [ -f Cargo.toml ]; then
     CHECKOUTS="${CARGO_HOME:-$HOME/.cargo}/git/checkouts"
     if [ -d "$CHECKOUTS" ]; then
         rename_ftl "$CHECKOUTS"
-        echo "desktop/build.sh: COSMIC left in git dependency ftl: $(rename_left "$CHECKOUTS")"
+        rename_rs "$CHECKOUTS"
+        echo "desktop/build.sh: COSMIC left in git dependency ftl: $(rename_left "$CHECKOUTS"), rs prose: $(rs_left "$CHECKOUTS")"
     fi
 fi
 if [ -f justfile ] && grep -qE '^vendor' justfile; then
