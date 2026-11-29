@@ -18,6 +18,7 @@
    - 2026-11-29: tiêu chí 1 đạt; tiêu chí 3 xong trên image base run 46249434650, chờ anh duyệt ảnh màu và vị trí nút (`build/c3-*.png`).
    - 2026-11-29: tiêu chí 3 anh duyệt; tiêu chí 4 (đèn sáng dock) xong trên image base run 46262613126, chờ anh duyệt ảnh. Còn tiêu chí 6, 7.
    - 2026-11-29: tiêu chí 4 anh duyệt (dock kính trắng, icon WhiteSur).
+   - 2026-11-29: tiêu chí 6 đạt không bấm chuột (chuột ảo không chạy với virgl); anh sẽ kiểm tay trên máy ảo trước khi cài thật, lỗi gặp lúc đó ghi thành backlog. Còn tiêu chí 7.
 
 ## Tồn đọng (backlog)
 
