@@ -1,6 +1,6 @@
 # SPEC OchnaOS
 
-Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock).
+Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30.
 
 ## Kiến trúc
 
@@ -102,9 +102,7 @@ Done when:
 
 Ngoài phạm vi: ISO và trình cài (4c), tự cập nhật theo lịch, delta update, nhiều kênh (stable, testing).
 
-Cần anh chốt trước khi duyệt:
-- Chỗ đặt kho: GitHub Pages của repo này (miễn phí, công khai; site tối đa 1 GB nên giữ khoảng 2 bản gần nhất) hoặc object storage ngoài (vd Cloudflare R2, cần tài khoản).
-- Khoá ký: agent tạo cặp khoá trên máy anh và đưa khoá riêng vào secret của repo bằng `gh secret set`, hoặc anh tự tạo và tự đặt secret.
+Anh chốt: kho đặt ở GitHub Pages của repo này; agent tạo cặp khoá và đặt khoá riêng vào secret của repo.
 
 ## Các giai đoạn sau (phác thảo)
 
