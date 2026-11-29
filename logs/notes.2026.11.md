@@ -244,3 +244,9 @@ Tra bằng `gh search repos` (`bindeb-pkg`, `kernel build actions deb`, `custom 
 - libadwaita ép chiều cao nút nên nút thành viên thuốc; CSS đặt `min-width`, `min-height` 20px, `windowcontrols > button > image` bỏ nền. Kết quả thử tay trong máy ảo: GTK3 và GTK4 nút tròn bên trái, đóng đỏ, thu nhỏ và phóng to xanh nhấn, xám khi mất focus.
 - Bẫy gặp lại: `pkill -f <tên>` trong cùng lệnh ssh giết chính lệnh đó; `pgrep -f` khớp chính nó; dùng `pkill -x` hoặc `pidof`.
 - Image base run `46249434650` (desktop run `46245867288`, 2 job chạy lại vì kho Ubuntu trả 522): app COSMIC, GTK4 (gnome-text-editor), GTK3 (nm-connection-editor) có nút tròn bên trái, đóng đỏ, xanh nhấn, xám khi mất focus (`build/c3-*.png`). Image chưa có `gsettings` (`libglib2.0-bin`), mà daemon gọi lệnh này để đặt `button-layout`; thêm vào `desktop/packages.txt` để không phụ thuộc gói khác kéo theo.
+
+## 2026-11-29 · OCHNA-D11 · đèn sáng dưới app đang chạy trên dock (tiêu chí 4)
+
+- Dock là `cosmic-panel` với applet `cosmic-app-list` (repo cosmic-applets); app đang chạy chỉ có chấm nhỏ (1 cửa sổ) hoặc vạch 8-12px (nhiều cửa sổ) màu `on_bg`, màu nhấn khi focus.
+- Bản vá `desktop/patches/cosmic-applets/0001-dock-running-glow.patch`: vạch sáng dài 70% icon (90% khi nhiều cửa sổ), màu nhấn mờ dần ra hai đầu; nền nút của app đang chạy có ánh màu nhấn đi lên từ đáy (35% độ đục khi focus, 60% mức đó khi không). Gradient iced: góc tính như CSS (`π` từ trên xuống, `π/2` từ trái sang), đọc ở `iced/core/src/angle.rs` của libcosmic `430f3d48`.
+- Không biên dịch thử ở máy anh (thiếu thư viện dev); kiểm bằng CI.

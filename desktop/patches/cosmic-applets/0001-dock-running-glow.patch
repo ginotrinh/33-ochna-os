@@ -1,0 +1,95 @@
+OCHNA-D11: Windows 7 style glow for running apps in the dock
+
+diff --git a/cosmic-app-list/src/app.rs b/cosmic-app-list/src/app.rs
+index 08bda82..69dd3e4 100755
+--- a/cosmic-app-list/src/app.rs
++++ b/cosmic-app-list/src/app.rs
+@@ -217,17 +217,15 @@ impl DockItem {
+         .width(app_icon.icon_size.into())
+         .height(app_icon.icon_size.into());
+ 
++        // OCHNA-D11: running apps get a glow bar as wide as most of the icon, not a dot
++        let glow_len = f32::from(app_icon.icon_size) * if toplevel_count > 1 { 0.9 } else { 0.7 };
+         let indicator = {
+-            let container = if toplevel_count <= 1 {
++            let container = if toplevel_count == 0 {
+                 vertical_space().height(Length::Fixed(0.0))
+             } else {
+                 match applet.anchor {
+-                    PanelAnchor::Left | PanelAnchor::Right => {
+-                        vertical_space().height(app_icon.bar_size)
+-                    }
+-                    PanelAnchor::Top | PanelAnchor::Bottom => {
+-                        horizontal_space().width(app_icon.bar_size)
+-                    }
++                    PanelAnchor::Left | PanelAnchor::Right => vertical_space().height(glow_len),
++                    PanelAnchor::Top | PanelAnchor::Bottom => horizontal_space().width(glow_len),
+                 }
+             }
+             .apply(container)
+@@ -236,12 +234,10 @@ impl DockItem {
+             if toplevel_count == 0 {
+                 container
+             } else {
++                let vertical = matches!(applet.anchor, PanelAnchor::Left | PanelAnchor::Right);
+                 container.class(theme::Container::custom(move |theme| container::Style {
+-                    background: if is_focused {
+-                        Some(Background::Color(theme.cosmic().accent_color().into()))
+-                    } else {
+-                        Some(Background::Color(theme.cosmic().on_bg_color().into()))
+-                    },
++                    // OCHNA-D11: accent glow fading out to both ends; brighter for the focused app
++                    background: Some(glow(theme, if is_focused { 1.0 } else { 0.7 }, vertical)),
+                     border: Border {
+                         radius: dot_border_radius.into(),
+                         ..Default::default()
+@@ -285,7 +281,7 @@ impl DockItem {
+         let icon_button = button::custom(icon_wrapper)
+             .padding(app_icon.padding)
+             .selected(is_focused)
+-            .class(app_list_icon_style(is_focused));
++            .class(app_list_icon_style(is_focused, toplevel_count > 0));
+ 
+         let icon_button: Element<_> = if interaction_enabled {
+             mouse_area(
+@@ -591,12 +587,38 @@ fn window_menu_style(selected: bool) -> cosmic::theme::Button {
+     }
+ }
+ 
+-fn app_list_icon_style(selected: bool) -> cosmic::theme::Button {
++/// OCHNA-D11: accent glow along a bar, transparent at both ends.
++fn glow(theme: &cosmic::Theme, strength: f32, vertical: bool) -> Background {
++    let accent = cosmic::iced::Color::from(theme.cosmic().accent_color());
++    let at = |a: f32| cosmic::iced::Color { a: a * strength, ..accent };
++    let angle = if vertical { std::f32::consts::PI } else { std::f32::consts::FRAC_PI_2 };
++    Background::Gradient(cosmic::iced::Gradient::Linear(
++        cosmic::iced::gradient::Linear::new(cosmic::iced::Radians(angle))
++            .add_stop(0.0, at(0.0))
++            .add_stop(0.5, at(1.0))
++            .add_stop(1.0, at(0.0)),
++    ))
++}
++
++/// OCHNA-D11: Windows 7 style light rising from the bottom of a running app's button.
++fn running_glow(theme: &cosmic::Theme, strength: f32) -> Background {
++    let accent = cosmic::iced::Color::from(theme.cosmic().accent_color());
++    Background::Gradient(cosmic::iced::Gradient::Linear(
++        cosmic::iced::gradient::Linear::new(cosmic::iced::Radians(std::f32::consts::PI))
++            .add_stop(0.0, cosmic::iced::Color { a: 0.0, ..accent })
++            .add_stop(1.0, cosmic::iced::Color { a: 0.35 * strength, ..accent }),
++    ))
++}
++
++fn app_list_icon_style(selected: bool, running: bool) -> cosmic::theme::Button {
+     Button::Custom {
+         active: Box::new(move |focused, theme| {
+             let a = button::Catalog::active(theme, focused, selected, &Button::AppletIcon);
+             button::Style {
+-                background: if selected {
++                // OCHNA-D11: running apps glow; the focused one more strongly
++                background: if running {
++                    Some(running_glow(theme, if selected { 1.0 } else { 0.6 }))
++                } else if selected {
+                     Some(Background::Color(
+                         theme.cosmic().icon_button.selected_state_color().into(),
+                     ))
