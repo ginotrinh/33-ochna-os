@@ -250,3 +250,4 @@ Tra bằng `gh search repos` (`bindeb-pkg`, `kernel build actions deb`, `custom 
 - Dock là `cosmic-panel` với applet `cosmic-app-list` (repo cosmic-applets); app đang chạy chỉ có chấm nhỏ (1 cửa sổ) hoặc vạch 8-12px (nhiều cửa sổ) màu `on_bg`, màu nhấn khi focus.
 - Bản vá `desktop/patches/cosmic-applets/0001-dock-running-glow.patch`: vạch sáng dài 70% icon (90% khi nhiều cửa sổ), màu nhấn mờ dần ra hai đầu; nền nút của app đang chạy có ánh màu nhấn đi lên từ đáy (35% độ đục khi focus, 60% mức đó khi không). Gradient iced: góc tính như CSS (`π` từ trên xuống, `π/2` từ trái sang), đọc ở `iced/core/src/angle.rs` của libcosmic `430f3d48`.
 - Không biên dịch thử ở máy anh (thiếu thư viện dev); kiểm bằng CI.
+- Image base run `46262613126` (desktop run `46260828969`): app đang chạy trên dock có nền sáng và vạch sáng (`build/c3-nm-connection-editor-dock.png`); GTK vẫn đạt, `button-layout` `close,minimize,maximize:` có sẵn nhờ `libglib2.0-bin`; quét COSMIC vẫn 0.
