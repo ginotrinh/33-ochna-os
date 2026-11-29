@@ -30,6 +30,12 @@
 1. ✅ **XONG 2026-11-27 (Lucina):** `LICENSE` GPL-2.0 ~~**Chọn license cho repo**~~
 2. ⏳ **Tự thiết kế bộ icon riêng cho ochna-aero** — anh chốt 2026-11-29: tạm dùng WhiteSur (`ochna-icons-whitesur`, tên app COSMIC ghép qua `desktop/icons/aliases.txt`); sau này vẽ bộ icon riêng theo màu và hình anh muốn, đóng gói cùng khuôn `desktop/icons/`, đổi `icon_theme` trong `theme.ron`.
 3. ⏳ **Anh kiểm tay desktop trên máy ảo trước khi cài thật** — chọn bộ icon (Settings › Appearance) và hình nền (Settings › Wallpaper) từ danh sách, nút cửa sổ, dock, kính mờ; lỗi gặp được ghi thành việc riêng trong backlog. Chuột ảo trong máy ảo GPU của agent không chạy nên phần bấm chọn chưa ai xem bằng mắt.
+4. ⏳ **Bản build ở máy bị kho đè** — build local mặc định `+ochna0`, nhỏ hơn mọi bản đã xuất bản, pin 900, nên `ochna-update` thay gói tự cài trên P50 bằng bản của kho. Cần cách giữ gói (`apt-mark hold` hoặc số build cao hơn) trước khi anh tối ưu trên máy.
+5. ⏳ **Kernel cũ không tự gỡ, ESP 512 MiB** — mỗi kernel thêm vmlinuz và initrd vào ESP; đo `du -sh /boot/efi/ochna/*` trên VM hoặc P50 rồi quyết giữ mấy bản và ai gỡ.
+6. ⏳ **Build lại cùng version kernel thì apt không thấy** — `linux-ochna` mang đúng version kernel; đổi config mà giữ version upstream thì cần tăng revision `-Nochna`.
+7. ⏳ **Image console-only không có `ochna-update`** — chỉ image có desktop cài gói này.
+8. ⏳ **Xuất bản kho bằng tay** — kernel build theo lịch chỉ lên Releases; máy chỉ nhận khi chạy workflow `apt`.
+9. ⏳ **`base/vm-test.sh` chạy `apt upgrade` từ kho thật** — image đang thử bị nâng lên bản mới nhất của kho trước các kiểm khác; thử bản N phải tính tới điều này.
 
 ## Snapshot
 
