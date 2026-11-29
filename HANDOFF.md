@@ -26,6 +26,7 @@
 
 1. ✅ **XONG 2026-11-27 (Lucina):** `LICENSE` GPL-2.0 ~~**Chọn license cho repo**~~
 2. ⏳ **Tự thiết kế bộ icon riêng cho ochna-aero** — anh chốt 2026-11-29: tạm dùng WhiteSur (`ochna-icons-whitesur`, tên app COSMIC ghép qua `desktop/icons/aliases.txt`); sau này vẽ bộ icon riêng theo màu và hình anh muốn, đóng gói cùng khuôn `desktop/icons/`, đổi `icon_theme` trong `theme.ron`.
+3. ⏳ **Anh kiểm tay desktop trên máy ảo trước khi cài thật** — chọn bộ icon (Settings › Appearance) và hình nền (Settings › Wallpaper) từ danh sách, nút cửa sổ, dock, kính mờ; lỗi gặp được ghi thành việc riêng trong backlog. Chuột ảo trong máy ảo GPU của agent không chạy nên phần bấm chọn chưa ai xem bằng mắt.
 
 ## Snapshot
 
