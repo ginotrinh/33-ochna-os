@@ -3,3 +3,5 @@ libpam-gnome-keyring
 gnome-keyring
 # OCHNA-D9: portal frontend; xdg-desktop-portal-cosmic does not pull it in (file chooser, screenshot)
 xdg-desktop-portal
+# OCHNA-D10: Settings portal backend that serves GNOME keys (button layout) to GTK4 apps
+xdg-desktop-portal-gtk

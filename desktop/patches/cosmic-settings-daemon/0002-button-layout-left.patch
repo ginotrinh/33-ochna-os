@@ -1,0 +1,22 @@
+OCHNA-D10: GNOME button layout with the buttons on the left, close first
+
+diff --git a/src/theme.rs b/src/theme.rs
+index bc14129..e17494c 100644
+--- a/src/theme.rs
++++ b/src/theme.rs
+@@ -557,10 +557,11 @@ pub async fn watch_theme(
+ fn set_gnome_button_layout(show_maximize: bool, show_minimize: bool) {
+     tokio::spawn(async move {
+         let layout = match (show_maximize, show_minimize) {
+-            (true, true) => ":minimize,maximize,close",
+-            (true, false) => ":maximize,close",
+-            (false, true) => ":minimize,close",
+-            (false, false) => ":close",
++            // OCHNA-D10: buttons on the left, close first
++            (true, true) => "close,minimize,maximize:",
++            (true, false) => "close,maximize:",
++            (false, true) => "close,minimize:",
++            (false, false) => "close:",
+         };
+ 
+         let _res = tokio::process::Command::new("gsettings")

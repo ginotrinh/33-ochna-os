@@ -1,20 +1,21 @@
 OCHNA-D10: round window controls on the left of the header bar, same look for GTK title buttons
 
 diff --git a/cosmic-theme/src/output/gtk4_output.rs b/cosmic-theme/src/output/gtk4_output.rs
-index 74b7e26..a8f832d 100644
+index 74b7e26..7a3b75c 100644
 --- a/cosmic-theme/src/output/gtk4_output.rs
 +++ b/cosmic-theme/src/output/gtk4_output.rs
-@@ -137,6 +137,21 @@ impl Theme {
+@@ -137,6 +137,22 @@ impl Theme {
          for (i, c) in neutral_steps[5..].iter().enumerate() {
              css.push_str(&format!("@define-color dark_{i} {};\n", to_rgba(*c)));
          }
 +        // OCHNA-D10: round title buttons in theme colours, matching the libcosmic header bar
 +        css.push_str(&format!(
-+            "windowcontrols button, .titlebar button.titlebutton {{ min-width: 16px; min-height: 16px; padding: 0; margin: 0 2px; border-radius: 9999px; box-shadow: none; background: {a}; color: {a_on}; }}\n\
++            "windowcontrols button, .titlebar button.titlebutton {{ min-width: 20px; min-height: 20px; padding: 0; margin: 0 3px; border-radius: 9999px; box-shadow: none; background: {a}; color: {a_on}; }}\n\
 +             windowcontrols button:hover, .titlebar button.titlebutton:hover {{ background: {a_hover}; }}\n\
 +             windowcontrols button.close, .titlebar button.titlebutton.close {{ background: {d}; color: {d_on}; }}\n\
 +             windowcontrols button.close:hover, .titlebar button.titlebutton.close:hover {{ background: {d_hover}; }}\n\
-+             windowcontrols button:backdrop, .titlebar button.titlebutton:backdrop {{ background: {idle}; color: transparent; }}\n",
++             windowcontrols button:backdrop, .titlebar button.titlebutton:backdrop {{ background: {idle}; color: transparent; }}\n\
++             windowcontrols > button {{ margin: 4px 1px; }} windowcontrols > button > image {{ padding: 2px; background: none; box-shadow: none; }}\n",
 +            a = to_rgba(accent.base),
 +            a_on = to_rgba(accent.on),
 +            a_hover = to_rgba(accent.hover),
