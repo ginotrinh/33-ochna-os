@@ -40,7 +40,7 @@ echo "pam_env locale errors this boot: $("${SSH[@]}" 'journalctl -b | grep -c "U
 if [ "$#" -gt 0 ]; then
     scp -q -i "$KEY" -P 2235 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$@" root@127.0.0.1:/tmp/
     names="$(for f in "$@"; do printf '/tmp/%s ' "$(basename "$f")"; done)"
-    "${SSH[@]}" "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $names" 2>&1 | tail -3
+    "${SSH[@]}" "apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --reinstall --no-install-recommends $names; echo apt-install=\$?" 2>&1 | tail -3
 fi
 "${SSH[@]}" "useradd -m -s /bin/bash -G sudo,video,audio,render ochna && echo 'ochna:$PW' | chpasswd && systemctl restart cosmic-greeter"
 sleep 25

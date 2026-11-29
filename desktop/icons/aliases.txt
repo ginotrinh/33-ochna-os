@@ -1,0 +1,9 @@
+# OCHNA-D12: COSMIC app icon name, WhiteSur icon it points to (apps/scalable)
+com.system76.CosmicFiles org.gnome.Nautilus
+com.system76.CosmicTerm utilities-terminal
+com.system76.CosmicSettings preferences-system
+com.system76.CosmicAppLibrary slingscold
+com.system76.CosmicWorkspaces cs-workspaces
+com.system76.CosmicEdit org.gnome.TextEditor
+com.system76.CosmicStore org.gnome.Software
+com.system76.CosmicLauncher gnome-search-tool

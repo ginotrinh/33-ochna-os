@@ -24,6 +24,7 @@ struct Spec {
     frosted: bool,
     interface_font: String,
     icon_theme: String,
+    dock_favorites: Vec<String>,
     wallpaper: Wallpaper,
 }
 
@@ -97,6 +98,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         "interface_font",
         FontConfig { family: &spec.interface_font, weight: Named::Normal, stretch: Named::Normal, style: Named::Normal },
     )?;
+
+    // OCHNA-D12: apps pinned in the dock, only ones the image ships
+    config(out, "com.system76.CosmicAppList", 1)?.set("favorites", &spec.dock_favorites)?;
 
     let bg_dir = out.join("share/backgrounds/ochna");
     fs::create_dir_all(&bg_dir)?;

@@ -20,6 +20,13 @@ git -C "$WORK/src" checkout -q FETCH_HEAD
 # OCHNA-D12: start-here is the Apple logo, a trademark without a free licence; themes fall back to hicolor
 find "$WORK/root/usr/share/icons" \( -name 'start-here.svg' -o -name 'start-here-symbolic.svg' \) -delete
 find "$WORK/root/usr/share/icons" -xtype l -delete
+# OCHNA-D12: COSMIC app icon names point to WhiteSur icons (desktop/icons/aliases.txt)
+APPS="$WORK/root/usr/share/icons/WhiteSur/apps/scalable"
+grep -vE '^\s*(#|$)' "$HERE/aliases.txt" | while read -r alias target; do
+    [ -e "$APPS/$target.svg" ] || { echo "desktop/icons/build.sh: $target.svg not in WhiteSur" >&2; exit 1; }
+    ln -sf "$target.svg" "$APPS/$alias.svg"
+done
+for t in "$WORK"/root/usr/share/icons/WhiteSur*; do gtk-update-icon-cache -q -f "$t"; done
 cp "$WORK/src/COPYING" "$WORK/root/usr/share/doc/$PKG/copyright"
 cat > "$WORK/root/DEBIAN/control" <<EOF
 Package: $PKG

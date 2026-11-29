@@ -13,6 +13,7 @@
     frosted: true,
     interface_font: "Roboto Condensed",
     icon_theme: "WhiteSur-light",
+    dock_favorites: ["com.system76.CosmicFiles", "com.system76.CosmicTerm", "com.system76.CosmicSettings"],
     wallpaper: (
         file: "ochna-aero.png",
         width: 3840,
