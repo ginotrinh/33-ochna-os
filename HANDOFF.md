@@ -17,12 +17,14 @@
    - 2026-11-29: anh chốt sạch tuyệt đối (đổi cả chuỗi Rust, `--help`); deb mới sạch, image base run 46227143000 chưa kiểm xong (mạng chậm). Tiêu chí 5 đạt bằng cấu hình (blur có sẵn trong cosmic-comp). Anh chốt: giữ COSMIC; viền khúc xạ kiểu Liquid Glass và global menu để sau, khi anh đã cài lên máy thì tối ưu trên máy rồi đưa về source.
    - 2026-11-29: tiêu chí 1 đạt; tiêu chí 3 xong trên image base run 46249434650, chờ anh duyệt ảnh màu và vị trí nút (`build/c3-*.png`).
    - 2026-11-29: tiêu chí 3 anh duyệt; tiêu chí 4 (đèn sáng dock) xong trên image base run 46262613126, chờ anh duyệt ảnh. Còn tiêu chí 6, 7.
+   - 2026-11-29: tiêu chí 4 anh duyệt (dock kính trắng, icon WhiteSur).
 
 ## Tồn đọng (backlog)
 
 ### Mọi máy
 
 1. ✅ **XONG 2026-11-27 (Lucina):** `LICENSE` GPL-2.0 ~~**Chọn license cho repo**~~
+2. ⏳ **Tự thiết kế bộ icon riêng cho ochna-aero** — anh chốt 2026-11-29: tạm dùng WhiteSur (`ochna-icons-whitesur`, tên app COSMIC ghép qua `desktop/icons/aliases.txt`); sau này vẽ bộ icon riêng theo màu và hình anh muốn, đóng gói cùng khuôn `desktop/icons/`, đổi `icon_theme` trong `theme.ron`.
 
 ## Snapshot
 
