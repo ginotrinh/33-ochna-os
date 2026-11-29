@@ -15,6 +15,7 @@
    - 2026-11-28: theme lớp 1 xong ở máy ảo (gói `ochna-aero-theme`, `desktop/theme/`; ảnh `build/desktop-app.png`): nền sáng, màu nhấn #1559A8, Roboto Condensed, bo góc, hình nền Aero. Tiêu chí 2 chờ anh duyệt bằng mắt; chưa chạy qua CI (cần push rồi chạy `base` với `desktop_run=46151070225`). Còn: nền greeter của tài khoản mới, icon thiếu trên dock.
    - 2026-11-29: tiêu chí 2 anh duyệt; tiêu chí 1 gần xong (OCHNA-D8, đổi tên COSMIC lúc build kể cả crate git); chờ anh chốt chữ COSMIC trong `--help` CLI có tính không.
    - 2026-11-29: anh chốt sạch tuyệt đối (đổi cả chuỗi Rust, `--help`); deb mới sạch, image base run 46227143000 chưa kiểm xong (mạng chậm). Tiêu chí 5 đạt bằng cấu hình (blur có sẵn trong cosmic-comp). Anh chốt: giữ COSMIC; viền khúc xạ kiểu Liquid Glass và global menu để sau, khi anh đã cài lên máy thì tối ưu trên máy rồi đưa về source.
+   - 2026-11-29: tiêu chí 1 đạt; tiêu chí 3 xong trên image base run 46249434650, chờ anh duyệt ảnh màu và vị trí nút (`build/c3-*.png`).
 
 ## Tồn đọng (backlog)
 

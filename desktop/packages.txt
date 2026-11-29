@@ -5,3 +5,5 @@ gnome-keyring
 xdg-desktop-portal
 # OCHNA-D10: Settings portal backend that serves GNOME keys (button layout) to GTK4 apps
 xdg-desktop-portal-gtk
+# OCHNA-D10: gsettings and glib-compile-schemas; cosmic-settings-daemon calls gsettings, the theme ships a gschema override
+libglib2.0-bin
