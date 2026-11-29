@@ -266,3 +266,18 @@ Tra bằng `gh search repos` (`bindeb-pkg`, `kernel build actions deb`, `custom 
 - `cosmic-wallpapers` (CC-BY-SA-4.0 cho repo, từng ảnh ghi trong `README.md`) có 4 file logo và hoa văn COSMIC, hiện trong danh sách hình nền, trái tiêu chí 1; bỏ trước khi build bằng `desktop/remove.txt` (Makefile cài `original/*` theo wildcard), giữ 7 ảnh thiên văn. Không bỏ cả gói vì cosmic-session Depends nó và hình nền thiên văn có giá trị.
 - Image base run `46281809720` (desktop run `46279939879`): 4 hình nền logo COSMIC đã bỏ, 2 gói ochna có copyright GPL-3.0, quét COSMIC 0. Tiêu chí 7 đạt; giai đoạn 3 vòng 1 đạt 7/7.
 - Lỗi của agent: lệnh tick tiêu chí 4 (commit `7246294`) tìm `- [ ] 4.` đầu tiên trong cả file nên tick nhầm tiêu chí 4 giai đoạn 1 (chờ lượt chạy kernel thứ Hai) kèm bằng chứng của dock; đã trả nguyên văn (so với bản ở commit trước), tick lại trong đúng section.
+
+## 2026-11-30 — OCHNA-U5 (4b): kho apt, khoá, ochna-update
+
+File: `tools/ochna-update/`, `packaging/{keyring,linux-ochna,apt}/`, `base/build.sh`, `.github/workflows/{apt,desktop,base}.yml`.
+
+- Version gói desktop dạng `<upstream>+ochna<run_number>` (SPEC ghi ví dụ `-1ochnaN`); `+` giữ nguyên version upstream và lớn hơn nó; đã so cả 24 thành phần bằng `dpkg --compare-versions`.
+- Khoá công khai ship dạng armored `.asc` cho `Signed-By`, không cần `gpg --dearmor` lúc build image; apt 3.2.1 đọc được (thử local và trong VM).
+- `linux-ochna` có version bằng version gói kernel (`6.18.65-1ochna`), Depends `= version` cả image lẫn headers; kernel mới tên gói mới nên cần metapackage để `full-upgrade` kéo về.
+- BUG: `InRelease` bị sửa thì `apt-get update` chỉ in `W:`, giữ index cũ, thoát 0; `ochna-update` báo "nothing new" (exit 3). FIX: `apt-get update --error-on=any` (có trong `man apt-get` apt 3.2.1). WHY: đọc chuỗi `W:` thì phụ thuộc bản dịch và wording của apt. Sau sửa: tampered → exit 1 trong VM.
+- `ochna-update` liệt kê cả dòng `Remv`, vì `full-upgrade -y` có thể gỡ gói.
+- `build-repo.sh` có `REQUIRE=` (danh sách tên gói hoặc tên source); `apt.yml` dựng danh sách từ `desktop/components.txt` + extras + kernel, để run `only=` không đè kho đủ bằng kho thiếu.
+- Test local, khoá dùng một lần: kho đúng `apt update` 0; `InRelease` sửa → BADSIG, 100; ký khoá khác → NO_PUBKEY, 100; thiếu gói → build dừng. VM (image run 46281809720): `--check` 0, cập nhật `+ochna0`→`+ochna1` 0, chạy lại 3, tampered 1, không root 1.
+- Sai sót: lần test đầu dùng cổng 8765 đang bị tiến trình khác chiếm, server test chết im lặng; đổi sang 18765.
+- Khoá thật: ed25519 `DFD80AC962FC3750DFCD6E083C59F1F0D8569BBB`, hết hạn 2029-11-30, tạo trong `GNUPGHOME` tạm ngoài repo, khoá riêng pipe thẳng vào `gh secret set APT_SIGNING_KEY`, đã xoá khỏi đĩa. Secret chỉ ghi, không có bản sao.
+- Pages bật `build_type=workflow`; `html_url` = `https://ginotrinh.github.io/33-ochna-os/`, khớp `URIs` trong `ochna.sources`.
