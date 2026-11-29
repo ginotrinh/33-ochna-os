@@ -87,6 +87,25 @@ Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm d�
 
 **Ngoài phạm vi:** kho `apt` có ký (4b), lệnh `ochna-update`, Secure Boot.
 
+## Giai đoạn 4b: kho apt có ký và lệnh `ochna-update`
+
+Cái gì: CI dựng một kho `apt` có ký cho các gói OchnaOS (kernel, desktop, theme, icon); image tin khoá của kho; lệnh `ochna-update` cập nhật máy từ kho đó.
+
+Vì sao: hiện máy chỉ nhận bản mới bằng cách dựng lại image; gói desktop build lại vẫn mang version upstream nên `apt` không thấy bản mới.
+
+Done when:
+- [ ] 1. CI xuất bản kho `apt` có `InRelease` ký bằng khoá OchnaOS, chứa đủ gói kernel, desktop, theme, icon; gói desktop mang revision OchnaOS (vd `1.11.0-1ochnaN`), lần build sau có version cao hơn lần trước.
+- [ ] 2. Image có sẵn khoá công khai (gói `ochna-archive-keyring`) và nguồn kho; `apt update` đạt với kho thật, báo lỗi khi `InRelease` bị sửa hoặc ký sai khoá.
+- [ ] 3. `ochna-update` (Rust) chạy `apt update` rồi `full-upgrade`, in danh sách gói sẽ đổi, mã thoát phân biệt đạt, không có gì mới, lỗi; máy ảo dựng từ bản N cập nhật lên bản N+1 (một gói desktop và kernel), khởi động lại vào kernel mới và desktop chạy.
+- [ ] 4. Khoá riêng chỉ nằm trong secret của CI, không có trong repo hay log; tài liệu ngắn cách xoay khoá.
+- [ ] 5. Một lần xuất bản hỏng giữa chừng không để kho ở trạng thái nửa cũ nửa mới (kho cũ vẫn dùng được).
+
+Ngoài phạm vi: ISO và trình cài (4c), tự cập nhật theo lịch, delta update, nhiều kênh (stable, testing).
+
+Cần anh chốt trước khi duyệt:
+- Chỗ đặt kho: GitHub Pages của repo này (miễn phí, công khai; site tối đa 1 GB nên giữ khoảng 2 bản gần nhất) hoặc object storage ngoài (vd Cloudflare R2, cần tài khoản).
+- Khoá ký: agent tạo cặp khoá trên máy anh và đưa khoá riêng vào secret của repo bằng `gh secret set`, hoặc anh tự tạo và tự đặt secret.
+
 ## Các giai đoạn sau (phác thảo)
 
 - **4, đóng gói:** ISO hoặc image, trình cài, kho `apt` có ký, lệnh cập nhật.
