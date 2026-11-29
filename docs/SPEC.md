@@ -57,7 +57,7 @@ Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm d�
 6. Module theme: một thư mục cho mỗi theme gồm màu, icon, wallpaper, con trỏ; đặt bộ icon hay wallpaper vào thư mục quy ước thì Settings liệt kê để chọn. Bộ icon mặc định kiểu Windows, giấy phép tự do.
 
 **Done when:**
-- [ ] 1. Image nền cộng desktop boot trong máy ảo vào màn đăng nhập ochna-aero, đăng nhập vào desktop; không chỗ nào người dùng thấy chữ COSMIC. — đang kiểm: base run 46184752018 (desktop run 46182989675) boot vào greeter, đăng nhập vào desktop; session, tên app, mọi file dịch trong binary đã thành ochna-aero (0 chuỗi dịch còn COSMIC); còn chữ COSMIC trong `--help` của cosmic-comp, cosmic-greeter, cosmic-term, chờ anh chốt có tính không.
+- [x] 1. Image nền cộng desktop boot trong máy ảo vào màn đăng nhập ochna-aero, đăng nhập vào desktop; không chỗ nào người dùng thấy chữ COSMIC. — bằng chứng: base run 46227143000 (desktop run 46225512847): boot vào greeter, đăng nhập vào desktop; session `ochna-aero`, tên app `ochna-aero Files/Terminal/Settings`; quét mọi ELF trong /usr/bin, /usr/libexec, plugin pop-launcher: 0 chuỗi văn bản còn COSMIC (kể cả `--help`), 2026-11-29.
 - [x] 2. Theme mặc định khớp token gino-style (bảng đối chiếu màu, bo góc, font kèm ảnh chụp); anh duyệt bằng mắt. — bằng chứng: `desktop/theme/ochna-aero/theme.ron` (accent #1559a8, bg #dcebf8, radius_m 20, radius_l 26, Roboto Condensed); máy ảo `build/desktop-app.png`, `build/greeter-user.png`; anh duyệt ảnh 2026-11-28.
 - [ ] 3. Nút cửa sổ bên trái, tròn, đúng màu ở một app COSMIC và một app GTK.
 - [ ] 4. Dock ở dưới, có đèn sáng dưới app đang chạy.
