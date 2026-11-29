@@ -22,7 +22,7 @@ Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm d�
 - [x] 1. Một lệnh build ra `linux-image` và `linux-headers` OchnaOS từ bản kernel ghi trong repo, ở máy anh và trên CI. — bằng chứng: máy anh `kernel/build.sh` exit 0 (2026-11-28, 1:46:13); CI run `46082094150` job build đạt (1:25:47).
 - [x] 2. Máy ảo Ubuntu 26.04 cài gói đó khởi động được; `uname -r` ra bản OchnaOS; mạng và ổ đĩa chạy. — bằng chứng: `kernel/vm-test.sh` 2026-11-27, 4 PASS (`uname -r` 6.18.65-ochna, https kernel.org, ghi đọc 256 MiB, `CONFIG_RUST=y`), exit 0.
 - [x] 3. Driver NVIDIA nhánh 580 build được với kernel đó trên CI; build hỏng thì không phát hành. — bằng chứng: run `46082094150` job nvidia đạt (`nvidia.ko` build với `6.18.65-ochna`); run `46069444033` nvidia hỏng thì job release bị bỏ qua.
-- [x] 4. Workflow chạy mỗi tuần và chạy tay, mỗi lần dưới 6 giờ, log ghi bản kernel và kết quả; tuần không có bản vá mới thì cập nhật file trạng thái (bản kernel đã kiểm, ngày kiểm). — bằng chứng: bản vá `desktop/patches/cosmic-applets/0001-dock-running-glow.patch` (bong bóng kính trắng, viền sáng, vạch sáng dưới icon); image base run 46271197390 cộng gói theme và icon build tại máy: `build/c4-dock2.png`; anh duyệt 2026-11-29.
+- [ ] 4. Workflow chạy mỗi tuần và chạy tay, mỗi lần dưới 6 giờ, log ghi bản kernel và kết quả; tuần không có bản vá mới thì cập nhật file trạng thái (bản kernel đã kiểm, ngày kiểm).
 - [x] 5. Gói đạt được phát hành lên GitHub Releases, tên release có bản kernel, kèm file checksum. — bằng chứng: Release `v6.18.65-ochna` (2026-11-28) có `linux-image`, `linux-headers`, `SHA256SUMS`.
 - [x] 6. `git ls-files` không có file bản quyền riêng, bí mật, file build ra. — bằng chứng: `git ls-files` 17 file, 396 KB, không file build, bí mật hay bản quyền riêng (2026-11-28).
 
@@ -60,12 +60,18 @@ Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm d�
 - [x] 1. Image nền cộng desktop boot trong máy ảo vào màn đăng nhập ochna-aero, đăng nhập vào desktop; không chỗ nào người dùng thấy chữ COSMIC. — bằng chứng: base run 46227143000 (desktop run 46225512847): boot vào greeter, đăng nhập vào desktop; session `ochna-aero`, tên app `ochna-aero Files/Terminal/Settings`; quét mọi ELF trong /usr/bin, /usr/libexec, plugin pop-launcher: 0 chuỗi văn bản còn COSMIC (kể cả `--help`), 2026-11-29.
 - [x] 2. Theme mặc định khớp token gino-style (bảng đối chiếu màu, bo góc, font kèm ảnh chụp); anh duyệt bằng mắt. — bằng chứng: `desktop/theme/ochna-aero/theme.ron` (accent #1559a8, bg #dcebf8, radius_m 20, radius_l 26, Roboto Condensed); máy ảo `build/desktop-app.png`, `build/greeter-user.png`; anh duyệt ảnh 2026-11-28.
 - [x] 3. Nút cửa sổ bên trái, tròn, đúng màu ở một app COSMIC và một app GTK. — bằng chứng: bản vá `desktop/patches/libcosmic/0001-round-window-controls-left.patch`, `desktop/patches/cosmic-settings-daemon/0002-button-layout-left.patch`; image base run 46249434650: app COSMIC (Settings), GTK4 (gnome-text-editor), GTK3 (nm-connection-editor) `build/c3-*.png`; anh duyệt 2026-11-29.
-- [ ] 4. Dock ở dưới, có đèn sáng dưới app đang chạy.
+- [x] 4. Dock ở dưới, có đèn sáng dưới app đang chạy. — bằng chứng: bản vá `desktop/patches/cosmic-applets/0001-dock-running-glow.patch` (bong bóng kính trắng, viền sáng, vạch sáng dưới icon); image base run 46271197390 cộng gói theme và icon build tại máy: `build/c4-dock2.png`; anh duyệt 2026-11-29.
 - [x] 5. Kính mờ hiện sau panel, dock và ít nhất một cửa sổ. — bằng chứng: cosmic-comp ghim có blur (`src/backend/render/wayland/blur_effect.rs`); gói theme bật `frosted_windows`, `frosted_panel`, `frosted_applets`; máy ảo GPU virgl, hình nền sọc: `build/gl-blur-default.png` (panel, dock, cửa sổ Settings mờ đồng màu, 2026-11-29).
 - [x] 6. Chép một bộ icon và một wallpaper mới vào thư mục quy ước thì chúng hiện trong danh sách chọn, chọn xong áp ngay; tài liệu ngắn trong repo chỉ chỗ đặt. — bằng chứng: Settings quét `~/.local/share/icons`, `$XDG_DATA_DIRS/icons` (cosmic-settings `appearance/icon_themes.rs`) và `/usr/share/backgrounds` sâu 3 cấp (`pages/wallpapers/src/lib.rs`, `WalkDir::max_depth(3)`); máy ảo: chép bộ icon `Ochna-Test` và hình nền vào đúng chỗ, ghi khoá như Settings ghi khi chọn, áp ngay (`build/c6-before.png`, `build/c6-after.png`); tài liệu `desktop/theme/README.md`; danh sách trong Settings chưa xem bằng mắt (anh kiểm tay trên máy ảo, lỗi ghi vào backlog), 2026-11-29.
-- [ ] 7. Mọi file icon, wallpaper, font trong repo hay image có giấy phép tự do, ghi nguồn.
+- [x] 7. Mọi file icon, wallpaper, font trong repo hay image có giấy phép tự do, ghi nguồn. — bằng chứng: image base run 46281809720 (desktop run 46279939879): mọi gói cài vào `/usr/share/{icons,backgrounds,fonts,sounds}` có giấy phép tự do, bảng nguồn ở `docs/ASSETS.md`; 4 hình nền logo COSMIC bỏ qua `desktop/remove.txt`; repo không chứa file ảnh, font (hình nền vẽ từ `theme.ron`); 3 gói upstream thiếu file copyright (cosmic-wallpapers, cosmic-workspaces, xdg-desktop-portal-cosmic), nguồn ghi ở `docs/ASSETS.md`, 2026-11-29.
 
 **Ngoài phạm vi:** thanh menu toàn cục, hiệu ứng động riêng, trình cài, cài lên P50.
+
+### Đối chiếu SPEC giai đoạn 3 vòng 1
+
+- Done when: 7/7 đạt, bằng chứng ở từng dòng trên. Tiêu chí 6: danh sách chọn trong Settings có bằng chứng từ mã nguồn, chưa xem bằng mắt (chuột ảo không chạy với virgl); anh kiểm tay trên máy ảo (backlog).
+- Plan khác dự kiến: kính mờ (5) có sẵn trong cosmic-comp, không cần vá; đổi tên COSMIC (1) làm lúc build cho cả crate git qua checkout của cargo; nút cửa sổ (3) cần thêm bản vá cosmic-settings-daemon và gói `xdg-desktop-portal-gtk`, `libglib2.0-bin`; bộ icon (6) đóng gói WhiteSur.
+- Quyết định giữa chừng (anh): sạch COSMIC tuyệt đối, kể cả `--help`; dock kính trắng thay ánh màu nhấn; WhiteSur làm bộ icon mặc định thay icon kiểu Windows; kiểm tiêu chí 6 không bấm chuột; viền khúc xạ kiểu Liquid Glass, global menu và bộ icon riêng để sau khi cài lên máy.
 
 ## Giai đoạn 4a: kernel vào ESP khi cập nhật
 
