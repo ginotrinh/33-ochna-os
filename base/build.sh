@@ -49,6 +49,11 @@ HEADERS_DEB="$(ls "$WORK"/kernel/linux-headers-*-ochna_*.deb | head -n1)"
 KREL="$(basename "$IMAGE_DEB" | sed -n 's/^linux-image-\(.*-ochna\)_.*/\1/p')"
 [ -n "$KREL" ] || die "cannot read kernel release from $IMAGE_DEB"
 log "kernel $KREL"
+# OCHNA-U5: linux-ochna metapackage and ochna-archive-keyring, installed with the kernel
+rm -rf "$OUT/packaging"
+"$ROOT/packaging/linux-ochna/build.sh" "$WORK/kernel" >/dev/null || die "linux-ochna build failed"
+"$ROOT/packaging/keyring/build.sh" >/dev/null || die "ochna-archive-keyring build failed"
+OCHNA_DEBS="$(ls "$OUT"/packaging/linux-ochna_*.deb "$OUT"/packaging/ochna-archive-keyring_*.deb | xargs)"
 
 # OCHNA-B1: root filesystem as a tar, built in a user namespace
 PKGS="$(grep -vE '^\s*(#|$)' "$HERE/packages.txt" | paste -sd, -)"
@@ -69,8 +74,8 @@ mmdebstrap --mode="${MMDEBSTRAP_MODE:-unshare}" --variant=apt --format=tar \
     --aptopt='APT::Install-Recommends "false"' \
     --setup-hook='mkdir -p "$1/etc/apt/preferences.d"' \
     --setup-hook="copy-in $HERE/rootfs/etc/apt/preferences.d/ochna-kernel /etc/apt/preferences.d" \
-    --customize-hook="copy-in $IMAGE_DEB $HEADERS_DEB /tmp" \
-    --customize-hook='chroot "$1" sh -c "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/linux-*.deb && rm -f /tmp/linux-*.deb"' \
+    --customize-hook="copy-in $IMAGE_DEB $HEADERS_DEB $OCHNA_DEBS /tmp" \
+    --customize-hook='chroot "$1" sh -c "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/linux-*.deb /tmp/ochna-archive-keyring_*.deb && rm -f /tmp/linux-*.deb /tmp/ochna-archive-keyring_*.deb"' \
     "${DESKTOP_HOOKS[@]}" \
     --customize-hook="sync-in $HERE/rootfs /" \
     --customize-hook='mkdir -p "$1/boot/efi"' \

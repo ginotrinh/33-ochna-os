@@ -1,0 +1,7 @@
+# OCHNA-U5: OchnaOS package repository
+Types: deb
+URIs: https://ginotrinh.github.io/33-ochna-os/
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/ochna-archive-keyring.asc

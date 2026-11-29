@@ -5,7 +5,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 THEME="${1:-ochna-aero}"
 PKG="$THEME-theme"
-VERSION="${VERSION:-0.1.0}"
+# OCHNA-U5: run-based revision, same counter as the desktop packages
+VERSION="0.1.0+ochna${OCHNA_BUILD:-0}"
 WORK="$ROOT/build/theme/$PKG"
 OUT="$ROOT/out/desktop/$PKG"
 

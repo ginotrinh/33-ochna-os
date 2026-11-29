@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: build ${{ matrix.name }} in ubuntu:26.04
         run: |
-          docker run --rm -v "$PWD:/w" -w /w ubuntu:26.04 bash -c '
+          docker run --rm -e OCHNA_BUILD=${{ github.run_number }} -v "$PWD:/w" -w /w ubuntu:26.04 bash -c '
             set -e
             export DEBIAN_FRONTEND=noninteractive
             sed -i "s/^Types: deb$/Types: deb deb-src/" /etc/apt/sources.list.d/ubuntu.sources
@@ -51,4 +51,30 @@ jobs:
         with:
           name: desktop-${{ matrix.name }}
           path: out/desktop/${{ matrix.name }}/
+          retention-days: 7
+
+  # OCHNA-U5: theme, icons and ochna-update, same run number as the components
+  extras:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: build extras in ubuntu:26.04
+        run: |
+          docker run --rm -e OCHNA_BUILD=${{ github.run_number }} -v "$PWD:/w" -w /w ubuntu:26.04 bash -c '
+            set -e
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends ca-certificates cargo rustc gcc libc6-dev git gtk-update-icon-cache >/dev/null
+            desktop/theme/build.sh
+            desktop/icons/build.sh
+            tools/ochna-update/build-deb.sh
+            mkdir -p out/extras
+            cp out/desktop/ochna-aero-theme/*.deb out/desktop/ochna-icons-whitesur/*.deb out/desktop/ochna-update/*.deb out/extras/
+            chown -R '"$(id -u):$(id -g)"' out
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-ochna-extras
+          path: out/extras/
           retention-days: 7

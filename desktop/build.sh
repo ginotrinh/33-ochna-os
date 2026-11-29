@@ -115,6 +115,11 @@ fi
 if [ -f justfile ] && grep -qE '^vendor' justfile; then
     just vendor >/dev/null
 fi
+# OCHNA-U5: OchnaOS revision so apt sees each build as newer (OCHNA_BUILD = desktop workflow run number)
+UPSTREAM_VERSION="$(dpkg-parsechangelog -S Version)"
+DEBEMAIL=ochna@localhost DEBFULLNAME=OchnaOS dch --newversion "${UPSTREAM_VERSION}+ochna${OCHNA_BUILD:-0}" \
+    --distribution resolute --force-distribution "OchnaOS build ${OCHNA_BUILD:-0}" || die "dch $NAME"
+echo "desktop/build.sh: version $(dpkg-parsechangelog -S Version)"
 dpkg-buildpackage -b -uc -us >/dev/null || die "dpkg-buildpackage $NAME"
 cd ..
 cp ./*.deb "$OUT"/ || die "no .deb produced for $NAME"

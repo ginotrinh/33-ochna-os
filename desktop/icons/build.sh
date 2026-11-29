@@ -6,7 +6,8 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 REPO=vinceliuice/WhiteSur-icon-theme
 SHA=73d8040da51a9ed74e47c7366e7e9ff437601a5c
 PKG=ochna-icons-whitesur
-VERSION="0.0~git${SHA:0:8}"
+# OCHNA-U5: run-based revision, same counter as the desktop packages
+VERSION="0.0~git${SHA:0:8}+ochna${OCHNA_BUILD:-0}"
 WORK="$ROOT/build/icons/$PKG"
 OUT="$ROOT/out/desktop/$PKG"
 

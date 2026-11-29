@@ -1,0 +1,4 @@
+# OCHNA-U5: OchnaOS packages win over Ubuntu packages of the same name
+Package: *
+Pin: release o=OchnaOS
+Pin-Priority: 900
