@@ -32,8 +32,8 @@ flowchart LR
 | 2. Base | Ubuntu 26.04 image with `mmdebstrap`, UEFI + `systemd-boot`, NetworkManager, SSH, apt | done |
 | 3. Desktop, round 1 | `ochna-aero`: theme, left round window buttons, dock glow, frosted glass, WhiteSur icons, no COSMIC branding | done |
 | 4a. Kernel updates | new kernels land on the ESP, old entries stay bootable | done |
-| **4b. Signed apt repo** | **`ochna-archive-keyring`, `linux-ochna`, `ochna-update`, repo on GitHub Pages** | **◀ current: code done and tested locally, first CI publish in progress** |
-| 4c. ISO and installer | installable image for the P50 | planned |
+| 4b. Signed apt repo | `ochna-archive-keyring`, `linux-ochna`, `ochna-update`, repo on GitHub Pages | done |
+| **4c. ISO and installer** | **installable image for the P50** | **◀ next: SPEC not written yet** |
 | 3, later rounds | own icon set, Liquid Glass rim, global menu, tuning on the real machine | planned |
 
 ## Layout

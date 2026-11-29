@@ -281,3 +281,15 @@ File: `tools/ochna-update/`, `packaging/{keyring,linux-ochna,apt}/`, `base/build
 - Sai sót: lần test đầu dùng cổng 8765 đang bị tiến trình khác chiếm, server test chết im lặng; đổi sang 18765.
 - Khoá thật: ed25519 `DFD80AC962FC3750DFCD6E083C59F1F0D8569BBB`, hết hạn 2029-11-30, tạo trong `GNUPGHOME` tạm ngoài repo, khoá riêng pipe thẳng vào `gh secret set APT_SIGNING_KEY`, đã xoá khỏi đĩa. Secret chỉ ghi, không có bản sao.
 - Pages bật `build_type=workflow`; `html_url` = `https://ginotrinh.github.io/33-ochna-os/`, khớp `URIs` trong `ochna.sources`.
+
+## 2026-11-30 — OCHNA-U5 (4b): xuất bản thật, N→N+1
+
+File: `.github/workflows/apt.yml`, `packaging/apt/build-repo.sh`, `docs/SPEC.md`, `README.md`.
+
+- Run `apt` 46293661258 hỏng ở cổng đủ gói: `cosmic-workspaces-epoch` build ra gói `cosmic-workspaces`. FIX: giữ artifact riêng từng thành phần, mỗi artifact phải có `.deb` (`61d26f4`). WHY: tên repo và tên gói không bắt buộc trùng; artifact là đơn vị đúng của "thành phần đã build".
+- Run 46294923087 hỏng: `build-repo.sh` `cd` vào site rồi mới `cp "$PUB"` với đường dẫn tương đối. FIX: `realpath` mọi tham số đầu script (`c0135ff`). Sai sót: test local chỉ dùng đường dẫn tuyệt đối nên không bắt được.
+- Run 46295083187 xuất bản: 33 gói, 299 MB, `gpgv: Good signature` với khoá công khai đã commit (secret khớp), Pages trả `cache-control: max-age=600`, sha256 gói kernel tải từ Pages khớp.
+- Tiêu chí 5: run 46295311134 (`kernel_release=0.0.0`) build failure, deploy skipped, `InRelease` trên Pages giữ hash `64f35beb…`.
+- Image N: base run 46295432142 dùng kernel 6.18.64 từ artifact kernel run 46128860981 (hết hạn 2026-12-05) và desktop run 20.
+- `base/vm-test.sh` có bước `apt upgrade`; khi kho thật đã có N+1, bước đó tự nâng desktop lên `+ochna21` (giữ lại `linux-ochna` vì cần cài gói mới). Phần desktop của tiêu chí 3 thử bằng cách hạ `cosmic-randr` về `+ochna20` rồi chạy `ochna-update`.
+- Kết quả N→N+1: kernel 6.18.64→6.18.65 qua `linux-ochna`, mục boot mặc định mới, reboot vào 6.18.65, `cosmic-greeter` active, `cosmic-comp` chạy; `cosmic-randr` +ochna20→+ochna21; chạy lại exit 3.

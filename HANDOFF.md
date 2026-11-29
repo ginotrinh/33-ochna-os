@@ -20,8 +20,8 @@
    - 2026-11-29: tiêu chí 4 anh duyệt (dock kính trắng, icon WhiteSur).
    - 2026-11-29: tiêu chí 6 đạt không bấm chuột (chuột ảo không chạy với virgl); anh sẽ kiểm tay trên máy ảo trước khi cài thật, lỗi gặp lúc đó ghi thành backlog. Còn tiêu chí 7.
 
-10. ⏳ **Làm giai đoạn 4b, kho apt có ký và `ochna-update`** — SPEC duyệt 2026-11-30; code xong và test local, VM đạt (`9a42aed`, notes OCHNA-U5); khoá thật `DFD80AC9…D8569BBB` trong secret `APT_SIGNING_KEY`, Pages bật.
-   - 2026-11-30: desktop run #19 (`46291347135`, một thành phần) cho version `+ochna19`; run đủ #20 (`46291661344`) đang chạy. Việc tiếp: workflow `apt` với `desktop_run` = run #20 (kiểm gpgv của secret, `Cache-Control`, sha256 kernel deb); lần xuất bản hỏng cố ý (tiêu chí 5); dựng image N rồi thử N→N+1 desktop và kernel (tiêu chí 3); đánh dấu SPEC 4b kèm bằng chứng; `task-mark.py done`.
+10. ✅ **XONG 2026-11-30 (phiên 33-ochna-os):** SPEC 4b đạt 5/5 (docs/SPEC.md, mục Đối chiếu SPEC giai đoạn 4b); kho thật trên Pages (run apt 46297527774), VM image N (base 46295432142) cập nhật N→N+1 kernel 6.18.64→6.18.65 và cosmic-randr +ochna20→+ochna21 ~~**Làm giai đoạn 4b, kho apt có ký và `ochna-update`**~~ — SPEC duyệt 2026-11-30; code xong và test local, VM đạt (`9a42aed`, notes OCHNA-U5); khoá thật `DFD80AC9…D8569BBB` trong secret `APT_SIGNING_KEY`, Pages bật.
+   - 2026-11-30: desktop run #19 (`46291347135`, một thành phần) cho version `+ochna19`; run đủ #20 (`46291661344`) đạt 26/26. Đã làm hết các bước sau: workflow `apt` với `desktop_run` = run #20 (kiểm gpgv của secret, `Cache-Control`, sha256 kernel deb); lần xuất bản hỏng cố ý (tiêu chí 5); dựng image N rồi thử N→N+1 desktop và kernel (tiêu chí 3); đánh dấu SPEC 4b kèm bằng chứng; `task-mark.py done`.
 
 ## Tồn đọng (backlog)
 
