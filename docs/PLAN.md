@@ -34,3 +34,14 @@ Dựa trên: `docs/SPEC.md`, duyệt giai đoạn 2, 2026-11-28.
 7. Khoá thật: `GNUPGHOME` tạm ngoài repo, ed25519 không passphrase, hạn đặt rõ và đọc lại bằng `gpg --list-keys`, khoá riêng chuyển thẳng qua stdin vào `gh secret set APT_SIGNING_KEY` (không in ra), xoá bản tạm bằng đường dẫn cụ thể; secret chỉ ghi được nên không còn bản sao, ghi vào tài liệu xoay khoá.
 8. Bật Pages (nguồn GitHub Actions); workflow `apt.yml` (chạy tay, input `kernel_release`, `desktop_run`): tải gói, dựng và ký kho, `apt-get update` thử trên cây vừa dựng, deploy Pages sau cùng. Lần đầu kiểm gói kernel 119 MB tải về đúng sha256 và `Cache-Control` của Pages.
 9. Thử trên kho thật: máy ảo từ image bản N cập nhật lên bản N+1 bằng `ochna-update`.
+
+## Giai đoạn 4c vòng 1 (dựa trên SPEC duyệt 2026-11-30)
+
+1. Root và ESP theo PARTUUID: `base/build.sh` đọc PARTUUID của hai phân vùng vừa tạo, ghi `root=PARTUUID=…` vào `/etc/kernel/cmdline` và mục boot, `fstab` dùng PARTUUID; bỏ `LABEL=` ở cả hai.
+2. Chế độ live: cmdline của image có `ochna.live`; drop-in `getty@tty1` tự đăng nhập root chỉ khi có `ochna.live` (`ConditionKernelCommandLine`).
+3. `base.yml` xuất thêm `ochna-base.img.zst` và `ochna-base.img.zst.sha256` (ổ raw nén zstd) cho trình cài.
+4. `tools/ochna-install` (Rust): đọc ổ bằng `lsblk -J` và `/dev/disk/by-id`; từ chối ổ chứa `/`, ổ có phân vùng mount, ổ chứa image nguồn; gõ lại tên ổ mới ghi; ghi image (`zstd -dc`), nới root tới hết ổ (`sfdisk`, `e2fsck`, `resize2fs`), đổi disk GUID, PARTUUID, UUID ext4; mount, sửa `/etc/kernel/cmdline` (PARTUUID mới, bỏ `ochna.live`) và `fstab`; chroot tạo tài khoản (nhóm `sudo`), mật khẩu, hostname, xoá `machine-id`, chạy `esp-sync`; tháo, `sync`. Logic chọn ổ có test đơn vị. Gói `.deb` build ở job extras, cài vào image.
+5. Thử live trong QEMU: image làm USB ảo cộng ổ ảo trống 40 GB, chạy `ochna-install` (tiêu chí 1, 2, 3); boot lại khi còn cắm USB, kiểm `findmnt /` là ổ đã cài (tiêu chí 4); `ochna-update` (tiêu chí 5); đăng nhập greeter bằng `desktop/login-test.sh` với tài khoản vừa tạo.
+6. Thử từ Linux đang chạy: máy ảo Ubuntu 26.04 cloud image có ổ ảo thứ hai, chạy `ochna-install`; so sha256 của ổ hệ thống trước và sau; boot ổ thứ hai trong máy ảo mới (tiêu chí 7). Thử các ca từ chối: ổ hệ thống, ổ đang mount, gõ sai tên.
+7. ESP: trong máy ảo đã cài, đặt 4 kernel giả vào `/boot`, chạy `esp-sync`, kiểm chỉ còn 3 mục và kernel đang chạy vẫn còn (tiêu chí 6).
+8. Đối chiếu SPEC.

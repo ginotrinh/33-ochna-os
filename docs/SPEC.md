@@ -1,6 +1,6 @@
 # SPEC OchnaOS
 
-Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30.
+Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu).
 
 ## Kiến trúc
 
@@ -120,15 +120,16 @@ Vì sao: hiện OchnaOS chỉ chạy trong máy ảo từ image dựng sẵn; ch
 
 Done when (agent kiểm trong QEMU, không chạy trình cài trên máy thật):
 - [ ] 1. CI dựng image cài từ cùng bộ gói với kho `apt` (một run desktop, một bản kernel); image boot UEFI trong máy ảo vào môi trường live có `ochna-install`; image không có mật khẩu, khoá SSH hay `authorized_keys`.
-- [ ] 2. `ochna-install` liệt kê ổ kèm dung lượng và model; từ chối ổ đang chứa hệ thống live và ổ có phân vùng đang mount; chỉ ghi khi người dùng gõ lại đúng tên ổ; hỏi tên tài khoản, mật khẩu, hostname.
+- [ ] 2. `ochna-install` chạy được từ môi trường live và từ một Linux đang chạy; chọn ổ bằng `/dev/disk/by-id`, hiện dung lượng, model, serial; từ chối ổ chứa hệ thống đang chạy và ổ có phân vùng đang mount; chỉ ghi khi người dùng gõ lại đúng tên ổ; hỏi tên tài khoản, mật khẩu, hostname.
 - [ ] 3. Cài lên một ổ ảo trống: ESP và root chiếm hết ổ; tháo USB ảo rồi boot vào hệ thống đã cài, greeter chạy, đăng nhập được bằng tài khoản vừa tạo, `sudo` được, mạng có.
 - [ ] 4. Còn cắm USB ảo, boot từ ổ đã cài vẫn vào đúng root của ổ đã cài, không lẫn với USB.
 - [ ] 5. Hệ thống đã cài nhận nguồn kho OchnaOS: `ochna-update` chạy được (thoát 0 hoặc 3).
 - [ ] 6. ESP không đầy theo thời gian: chỉ giữ số kernel giới hạn (kernel đang chạy và các bản mới nhất), bản cũ hơn tự gỡ khỏi ESP khi cập nhật.
+- [ ] 7. Chạy `ochna-install` từ một máy ảo Ubuntu 26.04 đang chạy, cài lên ổ ảo thứ hai: ổ hệ thống của máy ảo không đổi, ổ đích boot được như tiêu chí 3.
 
 Ngoài phạm vi vòng 1: mã hoá ổ, cài chung ổ với hệ điều hành khác, trình cài đồ hoạ, ký Secure Boot (P50 đang tắt Secure Boot), gói build ở máy bị kho đè (backlog 4), build lại cùng version kernel (backlog 6), xuất bản kho tự động (backlog 8).
 
-Vòng 2 (phác thảo, anh làm trên P50): ghi image cài ra USB, boot USB bằng menu F12, cài lên `sdb`, boot OchnaOS và Ubuntu bằng menu firmware; lỗi gặp lúc đó ghi thành backlog. Trước vòng 2 anh kiểm tay desktop trên máy ảo (backlog 3).
+Vòng 2 (phác thảo, trên P50): anh chạy `sudo ochna-install` từ Ubuntu đang chạy, cài lên `sdb`, agent theo dõi output; reboot, chọn `sdb` bằng menu F12; boot lại Ubuntu để agent đọc journal của OchnaOS từ `sdb` (mount chỉ đọc). USB live là đường dự phòng. Lỗi gặp lúc đó ghi thành backlog. Trước vòng 2 anh kiểm tay desktop trên máy ảo (backlog 3).
 
 ## Các giai đoạn sau (phác thảo)
 

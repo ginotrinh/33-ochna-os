@@ -23,7 +23,9 @@
 
 10. ✅ **XONG 2026-11-30 (phiên 33-ochna-os):** SPEC 4b đạt 5/5 (docs/SPEC.md, mục Đối chiếu SPEC giai đoạn 4b); kho thật trên Pages (run apt 46297527774), VM image N (base 46295432142) cập nhật N→N+1 kernel 6.18.64→6.18.65 và cosmic-randr +ochna20→+ochna21 ~~**Làm giai đoạn 4b, kho apt có ký và `ochna-update`**~~ — SPEC duyệt 2026-11-30; code xong và test local, VM đạt (`9a42aed`, notes OCHNA-U5); khoá thật `DFD80AC9…D8569BBB` trong secret `APT_SIGNING_KEY`, Pages bật.
    - 2026-11-30: desktop run #19 (`46291347135`, một thành phần) cho version `+ochna19`; run đủ #20 (`46291661344`) đạt 26/26. Đã làm hết các bước sau: workflow `apt` với `desktop_run` = run #20 (kiểm gpgv của secret, `Cache-Control`, sha256 kernel deb); lần xuất bản hỏng cố ý (tiêu chí 5); dựng image N rồi thử N→N+1 desktop và kernel (tiêu chí 3); đánh dấu SPEC 4b kèm bằng chứng; `task-mark.py done`.
-11. ⏳ **Anh duyệt SPEC giai đoạn 4c vòng 1 (image cài, trình cài trong máy ảo)** — `docs/SPEC.md` mục 4c; anh chốt 2026-11-30: cài thay Windows trên `sdb` (SATA 512 GB), không mã hoá. Chưa có dòng `Duyệt:`, chưa làm code.
+11. ✅ **XONG 2026-11-30 (phiên 33-ochna-os):** anh duyệt 2026-11-30 kèm hướng cài từ Ubuntu đang chạy; dòng Duyệt trong docs/SPEC.md, plan ở docs/PLAN.md ~~**Anh duyệt SPEC giai đoạn 4c vòng 1 (image cài, trình cài trong máy ảo)**~~ — `docs/SPEC.md` mục 4c; anh chốt 2026-11-30: cài thay Windows trên `sdb` (SATA 512 GB), không mã hoá. Chưa có dòng `Duyệt:`, chưa làm code.
+
+12. ⏳ **Làm giai đoạn 4c vòng 1, image cài và `ochna-install`** — SPEC duyệt 2026-11-30, plan 8 bước ở `docs/PLAN.md`; thử hết trong QEMU, không chạy trình cài trên máy thật.
 
 ## Tồn đọng (backlog)
 
@@ -33,7 +35,7 @@
 2. ⏳ **Tự thiết kế bộ icon riêng cho ochna-aero** — anh chốt 2026-11-29: tạm dùng WhiteSur (`ochna-icons-whitesur`, tên app COSMIC ghép qua `desktop/icons/aliases.txt`); sau này vẽ bộ icon riêng theo màu và hình anh muốn, đóng gói cùng khuôn `desktop/icons/`, đổi `icon_theme` trong `theme.ron`.
 3. ⏳ **Anh kiểm tay desktop trên máy ảo trước khi cài thật** — chọn bộ icon (Settings › Appearance) và hình nền (Settings › Wallpaper) từ danh sách, nút cửa sổ, dock, kính mờ; lỗi gặp được ghi thành việc riêng trong backlog. Chuột ảo trong máy ảo GPU của agent không chạy nên phần bấm chọn chưa ai xem bằng mắt.
 4. ⏳ **Bản build ở máy bị kho đè** — build local mặc định `+ochna0`, nhỏ hơn mọi bản đã xuất bản, pin 900, nên `ochna-update` thay gói tự cài trên P50 bằng bản của kho. Cần cách giữ gói (`apt-mark hold` hoặc số build cao hơn) trước khi anh tối ưu trên máy.
-5. ⏳ **Kernel cũ không tự gỡ, ESP 512 MiB** — mỗi kernel thêm vmlinuz và initrd vào ESP; đo `du -sh /boot/efi/ochna/*` trên VM hoặc P50 rồi quyết giữ mấy bản và ai gỡ.
+5. ⏳ **Gói kernel cũ không tự gỡ** — `esp-sync` chỉ giữ 3 kernel mới nhất trên ESP (`KEEP=3`), nhưng gói `linux-image` cũ vẫn nằm trong `/boot` và root; quyết có `apt autoremove` hay không.
 6. ⏳ **Build lại cùng version kernel thì apt không thấy** — `linux-ochna` mang đúng version kernel; đổi config mà giữ version upstream thì cần tăng revision `-Nochna`.
 7. ⏳ **Image console-only không có `ochna-update`** — chỉ image có desktop cài gói này.
 8. ⏳ **Xuất bản kho bằng tay** — kernel build theo lịch chỉ lên Releases; máy chỉ nhận khi chạy workflow `apt`.
