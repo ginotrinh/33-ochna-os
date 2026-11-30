@@ -1,0 +1,260 @@
+//! OCHNA-I1: install OchnaOS from a raw disk image onto a whole disk.
+//!
+//! Usage: ochna-install --image <ochna-base.img.zst> [--disk <path>] [--user <name>] [--hostname <name>]
+//! Runs from the live medium or from any running Linux, as root. Erases the chosen disk.
+//! Refuses disks with anything mounted (the running system, the live medium, the image file).
+//! Asks on stdin: the disk name typed again to confirm, then the password twice.
+//! Exit: 0 installed | 1 install failed | 2 usage, refused disk or wrong confirmation
+
+mod disks;
+
+use std::fs::{self, OpenOptions};
+use std::io::{self, BufRead, BufWriter, Write};
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode, Stdio};
+
+const TOOLS: [&str; 12] = ["lsblk", "wipefs", "sfdisk", "partx", "udevadm", "e2fsck", "resize2fs", "tune2fs", "mount", "umount", "chroot", "zstd"];
+// OCHNA-I1: open(2) O_EXCL on a block device fails while the kernel or a mount holds it (Linux x86-64 value)
+const O_EXCL: i32 = 0o200;
+const MNT: &str = "/run/ochna-install/root";
+
+struct Opts {
+    image: PathBuf,
+    disk: Option<String>,
+    user: Option<String>,
+    hostname: Option<String>,
+}
+
+enum Fail {
+    Usage(String),
+    Install(String),
+}
+
+fn usage() -> Fail {
+    Fail::Usage("usage: ochna-install --image <ochna-base.img.zst> [--disk <path>] [--user <name>] [--hostname <name>]".into())
+}
+
+fn parse_args() -> Result<Opts, Fail> {
+    let mut it = std::env::args().skip(1);
+    let (mut image, mut disk, mut user, mut hostname) = (None, None, None, None);
+    while let Some(a) = it.next() {
+        let v = || -> Result<String, Fail> { Err(usage()) };
+        match a.as_str() {
+            "--image" => image = Some(PathBuf::from(it.next().map_or_else(v, Ok)?)),
+            "--disk" => disk = Some(it.next().map_or_else(v, Ok)?),
+            "--user" => user = Some(it.next().map_or_else(v, Ok)?),
+            "--hostname" => hostname = Some(it.next().map_or_else(v, Ok)?),
+            _ => return Err(usage()),
+        }
+    }
+    Ok(Opts { image: image.ok_or_else(usage)?, disk, user, hostname })
+}
+
+/// Run a tool, inherit stderr, fail with its name on a non-zero exit (codes in `ok` also pass).
+fn run(cmd: &str, args: &[&str], ok: &[i32]) -> Result<String, Fail> {
+    let out = Command::new(cmd).args(args).stdin(Stdio::null()).stderr(Stdio::inherit()).output()
+        .map_err(|e| Fail::Install(format!("{cmd}: {e}")))?;
+    let code = out.status.code().unwrap_or(-1);
+    if code != 0 && !ok.contains(&code) {
+        return Err(Fail::Install(format!("{cmd} {} failed ({})", args.join(" "), out.status)));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+fn ask(prompt: &str, input: &mut impl BufRead) -> Result<String, Fail> {
+    print!("{prompt}");
+    io::stdout().flush().ok();
+    let mut s = String::new();
+    input.read_line(&mut s).map_err(|e| Fail::Install(format!("stdin: {e}")))?;
+    Ok(s.trim_end_matches(['\n', '\r']).to_string())
+}
+
+/// Stable name for a disk: the /dev/disk/by-id link that points at it (ata-, nvme-, usb-, virtio-, scsi-).
+fn by_id(dev: &str) -> Option<String> {
+    let mut names: Vec<String> = fs::read_dir("/dev/disk/by-id").ok()?.flatten().filter_map(|e| {
+        let n = e.file_name().into_string().ok()?;
+        let target = fs::canonicalize(e.path()).ok()?;
+        (target == Path::new(dev) && !n.contains("-part") && !n.starts_with("wwn-") && !n.starts_with("nvme-eui.")).then_some(n)
+    }).collect();
+    names.sort();
+    names.into_iter().next()
+}
+
+fn valid_user(u: &str) -> bool {
+    let mut c = u.chars();
+    matches!(c.next(), Some('a'..='z' | '_')) && u.len() <= 32
+        && c.all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_' || ch == '-')
+}
+
+fn valid_host(h: &str) -> bool {
+    !h.is_empty() && h.len() <= 63 && !h.starts_with('-') && !h.ends_with('-')
+        && h.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-')
+}
+
+fn new_uuid() -> Result<String, Fail> {
+    Ok(fs::read_to_string("/proc/sys/kernel/random/uuid").map_err(|e| Fail::Install(format!("uuid: {e}")))?.trim().to_string())
+}
+
+/// Partition paths of a disk in order (handles sdb2, nvme0n1p2, vdb2).
+fn partitions(disk: &str) -> Result<Vec<String>, Fail> {
+    let out = run("lsblk", &["-P", "-p", "-b", "-o", "PATH,TYPE,SIZE,MODEL,SERIAL,TRAN,MOUNTPOINT,PKNAME", disk], &[])?;
+    Ok(disks::parse_lsblk(&out).into_iter().filter(|d| d.kind == "part").map(|d| d.path).collect())
+}
+
+fn install(o: &Opts) -> Result<(), Fail> {
+    if !Path::new("/proc/self").exists() || euid() != 0 {
+        return Err(Fail::Usage("ochna-install must run as root".into()));
+    }
+    for t in TOOLS {
+        if Command::new("sh").args(["-c", &format!("command -v {t}")]).stdout(Stdio::null()).status().map(|s| !s.success()).unwrap_or(true) {
+            return Err(Fail::Install(format!("missing tool: {t}")));
+        }
+    }
+    // OCHNA-I1: image integrity and the size the target needs
+    let img = o.image.canonicalize().map_err(|e| Fail::Usage(format!("{}: {e}", o.image.display())))?;
+    let sums = PathBuf::from(format!("{}.sha256", img.display()));
+    if sums.exists() {
+        let dir = img.parent().unwrap_or(Path::new("/"));
+        let ok = Command::new("sha256sum").arg("-c").arg("--quiet").arg(&sums).current_dir(dir).status()
+            .map_err(|e| Fail::Install(format!("sha256sum: {e}")))?;
+        if !ok.success() { return Err(Fail::Install("image checksum mismatch".into())); }
+        println!("image checksum OK");
+    } else {
+        println!("warning: no {} next to the image, checksum not checked", sums.display());
+    }
+    let list = run("zstd", &["-lv", img.to_str().unwrap_or_default()], &[])?;
+    let raw_bytes: u64 = list.lines().find_map(|l| l.trim().strip_prefix("Decompressed Size:"))
+        .and_then(|s| s.split('(').nth(1)).and_then(|s| s.split_whitespace().next()).and_then(|s| s.replace(',', "").parse().ok())
+        .ok_or_else(|| Fail::Install("cannot read the decompressed size of the image".into()))?;
+
+    let out = run("lsblk", &["-P", "-p", "-b", "-o", "PATH,TYPE,SIZE,MODEL,SERIAL,TRAN,MOUNTPOINT,PKNAME"], &[])?;
+    let all = disks::classify(&disks::parse_lsblk(&out), raw_bytes);
+    println!("\nDisks:");
+    for d in &all {
+        let name = by_id(&d.dev.path).unwrap_or_else(|| "-".into());
+        println!("  {:<14} {:>6} GB  {:<5} {:<28} serial {:<16} id {}  {}", d.dev.path, d.dev.size / 1_000_000_000, d.dev.tran,
+            d.dev.model, d.dev.serial, name, d.refused.as_deref().map(|r| format!("REFUSED: {r}")).unwrap_or_else(|| "can be erased".into()));
+    }
+    let stdin = io::stdin();
+    let mut input = stdin.lock();
+    let chosen = match &o.disk { Some(d) => d.clone(), None => ask("\nDisk to erase (path or by-id name): ", &mut input)? };
+    let chosen_dev = if chosen.starts_with("/dev/") { fs::canonicalize(&chosen) } else { fs::canonicalize(format!("/dev/disk/by-id/{chosen}")) }
+        .map_err(|_| Fail::Usage(format!("no such disk: {chosen}")))?;
+    let target = all.iter().find(|d| Path::new(&d.dev.path) == chosen_dev)
+        .ok_or_else(|| Fail::Usage(format!("{chosen} is not a whole disk")))?;
+    if let Some(r) = &target.refused {
+        return Err(Fail::Usage(format!("{} refused: {r}", target.dev.path)));
+    }
+    let disk = target.dev.path.clone();
+    let name = by_id(&disk).ok_or_else(|| Fail::Usage(format!("{disk} has no /dev/disk/by-id name; refusing")))?;
+    println!("\nALL DATA ON {disk} ({} GB, {}, serial {}) WILL BE ERASED.", target.dev.size / 1_000_000_000, target.dev.model, target.dev.serial);
+    if ask(&format!("Type the disk id to confirm [{name}]: "), &mut input)? != name {
+        return Err(Fail::Usage("confirmation does not match, nothing written".into()));
+    }
+    let user = match &o.user { Some(u) => u.clone(), None => ask("User name: ", &mut input)? };
+    if !valid_user(&user) || user == "root" { return Err(Fail::Usage(format!("invalid user name: {user}"))); }
+    let pw = ask("Password: ", &mut input)?;
+    if pw.is_empty() || pw != ask("Password again: ", &mut input)? { return Err(Fail::Usage("passwords empty or different".into())); }
+    let host = match &o.hostname { Some(h) => h.clone(), None => ask("Hostname: ", &mut input)? };
+    if !valid_host(&host) { return Err(Fail::Usage(format!("invalid hostname: {host}"))); }
+
+    // OCHNA-I1: write the image; O_EXCL makes the open fail if anything still holds the disk
+    println!("\nwriting image to {disk}");
+    run("wipefs", &["-a", "-q", &disk], &[])?;
+    {
+        let dev = OpenOptions::new().write(true).custom_flags(O_EXCL).open(&disk)
+            .map_err(|e| Fail::Install(format!("open {disk} exclusively: {e}")))?;
+        let mut zstd = Command::new("zstd").args(["-dc", img.to_str().unwrap_or_default()]).stdout(Stdio::piped()).spawn()
+            .map_err(|e| Fail::Install(format!("zstd: {e}")))?;
+        let mut w = BufWriter::with_capacity(4 << 20, &dev);
+        let n = io::copy(zstd.stdout.as_mut().expect("piped"), &mut w).map_err(|e| Fail::Install(format!("write {disk}: {e}")))?;
+        w.flush().map_err(|e| Fail::Install(format!("write {disk}: {e}")))?;
+        drop(w);
+        dev.sync_all().map_err(|e| Fail::Install(format!("sync {disk}: {e}")))?;
+        if !zstd.wait().map(|s| s.success()).unwrap_or(false) || n != raw_bytes {
+            return Err(Fail::Install(format!("image write incomplete ({n} of {raw_bytes} bytes)")));
+        }
+    }
+    // OCHNA-I1: GPT backup header to the end of the disk, root partition to the end, new GUIDs
+    run("sfdisk", &["-q", "--relocate", "gpt-bak-std", &disk], &[])?;
+    let old_root = run("sfdisk", &["--part-uuid", &disk, "2"], &[])?.trim().to_lowercase();
+    let old_esp = run("sfdisk", &["--part-uuid", &disk, "1"], &[])?.trim().to_lowercase();
+    let grow = Command::new("sfdisk").args(["-q", "--no-reread", "-N", "2", &disk]).stdin(Stdio::piped()).spawn()
+        .and_then(|mut c| { c.stdin.take().expect("piped").write_all(b", +\n")?; c.wait() })
+        .map_err(|e| Fail::Install(format!("sfdisk grow: {e}")))?;
+    if !grow.success() { return Err(Fail::Install("sfdisk could not grow the root partition".into())); }
+    let (new_root, new_esp) = (new_uuid()?, new_uuid()?);
+    run("sfdisk", &["-q", "--disk-id", &disk, &new_uuid()?], &[])?;
+    run("sfdisk", &["-q", "--part-uuid", &disk, "1", &new_esp], &[])?;
+    run("sfdisk", &["-q", "--part-uuid", &disk, "2", &new_root], &[])?;
+    run("partx", &["-u", &disk], &[])?;
+    run("udevadm", &["settle"], &[])?;
+    let parts = partitions(&disk)?;
+    let (esp, root) = match parts.as_slice() { [e, r] => (e.clone(), r.clone()), _ => return Err(Fail::Install(format!("expected 2 partitions on {disk}, found {parts:?}"))) };
+    run("e2fsck", &["-f", "-y", &root], &[1])?;
+    run("resize2fs", &[&root], &[])?;
+    run("tune2fs", &["-U", "random", &root], &[])?;
+
+    // OCHNA-I1: configure the installed system
+    fs::create_dir_all(MNT).map_err(|e| Fail::Install(format!("{MNT}: {e}")))?;
+    run("mount", &[&root, MNT], &[])?;
+    let result = configure(&esp, &user, &pw, &host, &[(old_root.clone(), new_root.clone()), (old_esp, new_esp)]);
+    let _ = run("umount", &["-R", MNT], &[]);
+    result?;
+    run("sync", &[], &[])?;
+    println!("\nOchnaOS installed on {disk} ({name}); root PARTUUID {new_root}. Choose this disk in the firmware boot menu.");
+    Ok(())
+}
+
+fn configure(esp: &str, user: &str, pw: &str, host: &str, ids: &[(String, String)]) -> Result<(), Fail> {
+    let efi = format!("{MNT}/boot/efi");
+    run("mount", &[esp, &efi], &[])?;
+    let mut files = vec![format!("{MNT}/etc/kernel/cmdline"), format!("{MNT}/etc/fstab")];
+    for e in fs::read_dir(format!("{efi}/loader/entries")).map_err(|e| Fail::Install(format!("ESP entries: {e}")))?.flatten() {
+        files.push(e.path().display().to_string());
+    }
+    for f in &files {
+        let t = fs::read_to_string(f).map_err(|e| Fail::Install(format!("{f}: {e}")))?;
+        fs::write(f, disks::rewrite_ids(&t, ids)).map_err(|e| Fail::Install(format!("{f}: {e}")))?;
+    }
+    let groups: String = fs::read_to_string(format!("{MNT}/etc/group")).unwrap_or_default().lines()
+        .filter_map(|l| l.split(':').next()).filter(|g| ["sudo", "video", "audio", "render", "netdev"].contains(g)).collect::<Vec<_>>().join(",");
+    run("chroot", &[MNT, "useradd", "-m", "-s", "/bin/bash", "-G", &groups, user], &[])?;
+    let mut c = Command::new("chroot").args([MNT, "chpasswd"]).stdin(Stdio::piped()).spawn().map_err(|e| Fail::Install(format!("chpasswd: {e}")))?;
+    c.stdin.take().expect("piped").write_all(format!("{user}:{pw}\n").as_bytes()).map_err(|e| Fail::Install(format!("chpasswd: {e}")))?;
+    if !c.wait().map(|s| s.success()).unwrap_or(false) { return Err(Fail::Install("chpasswd failed".into())); }
+    fs::write(format!("{MNT}/etc/hostname"), format!("{host}\n")).map_err(|e| Fail::Install(format!("hostname: {e}")))?;
+    let hosts = fs::read_to_string(format!("{MNT}/etc/hosts")).unwrap_or_default();
+    let hosts: String = hosts.lines().filter(|l| !l.starts_with("127.0.1.1")).map(|l| format!("{l}\n")).collect();
+    fs::write(format!("{MNT}/etc/hosts"), format!("{hosts}127.0.1.1\t{host}\n")).map_err(|e| Fail::Install(format!("hosts: {e}")))?;
+    // OCHNA-I1: a fresh machine-id on first boot
+    fs::write(format!("{MNT}/etc/machine-id"), "").map_err(|e| Fail::Install(format!("machine-id: {e}")))?;
+    Ok(())
+}
+
+fn euid() -> u32 {
+    // OCHNA-I1: effective uid from /proc, no libc dependency
+    fs::read_to_string("/proc/self/status").ok().and_then(|s| s.lines().find_map(|l| l.strip_prefix("Uid:"))
+        .and_then(|v| v.split_whitespace().nth(1)).and_then(|v| v.parse().ok())).unwrap_or(u32::MAX)
+}
+
+fn main() -> ExitCode {
+    let r = parse_args().and_then(|o| install(&o));
+    match r {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(Fail::Usage(m)) => { eprintln!("ochna-install: {m}"); ExitCode::from(2) }
+        Err(Fail::Install(m)) => { eprintln!("ochna-install: {m}"); ExitCode::from(1) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{valid_host, valid_user};
+
+    #[test]
+    fn names() {
+        assert!(valid_user("gino") && valid_user("_a-1") && !valid_user("Gino") && !valid_user("1a") && !valid_user(""));
+        assert!(valid_host("ochna-p50") && !valid_host("-x") && !valid_host("a_b") && !valid_host(""));
+    }
+}

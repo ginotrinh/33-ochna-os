@@ -1,0 +1,10 @@
+#!/bin/sh
+# OCHNA-I1: on the live medium (kernel option ochna.live) log root in on tty2 without a password.
+# systemd generator: $1 is the normal-priority unit directory; writes nothing on an installed system.
+set -eu
+grep -qw ochna.live /proc/cmdline || exit 0
+d="$1/getty@tty2.service.d"
+mkdir -p "$d"
+printf '[Service]\nExecStart=\nExecStart=-/sbin/agetty --autologin root --noclear %%I $TERM\n' > "$d/ochna-live.conf"
+mkdir -p "$1/getty.target.wants"
+ln -sf /usr/lib/systemd/system/getty@.service "$1/getty.target.wants/getty@tty2.service"

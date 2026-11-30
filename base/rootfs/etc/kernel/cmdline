@@ -1,1 +1,1 @@
-root=LABEL=ochna-root rw console=tty0 console=ttyS0,115200
+root=PARTUUID=@ROOT_PARTUUID@ rw ochna.live console=tty0 console=ttyS0,115200

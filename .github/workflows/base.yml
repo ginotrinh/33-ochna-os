@@ -47,7 +47,7 @@ jobs:
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -qq
             apt-get install -y -qq --no-install-recommends \
-              mmdebstrap e2fsprogs libarchive13t64 dosfstools mtools fdisk qemu-utils curl ca-certificates >/dev/null
+              mmdebstrap e2fsprogs libarchive13t64 dosfstools mtools fdisk qemu-utils curl ca-certificates zstd >/dev/null
             if [ -d kdebs ]; then export KERNEL_DIR=/w/kdebs; fi
             if [ -d ddebs ]; then export DESKTOP_DIR=/w/ddebs; fi
             MMDEBSTRAP_MODE=root base/build.sh
@@ -60,4 +60,13 @@ jobs:
           path: |
             out/ochna-base.qcow2
             out/ochna-base.txt
+          retention-days: 3
+      # OCHNA-I1: raw disk image for ochna-install
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ochna-base-img
+          path: |
+            out/ochna-base.img.zst
+            out/ochna-base.img.zst.sha256
+          compression-level: 0
           retention-days: 3

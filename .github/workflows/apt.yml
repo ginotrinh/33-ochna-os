@@ -70,7 +70,7 @@ jobs:
             packaging/keyring/build.sh
             cp out/packaging/*.deb debs/
             # OCHNA-U5: the extras, the kernel and the keyring must be present
-            { printf "%s\n" ochna-aero-theme ochna-icons-whitesur ochna-update ochna-archive-keyring linux-ochna
+            { printf "%s\n" ochna-aero-theme ochna-icons-whitesur ochna-update ochna-install ochna-archive-keyring linux-ochna
               for f in debs/kernel/linux-*.deb; do dpkg-deb -f "$f" Package; done; } > /tmp/require.txt
             REQUIRE=/tmp/require.txt packaging/apt/build-repo.sh debs site packaging/keyring/ochna-archive-key.asc
             rm -rf "$GNUPGHOME"

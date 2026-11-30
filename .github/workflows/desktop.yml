@@ -53,7 +53,7 @@ jobs:
           path: out/desktop/${{ matrix.name }}/
           retention-days: 7
 
-  # OCHNA-U5: theme, icons and ochna-update, same run number as the components
+  # OCHNA-U5: theme, icons, ochna-update and ochna-install, same run number as the components
   extras:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -69,8 +69,9 @@ jobs:
             desktop/theme/build.sh
             desktop/icons/build.sh
             tools/ochna-update/build-deb.sh
+            tools/ochna-install/build-deb.sh
             mkdir -p out/extras
-            cp out/desktop/ochna-aero-theme/*.deb out/desktop/ochna-icons-whitesur/*.deb out/desktop/ochna-update/*.deb out/extras/
+            cp out/desktop/ochna-aero-theme/*.deb out/desktop/ochna-icons-whitesur/*.deb out/desktop/ochna-update/*.deb out/desktop/ochna-install/*.deb out/extras/
             chown -R '"$(id -u):$(id -g)"' out
           '
       - uses: actions/upload-artifact@v4

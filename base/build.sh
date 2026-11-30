@@ -23,7 +23,7 @@ START="$(date +%s)"
 die() { echo "base/build.sh: $1" >&2; exit "${2:-1}"; }
 log() { echo "base/build.sh: $*"; }
 
-for t in mmdebstrap mkfs.ext4 mkfs.vfat mmd mcopy sfdisk qemu-img curl sha256sum; do
+for t in mmdebstrap mkfs.ext4 mkfs.vfat mmd mcopy sfdisk qemu-img curl sha256sum zstd; do
     command -v "$t" >/dev/null || die "missing tool: $t" 2
 done
 
@@ -69,6 +69,11 @@ if [ -n "${DESKTOP_DIR:-}" ]; then
     )
     ROOT_SIZE="${ROOT_SIZE_DESKTOP:-12G}"
 fi
+# OCHNA-I1: partition GUIDs chosen now; fstab and the kernel command line name partitions by PARTUUID
+ROOT_PARTUUID="$(cat /proc/sys/kernel/random/uuid)"
+ESP_PARTUUID="$(cat /proc/sys/kernel/random/uuid)"
+FILL="s/@ROOT_PARTUUID@/$ROOT_PARTUUID/g; s/@ESP_PARTUUID@/$ESP_PARTUUID/g"
+CMDLINE="$(sed "$FILL" "$HERE/rootfs/etc/kernel/cmdline")"
 mmdebstrap --mode="${MMDEBSTRAP_MODE:-unshare}" --variant=apt --format=tar \
     --include="$PKGS" \
     --aptopt='APT::Install-Recommends "false"' \
@@ -78,6 +83,7 @@ mmdebstrap --mode="${MMDEBSTRAP_MODE:-unshare}" --variant=apt --format=tar \
     --customize-hook='chroot "$1" sh -c "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/linux-*.deb /tmp/ochna-archive-keyring_*.deb && rm -f /tmp/linux-*.deb /tmp/ochna-archive-keyring_*.deb"' \
     "${DESKTOP_HOOKS[@]}" \
     --customize-hook="sync-in $HERE/rootfs /" \
+    --customize-hook="sed -i '$FILL' \"\$1/etc/fstab\" \"\$1/etc/kernel/cmdline\"" \
     --customize-hook='mkdir -p "$1/boot/efi"' \
     --customize-hook='chroot "$1" systemctl enable ochna-ssh-hostkeys.service NetworkManager.service ssh.socket' \
     --customize-hook='rm -f "$1"/etc/ssh/ssh_host_*' \
@@ -94,6 +100,8 @@ if tar -tf "$WORK/rootfs.tar" | grep -qE 'etc/ssh/ssh_host_'; then die "SSH host
 ROOT_PW="$(tar -xOf "$WORK/rootfs.tar" ./etc/shadow | awk -F: '$1=="root"{print $2}')"
 case "$ROOT_PW" in '*'*|'!'*) ;; *) die "root has a password in the image" ;; esac
 if tar -tf "$WORK/rootfs.tar" | grep -E '(^|/)\.ssh/authorized_keys$'; then die "authorized_keys left in image"; fi
+# OCHNA-I1: PARTUUID placeholders filled in
+if tar -xOf "$WORK/rootfs.tar" ./etc/fstab ./etc/kernel/cmdline | grep -q '@[A-Z_]*@'; then die "PARTUUID placeholder left in fstab or cmdline"; fi
 
 # OCHNA-B1: EFI system partition with systemd-boot and the kernel
 ESP="$WORK/esp.img"
@@ -106,7 +114,7 @@ mcopy -i "$ESP" "$WORK/vmlinuz" "::/ochna/$KREL/vmlinuz"
 mcopy -i "$ESP" "$WORK/initrd.img" "::/ochna/$KREL/initrd.img"
 printf 'default ochna-%s.conf\ntimeout 3\n' "$KREL" > "$WORK/loader.conf"
 printf 'title OchnaOS\nversion %s\nsort-key ochna\nlinux /ochna/%s/vmlinuz\ninitrd /ochna/%s/initrd.img\noptions %s\n' \
-    "$KREL" "$KREL" "$KREL" "$(cat "$HERE/rootfs/etc/kernel/cmdline")" > "$WORK/entry.conf"
+    "$KREL" "$KREL" "$KREL" "$CMDLINE" > "$WORK/entry.conf"
 mcopy -i "$ESP" "$WORK/loader.conf" ::/loader/loader.conf
 mcopy -i "$ESP" "$WORK/entry.conf" "::/loader/entries/ochna-$KREL.conf"
 
@@ -118,11 +126,14 @@ mkfs.ext4 -q -L ochna-root -d "$WORK/rootfs.tar" "$WORK/root.img"
 ROOT_BYTES="$(stat -c %s "$WORK/root.img")"
 DISK="$WORK/disk.raw"
 truncate -s $(( (1 + ESP_MIB + 1) * 1024 * 1024 + ROOT_BYTES )) "$DISK"
-printf 'label: gpt\nstart=1MiB, size=%sMiB, type=U, name="esp"\nstart=%sMiB, size=%s, type=4f68bce3-e8cd-4db1-96e7-fbcaf984b709, name="root"\n' \
-    "$ESP_MIB" "$(( 1 + ESP_MIB ))" "$(( ROOT_BYTES / 512 ))" | sfdisk -q "$DISK"
+printf 'label: gpt\nstart=1MiB, size=%sMiB, type=U, name="esp", uuid=%s\nstart=%sMiB, size=%s, type=4f68bce3-e8cd-4db1-96e7-fbcaf984b709, name="root", uuid=%s\n' \
+    "$ESP_MIB" "$ESP_PARTUUID" "$(( 1 + ESP_MIB ))" "$(( ROOT_BYTES / 512 ))" "$ROOT_PARTUUID" | sfdisk -q "$DISK"
 dd if="$ESP" of="$DISK" bs=1M seek=1 conv=notrunc status=none
 dd if="$WORK/root.img" of="$DISK" bs=1M seek=$(( 1 + ESP_MIB )) conv=notrunc status=none
 qemu-img convert -O qcow2 "$DISK" "$OUT/ochna-base.qcow2"
+# OCHNA-I1: raw disk for ochna-install
+zstd -q -T0 -10 -f -o "$OUT/ochna-base.img.zst" "$DISK"
+(cd "$OUT" && sha256sum ochna-base.img.zst > ochna-base.img.zst.sha256)
 
 END="$(date +%s)"
 {
@@ -130,6 +141,8 @@ END="$(date +%s)"
     echo "build_seconds=$(( END - START ))"
     echo "rootfs_tar_bytes=$(stat -c %s "$WORK/rootfs.tar")"
     echo "qcow2_bytes=$(stat -c %s "$OUT/ochna-base.qcow2")"
+    echo "img_zst_bytes=$(stat -c %s "$OUT/ochna-base.img.zst")"
+    echo "root_partuuid=$ROOT_PARTUUID"
     echo "packages_installed=$(tar -xOf "$WORK/rootfs.tar" ./var/lib/dpkg/status | grep -c '^Package: ')"
 } > "$OUT/ochna-base.txt"
 log "done"
