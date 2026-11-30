@@ -95,6 +95,20 @@ if boot installed "${TGT_DRV[@]}"; then
     check "root fills the disk (> 35 GB)" "[ \$(df -B1G --output=size / | tail -1) -gt 35 ]"
     check "fstab and ESP entries use the new PARTUUID" "grep -q '$NEW_PU' /etc/fstab && grep -q '$NEW_PU' /boot/efi/loader/entries/*.conf"
     check "greeter active" "systemctl is-active cosmic-greeter || systemctl is-active display-manager"
+    # OCHNA-I1: criterion 6, four newer kernels installed: ESP keeps the newest 3 and the running one
+    [ -n "${ESP_SYNC:-}" ] && "${SCP[@]}" "$ESP_SYNC" root@127.0.0.1:/usr/lib/ochna/esp-sync
+    "${SSH[@]}" 'k=$(uname -r); for v in 9.9.1 9.9.2 9.9.3 9.9.4; do cp /boot/vmlinuz-$k /boot/vmlinuz-$v-ochna; cp /boot/initrd.img-$k /boot/initrd.img-$v-ochna; done
+        /usr/lib/ochna/esp-sync >/dev/null; ls /boot/efi/loader/entries | sort | tr "\n" " "; echo; grep default /boot/efi/loader/loader.conf; du -sh /boot/efi/ochna/$k | cut -f1; df -h --output=used,size /boot/efi | tail -1
+        rm -f /boot/vmlinuz-9.9.*-ochna /boot/initrd.img-9.9.*-ochna; /usr/lib/ochna/esp-sync >/dev/null; ls /boot/efi/loader/entries | tr "\n" " "' > "$VM_DIR/inst-esp.txt" 2>&1
+    cat "$VM_DIR/inst-esp.txt"
+    run_k="$("${SSH[@]}" uname -r)"
+    if sed -n 1p "$VM_DIR/inst-esp.txt" | grep -q "ochna-$run_k.conf ochna-9.9.2-ochna.conf ochna-9.9.3-ochna.conf ochna-9.9.4-ochna.conf" \
+        && sed -n 2p "$VM_DIR/inst-esp.txt" | grep -q "default ochna-9.9.4-ochna.conf" \
+        && sed -n 5p "$VM_DIR/inst-esp.txt" | grep -q "ochna-$run_k.conf" && ! sed -n 5p "$VM_DIR/inst-esp.txt" | grep -q 9.9; then
+        pass "ESP keeps 3 newest and the running kernel, drops the rest, cleans up after removal"
+    else
+        bad "ESP kernel limit"
+    fi
     "${SSH[@]}" 'ochna-update >/tmp/u.log 2>&1; echo $?' > "$VM_DIR/inst-update.txt" 2>&1
     case "$(tail -1 "$VM_DIR/inst-update.txt")" in 0|3) pass "ochna-update exit $(tail -1 "$VM_DIR/inst-update.txt")" ;; *) bad "ochna-update exit $(tail -1 "$VM_DIR/inst-update.txt")" ;; esac
     "${SSH[@]}" 'systemctl poweroff' >/dev/null 2>&1; sleep 8
