@@ -29,6 +29,8 @@
 12. ✅ **XONG 2026-11-30 (phiên 33-ochna-os):** SPEC 4c vòng 1 đạt 7/7 (docs/SPEC.md, mục Đối chiếu SPEC giai đoạn 4c vòng 1); install-test 18/18, install-ubuntu-test 5/5 trên base run 46354544731 ~~**Làm giai đoạn 4c vòng 1, image cài và `ochna-install`**~~ — SPEC duyệt 2026-11-30, plan 8 bước ở `docs/PLAN.md`; thử hết trong QEMU, không chạy trình cài trên máy thật.
 
 13. ⏳ **Giai đoạn 4c vòng 2: cài OchnaOS lên `sdb` của P50 từ Ubuntu đang chạy** — anh tự gõ lệnh `sudo`, agent theo dõi output; chưa có SPEC vòng 2 (phác thảo ở `docs/SPEC.md` mục 4c). Trước đó anh kiểm tay desktop trên máy ảo (backlog 3).
+   - 2026-11-30: sửa sau review (chưa commit, đang thử bằng `base/install-test.sh`): mật khẩu không hiện khi gõ (`stty -echo` khi stdin là terminal), danh sách ổ và bước xác nhận in filesystem và nhãn trên ổ, hệ thống đã cài bỏ `console=ttyS*`, `esp-sync` gỡ kernel thừa trước khi chép. Bản stage của `install-test.sh` (trong `0-gaos/tmp/ochna33/stage/base/`) thêm kiểm chạy qua `script` không lộ mật khẩu và không còn console serial; chép sang repo, chạy lại, đạt thì commit.
+   - Đưa vào SPEC vòng 2: kiểm `/etc/fstab`, `/etc/crypttab`, resume của Ubuntu trên P50 không trỏ tới `sdb` (đọc, không ghi); anh quyết có bật `ssh.socket` và đăng nhập bằng mật khẩu trên laptop không; chỗ lưu image lâu dài (artifact `ochna-base-img` chỉ giữ 3 ngày).
 
 ## Tồn đọng (backlog)
 

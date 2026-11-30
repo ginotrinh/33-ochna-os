@@ -305,3 +305,14 @@ File: `base/build.sh`, `base/rootfs/etc/{fstab,kernel/cmdline}`, `base/rootfs/us
 - Sai sót: `install-test.sh` lần đầu truyền nhầm tên log vào QEMU (thiếu `shift`); lần hai `apt-get install` file `.deb` hỏng im lặng vì image không có danh sách gói; `fetch-artifact.sh` (tmp) cố định tên file `ochna-base` nên tải `ochna-base-img` làm hỏng zip của lần tải sau (`-C -` nối vào zip cũ).
 - Kết quả trên image base run 46354544731: `install-test.sh` 18/18, `install-ubuntu-test.sh` 5/5, đăng nhập greeter bằng mật khẩu đặt lúc cài, ESP 77 MB mỗi kernel.
 - Kernel theo lịch: 02:00 UTC thứ Hai 2026-11-30 không chạy (0 run `event=schedule` tới 05:00 UTC). `OCHNA-K13`: cron tuần `17 2 * * 1`, thêm lượt tạm `43 5 * * 1`.
+
+## 2026-11-30 — OCHNA-I1: sửa sau review trước vòng 2
+
+File: `tools/ochna-install/src/{main,disks}.rs`, `base/rootfs/usr/lib/ochna/esp-sync`, `base/install-test.sh`.
+
+- BUG: mật khẩu đọc bằng `read_line` nên terminal hiện chữ; vòng 2 ghi log lệnh `sudo` bằng `script`, agent đọc log đó, transcript được push. FIX: `stty -echo` khi stdin là terminal. WHY: không thêm crate termios.
+- Thử dưới `script` lần đầu vẫn thấy mật khẩu: bài thử đổ hết câu trả lời vào pty từ đầu, terminal echo lúc byte tới, trước khi chương trình tắt echo (mật khẩu nằm trước dòng "image checksum OK"). Bài thử nay gửi từng câu cách 2 giây sau 30 giây đầu; kết quả: không có mật khẩu sau `Password:`.
+- `script` trên Ubuntu 26.04 thuộc gói `bsdutils` (image không có); lần đầu cài nhầm `bsdextrautils`.
+- Bỏ `console=ttyS*` khỏi cmdline của hệ thống đã cài; danh sách ổ và bước xác nhận in filesystem và nhãn; `esp-sync` gỡ kernel thừa trước khi chép.
+- Cài `.deb` thử bằng `--allow-downgrades`: image có `ochna-install +ochna22`, bản build ở máy là `+ochna0`; một lần chạy trước đã thử nhầm bản cũ trong image.
+- `install-test.sh` 22/22 trên image base run 46354544731 với `ochna-install 0.1.0+ochna0`.

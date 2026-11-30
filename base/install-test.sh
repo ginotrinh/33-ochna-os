@@ -62,9 +62,11 @@ boot live "${LIVE_DRV[@]}" "${TGT_DRV[@]}" || die "live VM not reachable, see $V
 [ -f "$RAW.sha256" ] && "${SCP[@]}" "$RAW.sha256" root@127.0.0.1:/root/
 if [ -n "${INSTALL_DEB:-}" ]; then
     # OCHNA-I1: dependencies (fdisk) come from the archive, so the lists are needed first
-    "${SCP[@]}" "$INSTALL_DEB" root@127.0.0.1:/root/ && "${SSH[@]}" "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /root/$(basename "$INSTALL_DEB") >/dev/null" || log "installing $INSTALL_DEB failed"
+    "${SCP[@]}" "$INSTALL_DEB" root@127.0.0.1:/root/ && "${SSH[@]}" "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-downgrades /root/$(basename "$INSTALL_DEB") >/dev/null && dpkg-query -W ochna-install" || log "installing $INSTALL_DEB failed"
 fi
 check "ochna-install present" "command -v ochna-install"
+# OCHNA-I1: script(1) comes from bsdutils, not in the image
+"${SSH[@]}" "command -v script >/dev/null || { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq bsdutils >/dev/null; }; command -v script" || log "installing bsdutils failed"
 IMG=/root/$(basename "$RAW")
 
 # OCHNA-I1: criterion 2, refusals write nothing
@@ -78,10 +80,15 @@ grep -q "virtio-ochnalive.*REFUSED: in use" "$VM_DIR/inst-list.txt" && pass "dis
 grep -q "virtio-ochnatarget.*can be erased" "$VM_DIR/inst-list.txt" && pass "disk list offers the target" || bad "disk list offers the target"
 
 log "install onto the target disk"
-"${SSH[@]}" "printf 'virtio-ochnatarget\nvirtio-ochnatarget\nochna\ntest-pw-4c\ntest-pw-4c\nochna-vm\n' | ochna-install --image $IMG" > "$VM_DIR/inst-run.txt" 2>&1
+# OCHNA-I1: run under script(1) as the project rule logs sudo commands: stdin is a terminal, the typescript must not hold the password
+# OCHNA-I1: answers paced like typing; bytes written before a prompt are echoed by the terminal before echo can be turned off
+"${SSH[@]}" "{ sleep 30; for a in virtio-ochnatarget virtio-ochnatarget ochna test-pw-4c test-pw-4c ochna-vm; do printf '%s\n' \"\$a\"; sleep 2; done; } | script -q -e -c 'ochna-install --image $IMG' /root/install.typescript" > "$VM_DIR/inst-run.txt" 2>&1
 rc=$?
 tail -3 "$VM_DIR/inst-run.txt"
 [ "$rc" = 0 ] && pass "ochna-install exit 0" || bad "ochna-install exit $rc (see $VM_DIR/inst-run.txt)"
+check "password not in the script(1) log or on screen" "grep -q 'Password again' /root/install.typescript && ! grep -q 'test-pw-4c' /root/install.typescript"
+grep -q 'test-pw-4c' "$VM_DIR/inst-run.txt" && bad "password echoed to the terminal output" || pass "password not echoed to the terminal output"
+grep -q "It contains: no filesystems" "$VM_DIR/inst-run.txt" && pass "confirmation shows what the target holds" || bad "confirmation shows what the target holds"
 NEW_PU="$(sed -n 's/.*root PARTUUID \([0-9a-f-]*\).*/\1/p' "$VM_DIR/inst-run.txt")"
 "${SSH[@]}" 'systemctl poweroff' >/dev/null 2>&1; sleep 8
 
@@ -90,6 +97,7 @@ log "boot the installed disk alone"
 if boot installed "${TGT_DRV[@]}"; then
     check "root is the installed partition ($NEW_PU)" "findmnt -no SOURCE / | grep -q /dev/vda2 && blkid -s PARTUUID -o value /dev/vda2 | grep -qx '$NEW_PU'"
     check "no ochna.live on the installed system" "! grep -qw ochna.live /proc/cmdline"
+    check "no serial console on the installed system" "! grep -q 'console=ttyS' /proc/cmdline /etc/kernel/cmdline"
     check "hostname ochna-vm" "[ \"\$(hostname)\" = ochna-vm ]"
     check "user ochna in group sudo" "id -nG ochna | grep -qw sudo"
     check "root fills the disk (> 35 GB)" "[ \$(df -B1G --output=size / | tail -1) -gt 35 ]"

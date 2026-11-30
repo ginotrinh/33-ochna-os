@@ -9,7 +9,7 @@
 mod disks;
 
 use std::fs::{self, OpenOptions};
-use std::io::{self, BufRead, BufWriter, Write};
+use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -70,6 +70,21 @@ fn ask(prompt: &str, input: &mut impl BufRead) -> Result<String, Fail> {
     Ok(s.trim_end_matches(['\n', '\r']).to_string())
 }
 
+/// Like `ask`, with terminal echo off when stdin is a terminal, so the password never appears on screen or in a `script` log.
+fn ask_secret(prompt: &str, input: &mut impl BufRead) -> Result<String, Fail> {
+    let tty = io::stdin().is_terminal();
+    let stty = |arg: &str| Command::new("stty").arg(arg).stdin(Stdio::inherit()).status().map(|s| s.success()).unwrap_or(false);
+    if tty && !stty("-echo") {
+        return Err(Fail::Install("cannot turn off terminal echo for the password".into()));
+    }
+    let r = ask(prompt, input);
+    if tty {
+        stty("echo");
+        println!();
+    }
+    r
+}
+
 /// Stable name for a disk: the /dev/disk/by-id link that points at it (ata-, nvme-, usb-, virtio-, scsi-).
 fn by_id(dev: &str) -> Option<String> {
     let mut names: Vec<String> = fs::read_dir("/dev/disk/by-id").ok()?.flatten().filter_map(|e| {
@@ -98,7 +113,7 @@ fn new_uuid() -> Result<String, Fail> {
 
 /// Partition paths of a disk in order (handles sdb2, nvme0n1p2, vdb2).
 fn partitions(disk: &str) -> Result<Vec<String>, Fail> {
-    let out = run("lsblk", &["-P", "-p", "-b", "-o", "PATH,TYPE,SIZE,MODEL,SERIAL,TRAN,MOUNTPOINT,PKNAME", disk], &[])?;
+    let out = run("lsblk", &["-P", "-p", "-b", "-o", disks::COLUMNS, disk], &[])?;
     Ok(disks::parse_lsblk(&out).into_iter().filter(|d| d.kind == "part").map(|d| d.path).collect())
 }
 
@@ -128,13 +143,16 @@ fn install(o: &Opts) -> Result<(), Fail> {
         .and_then(|s| s.split('(').nth(1)).and_then(|s| s.split_whitespace().next()).and_then(|s| s.replace(',', "").parse().ok())
         .ok_or_else(|| Fail::Install("cannot read the decompressed size of the image".into()))?;
 
-    let out = run("lsblk", &["-P", "-p", "-b", "-o", "PATH,TYPE,SIZE,MODEL,SERIAL,TRAN,MOUNTPOINT,PKNAME"], &[])?;
-    let all = disks::classify(&disks::parse_lsblk(&out), raw_bytes);
+    let out = run("lsblk", &["-P", "-p", "-b", "-o", disks::COLUMNS], &[])?;
+    let devs = disks::parse_lsblk(&out);
+    let all = disks::classify(&devs, raw_bytes);
     println!("\nDisks:");
     for d in &all {
         let name = by_id(&d.dev.path).unwrap_or_else(|| "-".into());
         println!("  {:<14} {:>6} GB  {:<5} {:<28} serial {:<16} id {}  {}", d.dev.path, d.dev.size / 1_000_000_000, d.dev.tran,
             d.dev.model, d.dev.serial, name, d.refused.as_deref().map(|r| format!("REFUSED: {r}")).unwrap_or_else(|| "can be erased".into()));
+        // OCHNA-I1: filesystems and labels on the disk, so the user recognises it before erasing
+        println!("  {:<14} contains: {}", "", disks::contents(&devs, &d.dev.path));
     }
     let stdin = io::stdin();
     let mut input = stdin.lock();
@@ -148,14 +166,15 @@ fn install(o: &Opts) -> Result<(), Fail> {
     }
     let disk = target.dev.path.clone();
     let name = by_id(&disk).ok_or_else(|| Fail::Usage(format!("{disk} has no /dev/disk/by-id name; refusing")))?;
-    println!("\nALL DATA ON {disk} ({} GB, {}, serial {}) WILL BE ERASED.", target.dev.size / 1_000_000_000, target.dev.model, target.dev.serial);
+    println!("\nALL DATA ON {disk} ({} GB, {}, serial {}) WILL BE ERASED.\nIt contains: {}", target.dev.size / 1_000_000_000,
+        target.dev.model, target.dev.serial, disks::contents(&devs, &disk));
     if ask(&format!("Type the disk id to confirm [{name}]: "), &mut input)? != name {
         return Err(Fail::Usage("confirmation does not match, nothing written".into()));
     }
     let user = match &o.user { Some(u) => u.clone(), None => ask("User name: ", &mut input)? };
     if !valid_user(&user) || user == "root" { return Err(Fail::Usage(format!("invalid user name: {user}"))); }
-    let pw = ask("Password: ", &mut input)?;
-    if pw.is_empty() || pw != ask("Password again: ", &mut input)? { return Err(Fail::Usage("passwords empty or different".into())); }
+    let pw = ask_secret("Password: ", &mut input)?;
+    if pw.is_empty() || pw != ask_secret("Password again: ", &mut input)? { return Err(Fail::Usage("passwords empty or different".into())); }
     let host = match &o.hostname { Some(h) => h.clone(), None => ask("Hostname: ", &mut input)? };
     if !valid_host(&host) { return Err(Fail::Usage(format!("invalid hostname: {host}"))); }
 

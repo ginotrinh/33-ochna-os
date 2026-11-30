@@ -13,6 +13,8 @@ pub struct Dev {
     pub tran: String,
     pub mountpoint: String,
     pub parent: String,
+    pub fstype: String,
+    pub label: String,
 }
 
 /// A whole disk with the reason it must not be erased, if any.
@@ -22,7 +24,10 @@ pub struct Disk {
     pub refused: Option<String>,
 }
 
-/// Parse `lsblk -P -p -b -o PATH,TYPE,SIZE,MODEL,SERIAL,TRAN,MOUNTPOINT,PKNAME` output.
+/// Columns read from lsblk.
+pub const COLUMNS: &str = "PATH,TYPE,SIZE,MODEL,SERIAL,TRAN,MOUNTPOINT,PKNAME,FSTYPE,LABEL";
+
+/// Parse `lsblk -P -p -b -o COLUMNS` output.
 pub fn parse_lsblk(out: &str) -> Vec<Dev> {
     out.lines().filter(|l| !l.trim().is_empty()).map(|l| {
         let f = pairs(l);
@@ -36,6 +41,8 @@ pub fn parse_lsblk(out: &str) -> Vec<Dev> {
             tran: get("TRAN"),
             mountpoint: get("MOUNTPOINT"),
             parent: get("PKNAME"),
+            fstype: get("FSTYPE"),
+            label: get("LABEL"),
         }
     }).collect()
 }
@@ -88,7 +95,15 @@ pub fn classify(devs: &[Dev], min_bytes: u64) -> Vec<Disk> {
     }).collect()
 }
 
-/// Replace every old partition GUID with its new value and drop the live-medium option.
+/// What is on a disk now, e.g. "ntfs WIN11, vfat" (partitions with a filesystem).
+pub fn contents(devs: &[Dev], disk: &str) -> String {
+    let parts: Vec<String> = devs.iter().filter(|d| d.parent == disk && !d.fstype.is_empty())
+        .map(|d| if d.label.is_empty() { d.fstype.clone() } else { format!("{} {}", d.fstype, d.label) }).collect();
+    if parts.is_empty() { "no filesystems".into() } else { parts.join(", ") }
+}
+
+/// Replace every old partition GUID with its new value; drop the live-medium option and serial consoles
+/// (the last console= is /dev/console, and a laptop shows only tty0).
 pub fn rewrite_ids(text: &str, map: &[(String, String)]) -> String {
     let mut s = text.to_string();
     for (old, new) in map {
@@ -96,7 +111,7 @@ pub fn rewrite_ids(text: &str, map: &[(String, String)]) -> String {
         s = s.replace(old.to_uppercase().as_str(), new.as_str());
     }
     s.lines().map(|l| {
-        l.split(' ').filter(|w| *w != "ochna.live").collect::<Vec<_>>().join(" ")
+        l.split(' ').filter(|w| *w != "ochna.live" && !w.starts_with("console=ttyS")).collect::<Vec<_>>().join(" ")
     }).collect::<Vec<_>>().join("\n") + if text.ends_with('\n') { "\n" } else { "" }
 }
 
@@ -107,7 +122,7 @@ mod tests {
     const LSBLK: &str = r#"PATH="/dev/sda" TYPE="disk" SIZE="2000398934016" MODEL="WDC WD20SPZX" SERIAL="WX1" TRAN="sata" MOUNTPOINT="" PKNAME=""
 PATH="/dev/sda1" TYPE="part" SIZE="2000397795328" MODEL="" SERIAL="" TRAN="" MOUNTPOINT="" PKNAME="/dev/sda"
 PATH="/dev/sdb" TYPE="disk" SIZE="512110190592" MODEL="SAMSUNG\x20MZNLN512" SERIAL="S2" TRAN="sata" MOUNTPOINT="" PKNAME=""
-PATH="/dev/sdb2" TYPE="part" SIZE="511000000000" MODEL="" SERIAL="" TRAN="" MOUNTPOINT="" PKNAME="/dev/sdb"
+PATH="/dev/sdb2" TYPE="part" SIZE="511000000000" MODEL="" SERIAL="" TRAN="" MOUNTPOINT="" PKNAME="/dev/sdb" FSTYPE="ntfs" LABEL="WIN11"
 PATH="/dev/nvme0n1" TYPE="disk" SIZE="1000204886016" MODEL="Samsung SSD 980 1TB" SERIAL="S3" TRAN="nvme" MOUNTPOINT="" PKNAME=""
 PATH="/dev/nvme0n1p2" TYPE="part" SIZE="120000000000" MODEL="" SERIAL="" TRAN="nvme" MOUNTPOINT="/" PKNAME="/dev/nvme0n1"
 PATH="/dev/nvme0n1p4" TYPE="part" SIZE="869000000000" MODEL="" SERIAL="" TRAN="nvme" MOUNTPOINT="" PKNAME="/dev/nvme0n1"
@@ -130,12 +145,14 @@ PATH="/dev/sdc" TYPE="disk" SIZE="8000000000" MODEL="USB stick" SERIAL="U1" TRAN
         let nvme = find(&disks, "/dev/nvme0n1").refused.clone().unwrap();
         assert!(nvme.contains("/") && nvme.contains("/home"), "{nvme}");
         assert!(find(&disks, "/dev/sdc").refused.clone().unwrap().starts_with("too small"));
+        assert_eq!(contents(&devs, "/dev/sdb"), "ntfs WIN11");
+        assert_eq!(contents(&devs, "/dev/sdc"), "no filesystems");
     }
 
     #[test]
     fn ids_rewritten_and_live_option_dropped() {
         let map = vec![("aaaa-1111".to_string(), "bbbb-2222".to_string())];
-        let cmd = "root=PARTUUID=aaaa-1111 rw ochna.live console=tty0\n";
+        let cmd = "root=PARTUUID=aaaa-1111 rw ochna.live console=tty0 console=ttyS0,115200\n";
         assert_eq!(rewrite_ids(cmd, &map), "root=PARTUUID=bbbb-2222 rw console=tty0\n");
         let fstab = "# c\nPARTUUID=AAAA-1111  /  ext4  defaults  0  1\n";
         assert_eq!(rewrite_ids(fstab, &map), "# c\nPARTUUID=bbbb-2222  /  ext4  defaults  0  1\n");

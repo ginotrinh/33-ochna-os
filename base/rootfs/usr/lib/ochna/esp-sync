@@ -36,15 +36,8 @@ if printf '%s\n' "${ALL[@]}" | grep -qxF "$RUNNING" && ! printf '%s\n' "${KEPT[@
     KEPT+=("$RUNNING")
 fi
 
-for k in "${KEPT[@]}"; do
-    mkdir -p "$ESP/ochna/$k"
-    sync_file "/boot/vmlinuz-$k" "$ESP/ochna/$k/vmlinuz"
-    sync_file "/boot/initrd.img-$k" "$ESP/ochna/$k/initrd.img"
-    printf 'title OchnaOS\nversion %s\nsort-key ochna\nlinux /ochna/%s/vmlinuz\ninitrd /ochna/%s/initrd.img\noptions %s\n' \
-        "$k" "$k" "$k" "$CMDLINE" > "$ESP/loader/entries/ochna-$k.conf"
-done
-
 # OCHNA-U2: drop entries and files of kernels that are removed or beyond KEEP
+# OCHNA-I1: before copying, so the ESP never holds more than the kept kernels plus one file being copied
 for e in "$ESP"/loader/entries/ochna-*.conf; do
     [ -e "$e" ] || continue
     k="$(basename "$e" .conf)"; k="${k#ochna-}"
@@ -53,6 +46,14 @@ for e in "$ESP"/loader/entries/ochna-*.conf; do
         rm -rf "${ESP:?}/ochna/$k"
         log "removed $k"
     fi
+done
+
+for k in "${KEPT[@]}"; do
+    mkdir -p "$ESP/ochna/$k"
+    sync_file "/boot/vmlinuz-$k" "$ESP/ochna/$k/vmlinuz"
+    sync_file "/boot/initrd.img-$k" "$ESP/ochna/$k/initrd.img"
+    printf 'title OchnaOS\nversion %s\nsort-key ochna\nlinux /ochna/%s/vmlinuz\ninitrd /ochna/%s/initrd.img\noptions %s\n' \
+        "$k" "$k" "$k" "$CMDLINE" > "$ESP/loader/entries/ochna-$k.conf"
 done
 
 if [ "${#KEPT[@]}" -gt 0 ]; then
