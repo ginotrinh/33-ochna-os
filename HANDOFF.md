@@ -29,7 +29,7 @@
 
 12. ✅ **XONG 2026-11-30 (phiên 33-ochna-os):** SPEC 4c vòng 1 đạt 7/7 (docs/SPEC.md, mục Đối chiếu SPEC giai đoạn 4c vòng 1); install-test 18/18, install-ubuntu-test 5/5 trên base run 46354544731 ~~**Làm giai đoạn 4c vòng 1, image cài và `ochna-install`**~~ — SPEC duyệt 2026-11-30, plan 8 bước ở `docs/PLAN.md`; thử hết trong QEMU, không chạy trình cài trên máy thật.
 
-13. ⏳ **Giai đoạn 4c vòng 2: cài OchnaOS lên `sdb` của P50 từ Ubuntu đang chạy** — SPEC vòng 2 ở `docs/SPEC.md` chờ anh duyệt; anh chốt 2026-11-30: tắt SSH, image base run 46354544731, không kiểm tay trong VM trước, chưa cài NVIDIA. Anh sao lưu Windows trên `sdb` trước khi cài.
+13. ✅ **XONG 2026-11-30 (phiên 33-ochna-os):** SPEC 4c vòng 2 đạt 5/5 (docs/SPEC.md, Đối chiếu SPEC giai đoạn 4c vòng 2); P50 boot OchnaOS từ sdb, Wi-Fi, Restart, âm thanh, pin chạy; lỗi còn lại ở backlog 10-13 ~~**Giai đoạn 4c vòng 2: cài OchnaOS lên `sdb` của P50 từ Ubuntu đang chạy**~~ — SPEC vòng 2 ở `docs/SPEC.md` chờ anh duyệt; anh chốt 2026-11-30: tắt SSH, image base run 46354544731, không kiểm tay trong VM trước, chưa cài NVIDIA. Anh sao lưu Windows trên `sdb` trước khi cài.
    - 2026-11-30: SPEC vòng 2 duyệt, tiêu chí 1 đạt. Windows `Users` đã chép sang `/mnt/devops/backup-win11-2026-11-30/` (163 GB, checksum 6 thư mục chính khớp). 22:00 (giờ VN): anh cài lên `sdb` bằng `ochna-install` bản `5f813ea` từ Ubuntu, exit 0, log `build/install-p50.log`; root PARTUUID `38adf78e-1c2f-4ee6-9752-db8c727924f8`; `lsblk` của `nvme0n1` và `sda` trước và sau giống hệt (`build/p50-disks-{before,after}.txt`); mật khẩu không có trong log.
    - Việc tiếp (phiên sau khi anh reboot): (a) anh boot lại Ubuntu một lần, xác nhận Ubuntu lên bình thường (phần còn lại của tiêu chí 2); (b) anh bấm F12, chọn ổ SAMSUNG MZNLN512, kiểm greeter, đăng nhập, Wi-Fi, chạy `ochna-update` và `ss -ltn` (tiêu chí 3, 4); (c) về Ubuntu, agent `sudo mount -o ro /dev/sdb2 /mnt/ochna` (anh gõ), đọc `journalctl -D /mnt/ochna/var/log/journal --list-boots` và log lần boot đó, ghi lỗi thành backlog (tiêu chí 5); rồi đánh dấu SPEC, `task-mark.py done` cho `OCHNA-4c2`.
    - 2026-11-30 22:10: (a) Ubuntu boot lại được, tiêu chí 2 đạt (`f84cd0b`). (b) Boot OchnaOS: greeter và đăng nhập được; Wi-Fi "unable to connect", nút Restart, Shut down không tác dụng. Journal (`build/ochna-journal.log`): NetworkManager từ chối `gino` "Not authorized" vì image thiếu `polkitd` (Recommends bị bỏ); cũng thiếu pipewire, upower, bluez... `sudo init 6` hỏng cả trên Ubuntu 26.04 (không có `telinit`), dùng `sudo reboot`. Sửa `desktop/packages.txt` (`4a84531`), base run 46448518386 dựng lại image. Việc tiếp: tải image mới, thử quyền mạng của phiên user trong VM (`pkcheck`), anh cài lại lên `sdb` hoặc vá tại chỗ (anh chọn).
@@ -43,13 +43,18 @@
 
 1. ✅ **XONG 2026-11-27 (Lucina):** `LICENSE` GPL-2.0 ~~**Chọn license cho repo**~~
 2. ⏳ **Tự thiết kế bộ icon riêng cho ochna-aero** — anh chốt 2026-11-29: tạm dùng WhiteSur (`ochna-icons-whitesur`, tên app COSMIC ghép qua `desktop/icons/aliases.txt`); sau này vẽ bộ icon riêng theo màu và hình anh muốn, đóng gói cùng khuôn `desktop/icons/`, đổi `icon_theme` trong `theme.ron`.
-3. ⏳ **Anh kiểm tay desktop trên máy ảo trước khi cài thật** — chọn bộ icon (Settings › Appearance) và hình nền (Settings › Wallpaper) từ danh sách, nút cửa sổ, dock, kính mờ; lỗi gặp được ghi thành việc riêng trong backlog. Chuột ảo trong máy ảo GPU của agent không chạy nên phần bấm chọn chưa ai xem bằng mắt.
+3. ✅ **XONG 2026-11-30 (phiên 33-ochna-os):** anh chọn bỏ bước này 2026-11-30, kiểm thẳng trên P50 (4c vòng 2) ~~**Anh kiểm tay desktop trên máy ảo trước khi cài thật**~~ — chọn bộ icon (Settings › Appearance) và hình nền (Settings › Wallpaper) từ danh sách, nút cửa sổ, dock, kính mờ; lỗi gặp được ghi thành việc riêng trong backlog. Chuột ảo trong máy ảo GPU của agent không chạy nên phần bấm chọn chưa ai xem bằng mắt.
 4. ⏳ **Bản build ở máy bị kho đè** — build local mặc định `+ochna0`, nhỏ hơn mọi bản đã xuất bản, pin 900, nên `ochna-update` thay gói tự cài trên P50 bằng bản của kho. Cần cách giữ gói (`apt-mark hold` hoặc số build cao hơn) trước khi anh tối ưu trên máy.
 5. ⏳ **Gói kernel cũ không tự gỡ** — `esp-sync` chỉ giữ 3 kernel mới nhất trên ESP (`KEEP=3`), nhưng gói `linux-image` cũ vẫn nằm trong `/boot` và root; quyết có `apt autoremove` hay không.
 6. ⏳ **Build lại cùng version kernel thì apt không thấy** — `linux-ochna` mang đúng version kernel; đổi config mà giữ version upstream thì cần tăng revision `-Nochna`.
 7. ⏳ **Image console-only không có `ochna-update`** — chỉ image có desktop cài gói này.
 8. ⏳ **Xuất bản kho bằng tay** — kernel build theo lịch chỉ lên Releases; máy chỉ nhận khi chạy workflow `apt`.
 9. ⏳ **`base/vm-test.sh` chạy `apt upgrade` từ kho thật** — image đang thử bị nâng lên bản mới nhất của kho trước các kiểm khác; thử bản N phải tính tới điều này.
+10. ⏳ **Âm thanh Bluetooth** — wireplumber báo thiếu BlueZ SPA plugin (gói `libspa-0.2-bluetooth`), tai nghe Bluetooth chưa phát được âm thanh.
+11. ⏳ **Driver NVIDIA trên P50** — đang chạy `nouveau` (Quadro M2000M, GM107); `snd_hda_intel` của GPU rời lỗi -22; Ubuntu đề xuất `nvidia-driver-580`.
+12. ⏳ **Lỗi nhỏ của desktop trên máy thật** — `xrdb` không có (`x11-xserver-utils`), greeter không tạo được watcher `CosmicTk`/`CosmicTheme`, `cosmic-workspaces` thiếu cấu hình `workspaces`.
+13. ⏳ **Dọn mục Windows còn sót** — mục "Windows Boot Manager" trong firmware và GRUB của Ubuntu trỏ vào `sdb` đã xoá (`efibootmgr`, `update-grub`).
+
 
 ## Snapshot
 
