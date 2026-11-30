@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# OCHNA-N1: check the NVIDIA driver from the logged-in desktop session on the P50 and save the result
+# Usage: ochna-p50-nvidia-check   (run as the desktop user in a terminal, not with sudo)
+# Output: ~/ochna-nvidia-check.log, PASS/FAIL lines plus raw command output
+# Exit: 0 all checks pass | 1 a check failed
+set -u
+LOG="$HOME/ochna-nvidia-check.log"
+fail=0
+exec > >(tee "$LOG") 2>&1
+
+check() {
+    if eval "$2" >/dev/null 2>&1; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi
+}
+raw() { echo "--- $1"; eval "$1" 2>&1 | head -n 20; }
+
+echo "ochna-p50-nvidia-check $(date '+%F %T %z') user=$(id -un) session=${XDG_SESSION_TYPE:-?}"
+raw "uname -r"
+raw "cat /proc/cmdline"
+raw "lsmod | grep -E '^(nvidia|nouveau|i915)'"
+raw "dkms status"
+raw "nvidia-smi --query-gpu=name,driver_version,pstate --format=csv"
+check "nouveau not loaded" "! grep -q '^nouveau ' /proc/modules"
+check "nvidia_drm loaded" "grep -q '^nvidia_drm ' /proc/modules"
+check "nvidia_drm modeset is Y" "[ \"\$(sudo cat /sys/module/nvidia_drm/parameters/modeset)\" = Y ]"
+check "nvidia-smi sees the Quadro M2000M" "nvidia-smi -L | grep -q 'M2000M'"
+# OCHNA-N1: renderer with and without PRIME render offload (glxinfo and eglinfo are in mesa-utils)
+if command -v glxinfo >/dev/null && command -v eglinfo >/dev/null; then
+    raw "glxinfo -B | grep -E 'OpenGL (vendor|renderer)'"
+    raw "__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia glxinfo -B | grep -E 'OpenGL (vendor|renderer)'"
+    raw "__NV_PRIME_RENDER_OFFLOAD=1 __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json eglinfo -B -p wayland | grep -iE 'vendor|renderer'"
+    check "default renderer is Intel" "glxinfo -B | grep 'OpenGL renderer' | grep -q Intel"
+    check "offload renderer is NVIDIA (GLX)" "__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia glxinfo -B | grep 'OpenGL renderer' | grep -q M2000M"
+    check "offload renderer is NVIDIA (EGL Wayland)" "__NV_PRIME_RENDER_OFFLOAD=1 __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json eglinfo -B -p wayland | grep -q M2000M"
+else
+    echo "FAIL glxinfo or eglinfo missing: sudo apt install mesa-utils"; fail=1
+fi
+# OCHNA-N1: the session must still control Wi-Fi and reboot (polkit), as in stage 4c
+check "NetworkManager connected" "[ \"\$(nmcli -t -f STATE general)\" = connected ]"
+for a in org.freedesktop.NetworkManager.network-control org.freedesktop.login1.reboot; do
+    check "polkit $a" "pkcheck --action-id $a --process $$"
+done
+[ "$fail" = 0 ] && echo "all checks passed" || echo "some checks failed"
+echo "log: $LOG"
+exit "$fail"

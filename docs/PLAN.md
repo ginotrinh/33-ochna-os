@@ -56,3 +56,14 @@ Dựa trên: `docs/SPEC.md`, duyệt giai đoạn 2, 2026-11-28.
 6. Anh chọn `sdb` ở F12: greeter, đăng nhập, Wi-Fi, `ochna-update`, `ss -ltn` (tiêu chí 3, 4).
 7. Boot lại Ubuntu, mount chỉ đọc root của `sdb`, đọc journal lần boot OchnaOS, ghi lỗi thành backlog (tiêu chí 5).
 8. Đối chiếu SPEC.
+
+## Giai đoạn 5 vòng 1 (dựa trên SPEC duyệt 2026-11-30)
+
+1. `packaging/p50-nvidia/build.sh`: gói `ochna-p50-nvidia` (`all`), `Depends: nvidia-driver-580, linux-ochna, mesa-utils`, chứa `copyright` và script kiểm ở bước 6; phiên bản trong `VERSION`. Không cài vào image.
+2. `apt.yml`: build gói cùng `linux-ochna` và keyring, thêm vào danh sách `REQUIRE`.
+3. `base/nvidia-vm-test.sh`: máy ảo từ `out/ochna-base.qcow2`, cài gói vừa build bằng `apt-get install ./…deb`, kiểm `dkms status`, initrd trên ESP mới hơn lúc cài và có file chặn `nouveau`, ESP còn trống từ 100 MB; reboot, kiểm `modinfo nvidia` cho kernel đang chạy và greeter chạy (tiêu chí 2).
+4. Chạy `apt.yml` để gói lên kho; kiểm `apt-cache policy ochna-p50-nvidia` trên kho thật (tiêu chí 1).
+5. Cách boot không nạp NVIDIA: ở menu systemd-boot bấm `e`, thêm `module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm`; anh boot thử một lần trước khi cài, script ghi `/proc/cmdline` (tiêu chí 3).
+6. `/usr/bin/ochna-p50-nvidia-check` (trong gói): anh chạy trong phiên đăng nhập, ghi ra `~/ochna-nvidia-check.log`: `lsmod`, `modeset`, `nvidia-smi`, renderer có và không có offload, `pkcheck` Wi-Fi và reboot. Agent đọc file từ Ubuntu bằng `mount -o ro,noload` (tiêu chí 4, 5).
+7. Anh cài trên P50: `sudo apt update && sudo apt install ochna-p50-nvidia`, reboot, chạy script ở bước 6.
+8. Đối chiếu SPEC.

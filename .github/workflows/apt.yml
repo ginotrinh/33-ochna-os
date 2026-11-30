@@ -68,9 +68,11 @@ jobs:
             unset APT_SIGNING_KEY
             packaging/linux-ochna/build.sh debs/kernel
             packaging/keyring/build.sh
+            # OCHNA-N1: opt-in NVIDIA metapackage for the P50, not in the image
+            packaging/p50-nvidia/build.sh
             cp out/packaging/*.deb debs/
             # OCHNA-U5: the extras, the kernel and the keyring must be present
-            { printf "%s\n" ochna-aero-theme ochna-icons-whitesur ochna-update ochna-install ochna-archive-keyring linux-ochna
+            { printf "%s\n" ochna-aero-theme ochna-icons-whitesur ochna-update ochna-install ochna-archive-keyring linux-ochna ochna-p50-nvidia
               for f in debs/kernel/linux-*.deb; do dpkg-deb -f "$f" Package; done; } > /tmp/require.txt
             REQUIRE=/tmp/require.txt packaging/apt/build-repo.sh debs site packaging/keyring/ochna-archive-key.asc
             rm -rf "$GNUPGHOME"

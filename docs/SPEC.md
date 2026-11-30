@@ -1,6 +1,6 @@
 # SPEC OchnaOS
 
-Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30.
+Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`).
 
 ## Kiến trúc
 
@@ -159,6 +159,21 @@ Done when:
 - Quyết định giữa chừng (anh): tắt SSH; image đang có ở `out/`; bỏ kiểm tay trong VM; chưa cài NVIDIA; cài lại thay vì vá tại chỗ. Agent: thêm các gói laptop cùng lúc với `polkitd`.
 
 Ngoài phạm vi vòng 2: driver NVIDIA (Quadro M2000M, Maxwell; Ubuntu đề xuất `nvidia-driver-580`), xoá mục Windows trong firmware và GRUB, cài kho OchnaOS lên Ubuntu.
+
+## Giai đoạn 5, vòng 1: driver NVIDIA trên P50
+
+Cái gì: OchnaOS trên `sdb` chạy driver NVIDIA 580 (DKMS, build cho kernel OchnaOS) cho GPU rời Quadro M2000M; màn hình laptop vẫn do GPU Intel vẽ, GPU rời dùng để chạy ứng dụng nặng (render offload) và cho các cổng DP nối vào nó. Đường cài là một gói tuỳ chọn trong kho OchnaOS, image không chứa driver.
+
+Vì sao: `nouveau` không chạy được ứng dụng 3D và CUDA trên GPU rời; Ubuntu trên cùng máy đã chạy `nvidia-driver-580` (580.178.04), nên phần cứng và bản driver đã có tiền lệ, còn đường DKMS trên kernel OchnaOS thì chưa.
+
+Done when:
+- [ ] 1. Kho OchnaOS có gói `ochna-p50-nvidia` chỉ khai báo phụ thuộc vào gói NVIDIA của Ubuntu, không chứa file nhị phân NVIDIA; image base không đổi.
+- [ ] 2. Trong máy ảo của `install-test.sh`: cài `ochna-p50-nvidia` thoát 0, `dkms status` báo `installed` cho kernel OchnaOS, initrd trên ESP được dựng lại sau khi cài, ESP còn trống ít nhất 100 MB.
+- [ ] 3. Trước khi cài trên P50: có cách boot OchnaOS không nạp module NVIDIA, và anh đã boot thử bằng cách đó một lần.
+- [ ] 4. Trên P50 sau khi cài và reboot: `nouveau` không nạp, `nvidia_drm` có `modeset` bằng `Y`, `nvidia-smi` thấy Quadro M2000M; greeter hiện trên màn hình laptop, đăng nhập được, Wi-Fi và Restart vẫn chạy. Bằng chứng do một script anh chạy trong phiên đăng nhập ghi ra file, agent đọc từ Ubuntu.
+- [ ] 5. Từ phiên đăng nhập của anh, một ứng dụng chạy bằng GPU rời (render offload) báo renderer là NVIDIA; chạy không offload thì renderer là Intel.
+
+Ngoài phạm vi vòng 1: tiết kiệm pin (GPU này không có Runtime D3, cả `nouveau` lẫn driver NVIDIA đều giữ GPU bật); âm thanh qua cổng của GPU rời (`01:00.1` lỗi -22 do kernel OchnaOS không cấp được BAR, trên kernel Ubuntu chạy bình thường); DKMS build lại khi có kernel mới (sớm nhất lượt kernel 2026-12-07, vòng sau); màn hình ngoài.
 
 ## Các giai đoạn sau (phác thảo)
 

@@ -6,7 +6,10 @@ Kho `apt` của OchnaOS: `https://ginotrinh.github.io/33-ochna-os/`, suite `stab
 |---|---|
 | `keyring/` | gói `ochna-archive-keyring`: khoá công khai, nguồn kho, pin `o=OchnaOS` 900 |
 | `linux-ochna/` | metapackage trỏ tới kernel mới nhất |
+| `p50-nvidia/` | gói `ochna-p50-nvidia`: metapackage trỏ tới `nvidia-driver-580` của Ubuntu, không nằm trong image; cài bằng `sudo apt install ochna-p50-nvidia` |
 | `apt/build-repo.sh` | dựng và ký kho từ thư mục `.deb` |
+
+Tên gói: gói chỉ dành cho ThinkPad P50 có `p50` trong tên (`ochna-p50-<việc>`); gói chạy được trên máy khác thì không có `p50`.
 
 ## Xuất bản
 
