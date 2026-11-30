@@ -110,6 +110,26 @@ Anh chốt: kho đặt ở GitHub Pages của repo này; agent tạo cặp khoá
 - Plan khác dự kiến: khoá công khai ship dạng `.asc` thay vì `.gpg` nhị phân; `ochna-update` dùng `apt-get update --error-on=any` vì chữ ký hỏng chỉ là cảnh báo; cổng đủ gói kiểm theo artifact của từng thành phần (`cosmic-workspaces-epoch` build ra gói `cosmic-workspaces`); hai lần chạy `apt` đầu hỏng trước khi deploy (tên gói, đường dẫn tương đối của khoá), kho chưa từng xuất bản dở. Phần desktop của tiêu chí 3 thử bằng cách hạ `cosmic-randr` về bản N, vì `base/vm-test.sh` chạy `apt upgrade` và đã kéo desktop bản N+1 từ kho trước khi `ochna-update` chạy.
 - Quyết định giữa chừng (anh): kho ở GitHub Pages; agent tạo khoá và đặt secret. Agent: hạn khoá 2029-11-30, ed25519, `ochna-update` liệt kê cả dòng `Remv`.
 
+## Giai đoạn 4c, vòng 1: image cài và trình cài (máy ảo)
+
+Cái gì: một image USB khởi động được (UEFI) chạy OchnaOS live kèm trình cài dạng chữ `ochna-install`; trình cài ghi OchnaOS (nền, desktop, `ochna-update`) lên một ổ đích, tạo tài khoản và hostname.
+
+Vì sao: hiện OchnaOS chỉ chạy trong máy ảo từ image dựng sẵn; chưa có cách đưa lên ổ thật của P50.
+
+Đích trên P50 (anh chốt): thay Windows trên ổ SATA 512 GB (`sdb`, Samsung MZNLN512HAJQ), xoá cả ổ; ổ NVMe đang chạy Ubuntu và ổ HDD dữ liệu giữ nguyên; chọn hệ điều hành bằng menu boot của firmware. Không mã hoá ổ.
+
+Done when (agent kiểm trong QEMU, không chạy trình cài trên máy thật):
+- [ ] 1. CI dựng image cài từ cùng bộ gói với kho `apt` (một run desktop, một bản kernel); image boot UEFI trong máy ảo vào môi trường live có `ochna-install`; image không có mật khẩu, khoá SSH hay `authorized_keys`.
+- [ ] 2. `ochna-install` liệt kê ổ kèm dung lượng và model; từ chối ổ đang chứa hệ thống live và ổ có phân vùng đang mount; chỉ ghi khi người dùng gõ lại đúng tên ổ; hỏi tên tài khoản, mật khẩu, hostname.
+- [ ] 3. Cài lên một ổ ảo trống: ESP và root chiếm hết ổ; tháo USB ảo rồi boot vào hệ thống đã cài, greeter chạy, đăng nhập được bằng tài khoản vừa tạo, `sudo` được, mạng có.
+- [ ] 4. Còn cắm USB ảo, boot từ ổ đã cài vẫn vào đúng root của ổ đã cài, không lẫn với USB.
+- [ ] 5. Hệ thống đã cài nhận nguồn kho OchnaOS: `ochna-update` chạy được (thoát 0 hoặc 3).
+- [ ] 6. ESP không đầy theo thời gian: chỉ giữ số kernel giới hạn (kernel đang chạy và các bản mới nhất), bản cũ hơn tự gỡ khỏi ESP khi cập nhật.
+
+Ngoài phạm vi vòng 1: mã hoá ổ, cài chung ổ với hệ điều hành khác, trình cài đồ hoạ, ký Secure Boot (P50 đang tắt Secure Boot), gói build ở máy bị kho đè (backlog 4), build lại cùng version kernel (backlog 6), xuất bản kho tự động (backlog 8).
+
+Vòng 2 (phác thảo, anh làm trên P50): ghi image cài ra USB, boot USB bằng menu F12, cài lên `sdb`, boot OchnaOS và Ubuntu bằng menu firmware; lỗi gặp lúc đó ghi thành backlog. Trước vòng 2 anh kiểm tay desktop trên máy ảo (backlog 3).
+
 ## Các giai đoạn sau (phác thảo)
 
 - **4, đóng gói:** ISO hoặc image, trình cài, kho `apt` có ký, lệnh cập nhật.

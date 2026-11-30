@@ -6,6 +6,7 @@
 2. ✅ **XONG 2026-11-28 (Lucina):** anh chọn giữ BTF và nén zstd; build 1:46:13, đỉnh 23.0 GiB, VM test 4 PASS, hết `bpf-restrict-fs` (`b52c8ed`) ~~**Đo build có BTF rồi anh chốt giữ BTF**~~
 3. ✅ **XONG 2026-11-28 (Lucina):** run `46082094150` đạt cả 4 job, Release `v6.18.65-ochna`; 2 run trước hỏng NVIDIA vì gói headers thiếu `Depends` (sửa `OCHNA-K10`) ~~**Đọc kết quả lần chạy tay đầu tiên của workflow `kernel`**~~
 4. ⏳ **Kiểm lần chạy theo lịch đầu tiên (thứ Hai 2026-11-30, 02:00 UTC tức 09:00 giờ VN)** — lịch đã bật (`OCHNA-K12`); tiêu chí 4 chỉ đạt khi có một lần chạy theo lịch (tuần có bản mới thì build, không có thì ghi `kernel/status`).
+   - 2026-11-30 10:22 (giờ VN, UTC+7): chưa có run `event=schedule` nào; workflow `active`, khối `schedule` trên `origin/main` đúng. Mốc chờ: 12:00 trưa thứ Hai 2026-11-30 giờ VN (05:00 UTC). Quá mốc vẫn không chạy thì coi như GitHub bỏ lượt; anh chọn chờ thứ Hai 2026-12-07 09:00 sáng giờ VN hoặc dời phút khỏi `:00`. Chạy tay không tính cho tiêu chí này.
 5. ✅ **XONG 2026-11-28 (Lucina):** anh duyệt SPEC giai đoạn 2, sửa cùng ngày thêm dựng image trên CI ~~**Anh duyệt SPEC giai đoạn 2 (nền)**~~
 6. ✅ **XONG 2026-11-28 (Lucina):** run `46117066579`, `base/vm-test.sh` 10 PASS, dmesg 0 lỗi; tiêu chí 2 tới 6 đạt ~~**Dựng image nền trên CI rồi thử trong VM ở máy anh**~~
 7. ✅ **XONG 2026-11-28 (Lucina):** `base/build.sh` không `sudo` ở máy anh exit 0, 1:51.85; SPEC giai đoạn 2 đạt 6/6 ~~**Kiểm tiêu chí 1 giai đoạn 2 ở máy anh**~~
@@ -22,6 +23,7 @@
 
 10. ✅ **XONG 2026-11-30 (phiên 33-ochna-os):** SPEC 4b đạt 5/5 (docs/SPEC.md, mục Đối chiếu SPEC giai đoạn 4b); kho thật trên Pages (run apt 46297527774), VM image N (base 46295432142) cập nhật N→N+1 kernel 6.18.64→6.18.65 và cosmic-randr +ochna20→+ochna21 ~~**Làm giai đoạn 4b, kho apt có ký và `ochna-update`**~~ — SPEC duyệt 2026-11-30; code xong và test local, VM đạt (`9a42aed`, notes OCHNA-U5); khoá thật `DFD80AC9…D8569BBB` trong secret `APT_SIGNING_KEY`, Pages bật.
    - 2026-11-30: desktop run #19 (`46291347135`, một thành phần) cho version `+ochna19`; run đủ #20 (`46291661344`) đạt 26/26. Đã làm hết các bước sau: workflow `apt` với `desktop_run` = run #20 (kiểm gpgv của secret, `Cache-Control`, sha256 kernel deb); lần xuất bản hỏng cố ý (tiêu chí 5); dựng image N rồi thử N→N+1 desktop và kernel (tiêu chí 3); đánh dấu SPEC 4b kèm bằng chứng; `task-mark.py done`.
+11. ⏳ **Anh duyệt SPEC giai đoạn 4c vòng 1 (image cài, trình cài trong máy ảo)** — `docs/SPEC.md` mục 4c; anh chốt 2026-11-30: cài thay Windows trên `sdb` (SATA 512 GB), không mã hoá. Chưa có dòng `Duyệt:`, chưa làm code.
 
 ## Tồn đọng (backlog)
 
