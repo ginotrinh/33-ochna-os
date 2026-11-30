@@ -45,3 +45,14 @@ Dựa trên: `docs/SPEC.md`, duyệt giai đoạn 2, 2026-11-28.
 6. Thử từ Linux đang chạy: máy ảo Ubuntu 26.04 cloud image có ổ ảo thứ hai, chạy `ochna-install`; so sha256 của ổ hệ thống trước và sau; boot ổ thứ hai trong máy ảo mới (tiêu chí 7). Thử các ca từ chối: ổ hệ thống, ổ đang mount, gõ sai tên.
 7. ESP: trong máy ảo đã cài, đặt 4 kernel giả vào `/boot`, chạy `esp-sync`, kiểm chỉ còn 3 mục và kernel đang chạy vẫn còn (tiêu chí 6).
 8. Đối chiếu SPEC.
+
+## Giai đoạn 4c vòng 2 (dựa trên SPEC duyệt 2026-11-30)
+
+1. Đọc cấu hình Ubuntu tìm chỗ trỏ tới `sdb` (tiêu chí 1).
+2. `ochna-install` tắt `ssh.socket`, `ssh.service` trên hệ thống đã cài, trừ khi có `--keep-ssh`; `install-test.sh` kiểm mặc định tắt, `install-ubuntu-test.sh` dùng `--keep-ssh`.
+3. Ghi `sfdisk -d` và `blkid` của `nvme0n1`, `sda` trước khi cài.
+4. Anh chạy `ochna-install` bản build ở máy, image `out/ochna-base.img.zst` (base run 46354544731), đích `ata-SAMSUNG_MZNLN512HAJQ-000L7_S3S1NF0K403492`, log bằng `script`; agent đọc log.
+5. So `sfdisk -d`, `blkid` của `nvme0n1`, `sda` sau khi cài; anh reboot vào Ubuntu một lần (tiêu chí 2).
+6. Anh chọn `sdb` ở F12: greeter, đăng nhập, Wi-Fi, `ochna-update`, `ss -ltn` (tiêu chí 3, 4).
+7. Boot lại Ubuntu, mount chỉ đọc root của `sdb`, đọc journal lần boot OchnaOS, ghi lỗi thành backlog (tiêu chí 5).
+8. Đối chiếu SPEC.

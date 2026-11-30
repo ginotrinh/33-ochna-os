@@ -90,6 +90,9 @@ check "password not in the script(1) log or on screen" "grep -q 'Password again'
 grep -q 'test-pw-4c' "$VM_DIR/inst-run.txt" && bad "password echoed to the terminal output" || pass "password not echoed to the terminal output"
 grep -q "It contains: no filesystems" "$VM_DIR/inst-run.txt" && pass "confirmation shows what the target holds" || bad "confirmation shows what the target holds"
 NEW_PU="$(sed -n 's/.*root PARTUUID \([0-9a-f-]*\).*/\1/p' "$VM_DIR/inst-run.txt")"
+# OCHNA-I2: SSH is off on the installed system by default; the test turns it back on only to reach the VM
+check "installed system has ssh.socket and ssh.service disabled" "mkdir -p /mnt/t && mount /dev/disk/by-id/virtio-ochnatarget-part2 /mnt/t && [ \"\$(systemctl --root=/mnt/t is-enabled ssh.socket)\" = disabled ] && ! systemctl --root=/mnt/t is-enabled --quiet ssh.service"
+"${SSH[@]}" "systemctl --root=/mnt/t enable --quiet ssh.socket; umount /mnt/t" || log "re-enabling SSH for the test failed"
 "${SSH[@]}" 'systemctl poweroff' >/dev/null 2>&1; sleep 8
 
 # OCHNA-I1: criterion 3, installed disk alone

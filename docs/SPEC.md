@@ -1,6 +1,6 @@
 # SPEC OchnaOS
 
-Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu).
+Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30.
 
 ## Kiến trúc
 
@@ -146,7 +146,7 @@ Vì sao: vòng 1 chỉ chứng minh trong máy ảo; vòng này đưa OchnaOS l�
 Anh chốt: SSH tắt trên hệ thống đã cài; dùng image base run 46354544731 đang có ở `out/` (đã kiểm sha256, `install-test.sh` 22/22); không kiểm tay trong máy ảo trước; lần đầu chưa cài driver NVIDIA, chạy bằng GPU Intel. Anh tự sao lưu dữ liệu cần giữ trên Windows (`sdb`) trước khi cài.
 
 Done when:
-- [ ] 1. Trước khi ghi: `fstab`, `crypttab`, cấu hình resume và swap của Ubuntu trên P50 không trỏ tới `sdb`.
+- [x] 1. Trước khi ghi: `fstab`, `crypttab`, cấu hình resume và swap của Ubuntu trên P50 không trỏ tới `sdb`. — bằng chứng (2026-11-30, đọc trên P50): 6 UUID và PARTUUID của `sdb` xuất hiện 0 lần trong `/etc/fstab` và `/proc/cmdline`; không có `/etc/crypttab` và `conf.d/resume`; swap là file `/swap.img` trên NVMe; không gì của `sdb` đang mount. Dữ liệu `Users` của Windows đã chép sang `/mnt/devops/backup-win11-2026-11-30/` (163 GB, rsync exit 0, checksum 6 thư mục chính 0 khác biệt).
 - [ ] 2. `ochna-install` cài image trên lên `sdb` từ Ubuntu đang chạy, exit 0; bảng phân vùng và ID filesystem của ổ NVMe và ổ HDD trước và sau giống nhau; Ubuntu boot lại bình thường.
 - [ ] 3. Chọn `sdb` ở menu F12: OchnaOS vào greeter trên màn hình laptop, đăng nhập được bằng tài khoản vừa tạo, Wi-Fi kết nối được, `ochna-update` thoát 0 hoặc 3.
 - [ ] 4. Hệ thống đã cài không nghe SSH (cổng 22 đóng, `ssh.socket` không bật).

@@ -1,6 +1,7 @@
 //! OCHNA-I1: install OchnaOS from a raw disk image onto a whole disk.
 //!
-//! Usage: ochna-install --image <ochna-base.img.zst> [--disk <path>] [--user <name>] [--hostname <name>]
+//! Usage: ochna-install --image <ochna-base.img.zst> [--disk <path>] [--user <name>] [--hostname <name>] [--keep-ssh]
+//! The installed system has SSH off (ssh.socket, ssh.service disabled) unless --keep-ssh.
 //! Runs from the live medium or from any running Linux, as root. Erases the chosen disk.
 //! Refuses disks with anything mounted (the running system, the live medium, the image file).
 //! Asks on stdin: the disk name typed again to confirm, then the password twice.
@@ -14,7 +15,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-const TOOLS: [&str; 12] = ["lsblk", "wipefs", "sfdisk", "partx", "udevadm", "e2fsck", "resize2fs", "tune2fs", "mount", "umount", "chroot", "zstd"];
+const TOOLS: [&str; 13] = ["lsblk", "wipefs", "sfdisk", "partx", "udevadm", "e2fsck", "resize2fs", "tune2fs", "mount", "umount", "chroot", "zstd", "systemctl"];
 // OCHNA-I1: open(2) O_EXCL on a block device fails while the kernel or a mount holds it (Linux x86-64 value)
 const O_EXCL: i32 = 0o200;
 const MNT: &str = "/run/ochna-install/root";
@@ -24,6 +25,7 @@ struct Opts {
     disk: Option<String>,
     user: Option<String>,
     hostname: Option<String>,
+    keep_ssh: bool,
 }
 
 enum Fail {
@@ -32,12 +34,12 @@ enum Fail {
 }
 
 fn usage() -> Fail {
-    Fail::Usage("usage: ochna-install --image <ochna-base.img.zst> [--disk <path>] [--user <name>] [--hostname <name>]".into())
+    Fail::Usage("usage: ochna-install --image <ochna-base.img.zst> [--disk <path>] [--user <name>] [--hostname <name>] [--keep-ssh]".into())
 }
 
 fn parse_args() -> Result<Opts, Fail> {
     let mut it = std::env::args().skip(1);
-    let (mut image, mut disk, mut user, mut hostname) = (None, None, None, None);
+    let (mut image, mut disk, mut user, mut hostname, mut keep_ssh) = (None, None, None, None, false);
     while let Some(a) = it.next() {
         let v = || -> Result<String, Fail> { Err(usage()) };
         match a.as_str() {
@@ -45,10 +47,11 @@ fn parse_args() -> Result<Opts, Fail> {
             "--disk" => disk = Some(it.next().map_or_else(v, Ok)?),
             "--user" => user = Some(it.next().map_or_else(v, Ok)?),
             "--hostname" => hostname = Some(it.next().map_or_else(v, Ok)?),
+            "--keep-ssh" => keep_ssh = true,
             _ => return Err(usage()),
         }
     }
-    Ok(Opts { image: image.ok_or_else(usage)?, disk, user, hostname })
+    Ok(Opts { image: image.ok_or_else(usage)?, disk, user, hostname, keep_ssh })
 }
 
 /// Run a tool, inherit stderr, fail with its name on a non-zero exit (codes in `ok` also pass).
@@ -218,7 +221,7 @@ fn install(o: &Opts) -> Result<(), Fail> {
     // OCHNA-I1: configure the installed system
     fs::create_dir_all(MNT).map_err(|e| Fail::Install(format!("{MNT}: {e}")))?;
     run("mount", &[&root, MNT], &[])?;
-    let result = configure(&esp, &user, &pw, &host, &[(old_root.clone(), new_root.clone()), (old_esp, new_esp)]);
+    let result = configure(&esp, &user, &pw, &host, o.keep_ssh, &[(old_root.clone(), new_root.clone()), (old_esp, new_esp)]);
     let _ = run("umount", &["-R", MNT], &[]);
     result?;
     run("sync", &[], &[])?;
@@ -226,7 +229,7 @@ fn install(o: &Opts) -> Result<(), Fail> {
     Ok(())
 }
 
-fn configure(esp: &str, user: &str, pw: &str, host: &str, ids: &[(String, String)]) -> Result<(), Fail> {
+fn configure(esp: &str, user: &str, pw: &str, host: &str, keep_ssh: bool, ids: &[(String, String)]) -> Result<(), Fail> {
     let efi = format!("{MNT}/boot/efi");
     run("mount", &[esp, &efi], &[])?;
     let mut files = vec![format!("{MNT}/etc/kernel/cmdline"), format!("{MNT}/etc/fstab")];
@@ -249,6 +252,11 @@ fn configure(esp: &str, user: &str, pw: &str, host: &str, ids: &[(String, String
     fs::write(format!("{MNT}/etc/hosts"), format!("{hosts}127.0.1.1\t{host}\n")).map_err(|e| Fail::Install(format!("hosts: {e}")))?;
     // OCHNA-I1: a fresh machine-id on first boot
     fs::write(format!("{MNT}/etc/machine-id"), "").map_err(|e| Fail::Install(format!("machine-id: {e}")))?;
+    // OCHNA-I2: no SSH listener on an installed laptop unless asked for
+    if !keep_ssh {
+        run("systemctl", &["--root", MNT, "disable", "--quiet", "ssh.socket", "ssh.service"], &[])?;
+        println!("SSH disabled on the installed system (enable later with: systemctl enable --now ssh.socket)");
+    }
     Ok(())
 }
 

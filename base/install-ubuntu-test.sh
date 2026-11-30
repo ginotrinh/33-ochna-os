@@ -55,7 +55,7 @@ scp "${OPTS[@]}" -P "$PORT" "$BIN" "$RAW" "$RAW.sha256" ubuntu@127.0.0.1: || die
 "${U[@]}" 'sudo sfdisk -d /dev/disk/by-id/virtio-ubuntusys; sudo blkid -o export /dev/disk/by-id/virtio-ubuntusys-part*' > "$VM_DIR/ubu-before.txt" 2>&1
 
 log "install from the running Ubuntu"
-"${U[@]}" "printf 'virtio-ochnatarget\nvirtio-ochnatarget\nochna\ntest-pw-4c\ntest-pw-4c\nochna-from-ubuntu\n' | sudo ./ochna-install --image ochna-base.img.zst" > "$VM_DIR/ubu-run.txt" 2>&1
+"${U[@]}" "printf 'virtio-ochnatarget\nvirtio-ochnatarget\nochna\ntest-pw-4c\ntest-pw-4c\nochna-from-ubuntu\n' | sudo ./ochna-install --image ochna-base.img.zst --keep-ssh" > "$VM_DIR/ubu-run.txt" 2>&1
 rc=$?
 tail -2 "$VM_DIR/ubu-run.txt"
 [ "$rc" = 0 ] && pass "ochna-install exit 0 on Ubuntu" || bad "ochna-install exit $rc on Ubuntu (see $VM_DIR/ubu-run.txt)"
