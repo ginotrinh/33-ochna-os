@@ -51,9 +51,11 @@
 8. ⏳ **Xuất bản kho bằng tay** — kernel build theo lịch chỉ lên Releases; máy chỉ nhận khi chạy workflow `apt`.
 9. ⏳ **`base/vm-test.sh` chạy `apt upgrade` từ kho thật** — image đang thử bị nâng lên bản mới nhất của kho trước các kiểm khác; thử bản N phải tính tới điều này.
 10. ⏳ **Âm thanh Bluetooth** — wireplumber báo thiếu BlueZ SPA plugin (gói `libspa-0.2-bluetooth`), tai nghe Bluetooth chưa phát được âm thanh.
-11. ⏳ **Driver NVIDIA trên P50** — đang chạy `nouveau` (Quadro M2000M, GM107); `snd_hda_intel` của GPU rời lỗi -22; Ubuntu đề xuất `nvidia-driver-580`.
-   - 2026-11-30 23:40: SPEC giai đoạn 5 vòng 1 duyệt; tiêu chí 1 (gói `ochna-p50-nvidia` trên kho, `1592012`) và 2 (máy ảo 10/10) đạt. Việc tiếp: anh làm trên P50 theo 5 bước (boot `module_blacklist`, `cat /proc/cmdline` vào `~/ochna-blacklist-boot.txt`, cài gói qua `script` vào `~/ochna-nvidia-install.log`, reboot, `ochna-p50-nvidia-check`); agent đọc file từ Ubuntu (tiêu chí 3, 4, 5). Âm thanh -22 ngoài phạm vi vòng 1.
-12. ⏳ **Lỗi nhỏ của desktop trên máy thật** — `xrdb` không có (`x11-xserver-utils`), greeter không tạo được watcher `CosmicTk`/`CosmicTheme`, `cosmic-workspaces` thiếu cấu hình `workspaces`.
+   - Journal boot 2026-11-30 23:59: `Bluetooth: hci0: Reading supported features failed (-16)`.
+11. ✅ **XONG 2026-12-01 (phiên 33-ochna-os):** SPEC giai đoạn 5 vòng 1 đạt 5/5 (docs/SPEC.md, Đối chiếu SPEC giai đoạn 5 vòng 1); gói ochna-p50-nvidia trên kho (apt run 46463181706), P50 chạy nvidia 580.178.04 DKMS, offload Quadro M2000M; âm thanh -22 tách ra mục 14 ~~**Driver NVIDIA trên P50**~~ — đang chạy `nouveau` (Quadro M2000M, GM107); `snd_hda_intel` của GPU rời lỗi -22; Ubuntu đề xuất `nvidia-driver-580`.
+   - 2026-11-30 23:40: SPEC giai đoạn 5 vòng 1 duyệt; tiêu chí 1 (gói `ochna-p50-nvidia` trên kho, `1592012`) và 2 (máy ảo 10/10) đạt. 2026-12-01 00:00: anh làm 5 bước trên P50, tiêu chí 3, 4, 5 đạt; image thiếu lệnh `script`, anh cài `bsdutils` tay, đã thêm `bsdutils` vào `desktop/packages.txt` (có hiệu lực từ lần dựng image sau).
+12. ⏳ **Lỗi nhỏ của desktop trên máy thật** — `/etc/default/locale` không có (greetd `pam_env`), `xrdb` không có (`x11-xserver-utils`), greeter không tạo được watcher `CosmicTk`/`CosmicTheme`, `cosmic-workspaces` thiếu cấu hình `workspaces`.
+14. ⏳ **Âm thanh qua cổng của GPU rời** — `snd_hda_intel 0000:01:00.1` lỗi -22 "Too small PCI BAR0" trên kernel OchnaOS (không cấp được BAR), cùng thiết bị chạy trên kernel Ubuntu; chỉ ảnh hưởng âm thanh qua DP của GPU rời.
 13. ⏳ **Dọn mục Windows còn sót** — mục "Windows Boot Manager" trong firmware và GRUB của Ubuntu trỏ vào `sdb` đã xoá (`efibootmgr`, `update-grub`).
 
 

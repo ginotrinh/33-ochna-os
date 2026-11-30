@@ -34,7 +34,8 @@ flowchart LR
 | 4a. Kernel updates | new kernels land on the ESP, old entries stay bootable | done |
 | 4b. Signed apt repo | `ochna-archive-keyring`, `linux-ochna`, `ochna-update`, repo on GitHub Pages | done |
 | 4c. Installer, round 1 | `ochna-install`: live USB image or a running Linux, tested in QEMU | done |
-| **4c. Installer, round 2** | **installed on the P50's SATA SSD from the running Ubuntu: Wi-Fi, audio, battery, restart work** | **done ◀ current: running on the P50** |
+| 4c. Installer, round 2 | installed on the P50's SATA SSD from the running Ubuntu: Wi-Fi, audio, battery, restart work | done |
+| **5. P50 hardware, round 1** | **NVIDIA 580 driver as the opt-in package `ochna-p50-nvidia`: render offload on the Quadro M2000M, panel on Intel** | **done ◀ current: running on the P50** |
 | 3, later rounds | own icon set, Liquid Glass rim, global menu, tuning on the real machine | planned |
 
 ## Layout
