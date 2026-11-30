@@ -67,3 +67,12 @@ Dựa trên: `docs/SPEC.md`, duyệt giai đoạn 2, 2026-11-28.
 6. `/usr/bin/ochna-p50-nvidia-check` (trong gói): anh chạy trong phiên đăng nhập, ghi ra `~/ochna-nvidia-check.log`: `lsmod`, `modeset`, `nvidia-smi`, renderer có và không có offload, `pkcheck` Wi-Fi và reboot. Agent đọc file từ Ubuntu bằng `mount -o ro,noload` (tiêu chí 4, 5).
 7. Anh cài trên P50: `sudo apt update && sudo apt install ochna-p50-nvidia`, reboot, chạy script ở bước 6.
 8. Đối chiếu SPEC.
+
+## Giai đoạn 5 vòng 2 (dựa trên SPEC duyệt 2026-12-01)
+
+1. `desktop/packages.txt` thêm `libspa-0.2-bluetooth`.
+2. `desktop/login-test.sh`: sau khi đăng nhập qua greeter, kiểm `wireplumber` của user đang chạy và journal không có "BlueZ SPA plugin is missing".
+3. Chạy `base.yml` (desktop run 46350313900), tải image, chạy `login-test.sh` trên image mới (tiêu chí 1).
+4. Anh cài trên P50: `sudo apt-get install -y libspa-0.2-bluetooth` qua `script`, đăng xuất, đăng nhập lại; ghi `wpctl status` và journal của `wireplumber` ra file (tiêu chí 2).
+5. Anh ghép thiết bị Bluetooth bằng applet của COSMIC, phát nhạc; ghi `wpctl status`, `bluetoothctl info` ra file (tiêu chí 3); reboot rồi ghi lại (tiêu chí 4). Agent đọc file từ Ubuntu.
+6. Đối chiếu SPEC.

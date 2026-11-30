@@ -18,6 +18,8 @@ rtkit
 upower
 power-profiles-daemon
 bluez
+# OCHNA-N2: PipeWire BlueZ plugin; without it wireplumber ignores Bluetooth audio devices
+libspa-0.2-bluetooth
 wireless-regdb
 at-spi2-core
 # OCHNA-N1: script(1) for logged sudo commands on the installed system

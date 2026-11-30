@@ -1,6 +1,6 @@
 # SPEC OchnaOS
 
-Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`).
+Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`); giai đoạn 5 vòng 2, 2026-12-01.
 
 ## Kiến trúc
 
@@ -180,6 +180,20 @@ Done when:
 - Quyết định giữa chừng (anh): gói tuỳ chọn thay vì đưa vào image; tên `ochna-p50-nvidia`, gói chỉ cho P50 có `p50` trong tên.
 
 Ngoài phạm vi vòng 1: tiết kiệm pin (GPU này không có Runtime D3, cả `nouveau` lẫn driver NVIDIA đều giữ GPU bật); âm thanh qua cổng của GPU rời (`01:00.1` lỗi -22 do kernel OchnaOS không cấp được BAR, trên kernel Ubuntu chạy bình thường); DKMS build lại khi có kernel mới (sớm nhất lượt kernel 2026-12-07, vòng sau); màn hình ngoài.
+
+## Giai đoạn 5, vòng 2: âm thanh Bluetooth
+
+Cái gì: tai nghe hoặc loa Bluetooth của anh ghép, kết nối và phát âm thanh trên OchnaOS ở P50; image sau có sẵn plugin Bluetooth của PipeWire.
+
+Vì sao: journal OchnaOS (boot 2026-11-30 23:59) có `wireplumber`: "PipeWire's BlueZ SPA plugin is missing or broken. Bluetooth devices will not be supported."; image không có `libspa-0.2-bluetooth`, Ubuntu trên cùng máy có (1.6.2). Dòng `hci0: Reading supported features failed (-16)` cũng có trên kernel Ubuntu, không phải nguyên nhân.
+
+Done when:
+- [ ] 1. `desktop/packages.txt` có `libspa-0.2-bluetooth`; image base dựng trên CI sau thay đổi này có gói đó, và trong máy ảo phiên đăng nhập qua greeter không có dòng "BlueZ SPA plugin is missing".
+- [ ] 2. Trên P50 sau khi cài `libspa-0.2-bluetooth` và đăng nhập lại: journal của phiên không còn dòng "BlueZ SPA plugin is missing"; `wpctl status` có thiết bị Bluetooth.
+- [ ] 3. Thiết bị Bluetooth của anh ghép và kết nối được từ applet Bluetooth của COSMIC, hiện thành đầu ra âm thanh với profile A2DP, anh nghe được âm thanh phát ra.
+- [ ] 4. Sau khi reboot, thiết bị tự kết nối lại (hoặc kết nối bằng một lần bấm trong applet) và vẫn phát được.
+
+Ngoài phạm vi vòng 2: micro của tai nghe (profile HFP); hệ thống đã cài tự nhận gói mới thêm vào image qua `ochna-update` (hiện chỉ image mới có).
 
 ## Các giai đoạn sau (phác thảo)
 

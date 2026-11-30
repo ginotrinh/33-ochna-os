@@ -67,5 +67,7 @@ shot desktop-app
     for a in org.freedesktop.NetworkManager.network-control org.freedesktop.NetworkManager.enable-disable-wifi org.freedesktop.login1.reboot org.freedesktop.login1.power-off; do
         if pkcheck --action-id "$a" --process "$p" >/dev/null 2>&1; then echo "PASS polkit $a"; else echo "FAIL polkit $a"; fi
     done'
+# OCHNA-N2: wireplumber in the user session loads the PipeWire BlueZ plugin
+"${SSH[@]}" 'if journalctl -b --no-pager _COMM=wireplumber | grep -q "BlueZ SPA plugin is missing"; then echo "FAIL wireplumber BlueZ SPA plugin"; elif pgrep -u ochna -x wireplumber >/dev/null; then echo "PASS wireplumber BlueZ SPA plugin"; else echo "FAIL wireplumber not running for ochna"; fi'
 "${SSH[@]}" 'journalctl -b --no-pager | grep -iE "cosmic-comp.*(renderer|gles|llvmpipe|virgl|egl)" | tail -4 | cut -c1-200; loginctl list-sessions --no-legend; pgrep -a cosmic | awk "{print \$2}" | sort -u | xargs' 2>&1
 kill "$(cat "$V/shot.pid")"
