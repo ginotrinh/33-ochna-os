@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# OCHNA-I1: test ochna-install in QEMU (SPEC 4c criteria 2 to 5): live VM installs onto a blank virtual disk.
+# Usage: base/install-test.sh   (needs out/ochna-base.qcow2, out/ochna-base.img.zst[.sha256]; INSTALL_DEB=<deb> if the image lacks ochna-install)
+# Needs: qemu-system-x86_64, OVMF, /dev/kvm, ~/.ssh/id_ed25519.pub; root access to the VMs by systemd credential, as in base/vm-test.sh
+# Exit: 0 all checks pass | 1 a check failed | 2 setup problem
+set -uo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+LIVE_IMG="$ROOT/out/ochna-base.qcow2"
+RAW="$ROOT/out/ochna-base.img.zst"
+VM_DIR="${VM_DIR:-$HOME/vms/ochna33}"
+LIVE="$VM_DIR/inst-live.qcow2"
+TARGET="$VM_DIR/inst-target.qcow2"
+VARS="$VM_DIR/inst-VARS.fd"
+PID="$VM_DIR/inst-qemu.pid"
+PORT="${PORT:-2236}"
+KEY="$HOME/.ssh/id_ed25519"
+OVMF_CODE=/usr/share/OVMF/OVMF_CODE_4M.fd
+OVMF_VARS=/usr/share/OVMF/OVMF_VARS_4M.fd
+SSH=(ssh -q -i "$KEY" -p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 root@127.0.0.1)
+SCP=(scp -q -i "$KEY" -P "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+
+log() { echo "base/install-test: $*"; }
+die() { log "$1"; exit "${2:-1}"; }
+fail=0
+pass() { log "PASS $1"; }
+bad() { log "FAIL $1"; fail=1; }
+check() { if "${SSH[@]}" "$2" >/dev/null 2>&1; then pass "$1"; else bad "$1"; fi; }
+
+for f in "$LIVE_IMG" "$RAW" "$OVMF_CODE" "$KEY.pub"; do [ -f "$f" ] || die "missing $f" 2; done
+mkdir -p "$VM_DIR"
+
+stop_vm() { [ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; sleep 2; rm -f "$PID"; }
+# OCHNA-I1: boot with the given -drive arguments; disks get serials so /dev/disk/by-id has names
+boot() {
+    local name="$1"; shift
+    stop_vm
+    cp "$OVMF_VARS" "$VARS"
+    qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 4 -machine q35 \
+        -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
+        -drive if=pflash,format=raw,file="$VARS" \
+        "$@" \
+        -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:"$PORT"-:22 \
+        -smbios type=11,value="io.systemd.credential:ssh.authorized_keys.root=$(cat "$KEY.pub")" \
+        -display none -serial file:"$VM_DIR/inst-serial-$name.log" \
+        -daemonize -pidfile "$PID" || return 1
+    for _ in $(seq 1 90); do "${SSH[@]}" true 2>/dev/null && return 0; sleep 4; done
+    return 1
+}
+trap stop_vm EXIT
+
+rm -f "$LIVE" "$TARGET"
+qemu-img create -q -f qcow2 -F qcow2 -b "$LIVE_IMG" "$LIVE"
+qemu-img create -q -f qcow2 "$TARGET" "${TARGET_GB:-40}G"
+LIVE_DRV=(-drive "file=$LIVE,if=none,id=live" -device "virtio-blk-pci,drive=live,serial=ochnalive")
+TGT_DRV=(-drive "file=$TARGET,if=none,id=tgt" -device "virtio-blk-pci,drive=tgt,serial=ochnatarget")
+
+log "boot live VM with a blank target disk"
+boot live "${LIVE_DRV[@]}" "${TGT_DRV[@]}" || die "live VM not reachable, see $VM_DIR/inst-serial-live.log" 2
+"${SCP[@]}" "$RAW" root@127.0.0.1:/root/ || die "copy image failed" 2
+[ -f "$RAW.sha256" ] && "${SCP[@]}" "$RAW.sha256" root@127.0.0.1:/root/
+if [ -n "${INSTALL_DEB:-}" ]; then
+    # OCHNA-I1: dependencies (fdisk) come from the archive, so the lists are needed first
+    "${SCP[@]}" "$INSTALL_DEB" root@127.0.0.1:/root/ && "${SSH[@]}" "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /root/$(basename "$INSTALL_DEB") >/dev/null" || log "installing $INSTALL_DEB failed"
+fi
+check "ochna-install present" "command -v ochna-install"
+IMG=/root/$(basename "$RAW")
+
+# OCHNA-I1: criterion 2, refusals write nothing
+"${SSH[@]}" "ochna-install --image $IMG --disk /dev/disk/by-id/virtio-ochnalive </dev/null" >/dev/null 2>&1
+[ $? = 2 ] && pass "live system disk refused (exit 2)" || bad "live system disk refused"
+"${SSH[@]}" "printf 'wrong-name\n' | ochna-install --image $IMG --disk /dev/disk/by-id/virtio-ochnatarget --user ochna --hostname ochna-vm" >/dev/null 2>&1
+[ $? = 2 ] && pass "wrong confirmation refused (exit 2)" || bad "wrong confirmation refused"
+check "target untouched after refusals" "! blkid -p /dev/disk/by-id/virtio-ochnatarget"
+"${SSH[@]}" "ochna-install --image $IMG </dev/null" > "$VM_DIR/inst-list.txt" 2>&1
+grep -q "virtio-ochnalive.*REFUSED: in use" "$VM_DIR/inst-list.txt" && pass "disk list marks the live disk in use" || bad "disk list marks the live disk in use"
+grep -q "virtio-ochnatarget.*can be erased" "$VM_DIR/inst-list.txt" && pass "disk list offers the target" || bad "disk list offers the target"
+
+log "install onto the target disk"
+"${SSH[@]}" "printf 'virtio-ochnatarget\nvirtio-ochnatarget\nochna\ntest-pw-4c\ntest-pw-4c\nochna-vm\n' | ochna-install --image $IMG" > "$VM_DIR/inst-run.txt" 2>&1
+rc=$?
+tail -3 "$VM_DIR/inst-run.txt"
+[ "$rc" = 0 ] && pass "ochna-install exit 0" || bad "ochna-install exit $rc (see $VM_DIR/inst-run.txt)"
+NEW_PU="$(sed -n 's/.*root PARTUUID \([0-9a-f-]*\).*/\1/p' "$VM_DIR/inst-run.txt")"
+"${SSH[@]}" 'systemctl poweroff' >/dev/null 2>&1; sleep 8
+
+# OCHNA-I1: criterion 3, installed disk alone
+log "boot the installed disk alone"
+if boot installed "${TGT_DRV[@]}"; then
+    check "root is the installed partition ($NEW_PU)" "findmnt -no SOURCE / | grep -q /dev/vda2 && blkid -s PARTUUID -o value /dev/vda2 | grep -qx '$NEW_PU'"
+    check "no ochna.live on the installed system" "! grep -qw ochna.live /proc/cmdline"
+    check "hostname ochna-vm" "[ \"\$(hostname)\" = ochna-vm ]"
+    check "user ochna in group sudo" "id -nG ochna | grep -qw sudo"
+    check "root fills the disk (> 35 GB)" "[ \$(df -B1G --output=size / | tail -1) -gt 35 ]"
+    check "fstab and ESP entries use the new PARTUUID" "grep -q '$NEW_PU' /etc/fstab && grep -q '$NEW_PU' /boot/efi/loader/entries/*.conf"
+    check "greeter active" "systemctl is-active cosmic-greeter || systemctl is-active display-manager"
+    "${SSH[@]}" 'ochna-update >/tmp/u.log 2>&1; echo $?' > "$VM_DIR/inst-update.txt" 2>&1
+    case "$(tail -1 "$VM_DIR/inst-update.txt")" in 0|3) pass "ochna-update exit $(tail -1 "$VM_DIR/inst-update.txt")" ;; *) bad "ochna-update exit $(tail -1 "$VM_DIR/inst-update.txt")" ;; esac
+    "${SSH[@]}" 'systemctl poweroff' >/dev/null 2>&1; sleep 8
+else
+    bad "installed disk boots (see $VM_DIR/inst-serial-installed.log)"
+fi
+
+# OCHNA-I1: criterion 4, live disk still attached, firmware boots the installed disk first
+log "boot the installed disk with the live disk attached"
+TGT_FIRST=(-drive "file=$TARGET,if=none,id=tgt" -device "virtio-blk-pci,drive=tgt,serial=ochnatarget,bootindex=0")
+LIVE_SECOND=(-drive "file=$LIVE,if=none,id=live" -device "virtio-blk-pci,drive=live,serial=ochnalive,bootindex=1")
+if boot both "${TGT_FIRST[@]}" "${LIVE_SECOND[@]}"; then
+    check "root is the installed disk, not the live disk" "[ \"\$(blkid -s PARTUUID -o value \$(findmnt -no SOURCE /))\" = '$NEW_PU' ] && readlink -f /dev/disk/by-id/virtio-ochnatarget-part2 | grep -qx \$(findmnt -no SOURCE /)"
+else
+    bad "installed disk boots with the live disk attached"
+fi
+[ "$fail" = 0 ] && log "all checks passed" || log "some checks failed"
+exit "$fail"
