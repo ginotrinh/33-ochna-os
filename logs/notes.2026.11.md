@@ -327,3 +327,5 @@ File: `desktop/packages.txt`.
 - `sudo init 6` thoát 1 không báo gì: systemd 259 trên Ubuntu 26.04 không còn `telinit` (máy Ubuntu của anh cũng không có). Không phải lỗi của OchnaOS; dùng `sudo reboot`.
 - Tắt máy: lúc 184 s logind ghi "Power key pressed short", poweroff chạy hết tới "Journal stopped" ở 186 s. Không thấy treo trong log; lần bấm Shut down trước đó không có tác dụng vì thiếu polkit.
 - Bài thử VM không bắt được lỗi này: kiểm chạy bằng root qua SSH, root không qua polkit. Cần kiểm quyền của phiên user đang hoạt động (`pkcheck --process` của phiên đăng nhập qua greeter).
+
+- 2026-11-30 OCHNA-I3: image base run 46448518386 (528 gói): `login-test.sh` 4/4 kiểm polkit cho phiên đăng nhập qua greeter (network-control, enable-disable-wifi, reboot, power-off), `install-test.sh` 22/22. Sai sót: commit `5f813ea` ghi install-test 23/23, đúng là 22/22 (5 kiểm còn lại thuộc install-ubuntu-test).

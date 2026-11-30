@@ -62,5 +62,10 @@ shot desktop-first
 "${SSH[@]}" 'u=$(id -u ochna); sock=$(ls /run/user/$u | grep -m1 "^wayland-[0-9]*$"); setsid sudo -u ochna env XDG_RUNTIME_DIR=/run/user/$u WAYLAND_DISPLAY=$sock cosmic-settings >/dev/null 2>&1 < /dev/null &'
 sleep 12
 shot desktop-app
+# OCHNA-I3: polkit grants the logged-in user (active session) network control and reboot; root over SSH bypasses polkit, so check the session process
+"${SSH[@]}" 'p=$(pgrep -u ochna -x cosmic-session | head -1); [ -n "$p" ] || { echo "FAIL no cosmic-session for ochna"; exit 0; }
+    for a in org.freedesktop.NetworkManager.network-control org.freedesktop.NetworkManager.enable-disable-wifi org.freedesktop.login1.reboot org.freedesktop.login1.power-off; do
+        if pkcheck --action-id "$a" --process "$p" >/dev/null 2>&1; then echo "PASS polkit $a"; else echo "FAIL polkit $a"; fi
+    done'
 "${SSH[@]}" 'journalctl -b --no-pager | grep -iE "cosmic-comp.*(renderer|gles|llvmpipe|virgl|egl)" | tail -4 | cut -c1-200; loginctl list-sessions --no-legend; pgrep -a cosmic | awk "{print \$2}" | sort -u | xargs' 2>&1
 kill "$(cat "$V/shot.pid")"
