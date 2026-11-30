@@ -293,3 +293,15 @@ File: `.github/workflows/apt.yml`, `packaging/apt/build-repo.sh`, `docs/SPEC.md`
 - Image N: base run 46295432142 dùng kernel 6.18.64 từ artifact kernel run 46128860981 (hết hạn 2026-12-05) và desktop run 20.
 - `base/vm-test.sh` có bước `apt upgrade`; khi kho thật đã có N+1, bước đó tự nâng desktop lên `+ochna21` (giữ lại `linux-ochna` vì cần cài gói mới). Phần desktop của tiêu chí 3 thử bằng cách hạ `cosmic-randr` về `+ochna20` rồi chạy `ochna-update`.
 - Kết quả N→N+1: kernel 6.18.64→6.18.65 qua `linux-ochna`, mục boot mặc định mới, reboot vào 6.18.65, `cosmic-greeter` active, `cosmic-comp` chạy; `cosmic-randr` +ochna20→+ochna21; chạy lại exit 3.
+
+## 2026-11-30 — OCHNA-I1 (4c vòng 1): image cài và `ochna-install`
+
+File: `base/build.sh`, `base/rootfs/etc/{fstab,kernel/cmdline}`, `base/rootfs/usr/lib/systemd/system-generators/ochna-live-generator`, `base/rootfs/usr/lib/ochna/esp-sync`, `tools/ochna-install/`, `base/install-test.sh`, `base/install-ubuntu-test.sh`, `desktop/login-test.sh`, `.github/workflows/{base,desktop,apt}.yml`.
+
+- BUG: fstab và cmdline gọi root và ESP bằng nhãn; ổ live và ổ đã cài cùng nhãn `ochna-root`, `OCHNA-ESP`. Thử với image cũ và ổ live gắn kèm: `/boot/efi` không mount, emergency mode (một lần trước đó boot được do may). FIX: `base/build.sh` chọn PARTUUID trước khi phân vùng, điền vào khuôn `fstab` và `cmdline`; `ochna-install` đổi disk GUID, PARTUUID, UUID ext4 và viết lại `fstab`, `cmdline`, mục boot. WHY: nhãn trùng là chắc chắn vì cùng image; PARTUUID mới cho mỗi lần cài thì không trùng.
+- Chế độ live: generator đọc `ochna.live` trong `/proc/cmdline`, tự đăng nhập root ở tty2 (greeter giữ tty1); trình cài bỏ `ochna.live`.
+- `ochna-install`: chọn ổ bằng `/dev/disk/by-id`, từ chối ổ có bất kỳ thứ gì đang mount (gồm ổ hệ thống, ổ live, ổ chứa file image), mở ổ với `O_EXCL`, gõ lại tên by-id mới ghi. Không thêm crate: `lsblk -P` thay JSON.
+- `esp-sync`: thêm giữ kernel đang chạy ngoài `KEEP` bản mới nhất. Backlog 4b mục 5 ghi "kernel cũ không tự gỡ" là sai: ESP đã giới hạn 3 kernel từ 4a; đã sửa dòng đó.
+- Sai sót: `install-test.sh` lần đầu truyền nhầm tên log vào QEMU (thiếu `shift`); lần hai `apt-get install` file `.deb` hỏng im lặng vì image không có danh sách gói; `fetch-artifact.sh` (tmp) cố định tên file `ochna-base` nên tải `ochna-base-img` làm hỏng zip của lần tải sau (`-C -` nối vào zip cũ).
+- Kết quả trên image base run 46354544731: `install-test.sh` 18/18, `install-ubuntu-test.sh` 5/5, đăng nhập greeter bằng mật khẩu đặt lúc cài, ESP 77 MB mỗi kernel.
+- Kernel theo lịch: 02:00 UTC thứ Hai 2026-11-30 không chạy (0 run `event=schedule` tới 05:00 UTC). `OCHNA-K13`: cron tuần `17 2 * * 1`, thêm lượt tạm `43 5 * * 1`.

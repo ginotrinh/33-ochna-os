@@ -26,7 +26,9 @@
    - 2026-11-30: desktop run #19 (`46291347135`, một thành phần) cho version `+ochna19`; run đủ #20 (`46291661344`) đạt 26/26. Đã làm hết các bước sau: workflow `apt` với `desktop_run` = run #20 (kiểm gpgv của secret, `Cache-Control`, sha256 kernel deb); lần xuất bản hỏng cố ý (tiêu chí 5); dựng image N rồi thử N→N+1 desktop và kernel (tiêu chí 3); đánh dấu SPEC 4b kèm bằng chứng; `task-mark.py done`.
 11. ✅ **XONG 2026-11-30 (phiên 33-ochna-os):** anh duyệt 2026-11-30 kèm hướng cài từ Ubuntu đang chạy; dòng Duyệt trong docs/SPEC.md, plan ở docs/PLAN.md ~~**Anh duyệt SPEC giai đoạn 4c vòng 1 (image cài, trình cài trong máy ảo)**~~ — `docs/SPEC.md` mục 4c; anh chốt 2026-11-30: cài thay Windows trên `sdb` (SATA 512 GB), không mã hoá. Chưa có dòng `Duyệt:`, chưa làm code.
 
-12. ⏳ **Làm giai đoạn 4c vòng 1, image cài và `ochna-install`** — SPEC duyệt 2026-11-30, plan 8 bước ở `docs/PLAN.md`; thử hết trong QEMU, không chạy trình cài trên máy thật.
+12. ✅ **XONG 2026-11-30 (phiên 33-ochna-os):** SPEC 4c vòng 1 đạt 7/7 (docs/SPEC.md, mục Đối chiếu SPEC giai đoạn 4c vòng 1); install-test 18/18, install-ubuntu-test 5/5 trên base run 46354544731 ~~**Làm giai đoạn 4c vòng 1, image cài và `ochna-install`**~~ — SPEC duyệt 2026-11-30, plan 8 bước ở `docs/PLAN.md`; thử hết trong QEMU, không chạy trình cài trên máy thật.
+
+13. ⏳ **Giai đoạn 4c vòng 2: cài OchnaOS lên `sdb` của P50 từ Ubuntu đang chạy** — anh tự gõ lệnh `sudo`, agent theo dõi output; chưa có SPEC vòng 2 (phác thảo ở `docs/SPEC.md` mục 4c). Trước đó anh kiểm tay desktop trên máy ảo (backlog 3).
 
 ## Tồn đọng (backlog)
 

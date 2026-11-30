@@ -24,7 +24,8 @@ SSH=(ssh -q -i "$KEY" -p 2235 -o StrictHostKeyChecking=no -o UserKnownHostsFile=
 VGA=(-device virtio-vga -display none)
 [ "${GPU:-0}" = 1 ] && VGA=(-device virtio-vga-gl -display "egl-headless,rendernode=${RENDERNODE:-/dev/dri/renderD128}" -vnc 127.0.0.1:7)
 rm -f "$V/shot.qcow2" "$V/shot-vars.fd" "$V/shot.sock" "$V/shot.pid"
-qemu-img create -q -f qcow2 -F qcow2 -b "$R/out/ochna-base.qcow2" "$V/shot.qcow2"
+# OCHNA-I1: DISK=<qcow2> boots another disk (e.g. one written by ochna-install), LOGIN_PW=<password> logs in as the existing user ochna
+qemu-img create -q -f qcow2 -F qcow2 -b "${DISK:-$R/out/ochna-base.qcow2}" "$V/shot.qcow2"
 cp /usr/share/OVMF/OVMF_VARS_4M.fd "$V/shot-vars.fd"
 qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 4 -machine q35 \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
@@ -42,7 +43,11 @@ if [ "$#" -gt 0 ]; then
     names="$(for f in "$@"; do printf '/tmp/%s ' "$(basename "$f")"; done)"
     "${SSH[@]}" "apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --reinstall --no-install-recommends $names; echo apt-install=\$?" 2>&1 | tail -3
 fi
-"${SSH[@]}" "useradd -m -s /bin/bash -G sudo,video,audio,render ochna && echo 'ochna:$PW' | chpasswd && systemctl restart cosmic-greeter"
+if [ -n "${LOGIN_PW:-}" ]; then
+    PW="$LOGIN_PW"
+else
+    "${SSH[@]}" "useradd -m -s /bin/bash -G sudo,video,audio,render ochna && echo 'ochna:$PW' | chpasswd && systemctl restart cosmic-greeter"
+fi
 sleep 25
 shot greeter-user
 # type the password: one sendkey per character, then Enter
