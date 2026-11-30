@@ -135,7 +135,24 @@ Ngoài phạm vi vòng 1: mã hoá ổ, cài chung ổ với hệ điều hành 
 - Plan khác dự kiến: tiêu chí 6 phần lớn đã có từ 4a (`esp-sync` giữ 3 kernel), chỉ thêm giữ kernel đang chạy; tự đăng nhập live ở tty2 vì greeter giữ tty1; `desktop/login-test.sh` thêm `DISK`, `LOGIN_PW` để đăng nhập tài khoản do trình cài tạo; image ra thêm bản raw nén zstd làm nguồn cài.
 - Quyết định giữa chừng (anh): cài thay Windows trên `sdb`, không mã hoá; trình cài chạy được từ Ubuntu đang chạy, vòng 2 cài từ Ubuntu. Agent: Rust không thêm thư viện, chọn ổ bằng by-id và `O_EXCL`, đổi disk GUID, PARTUUID, UUID ext4 khi cài.
 
-Vòng 2 (phác thảo, trên P50): anh chạy `sudo ochna-install` từ Ubuntu đang chạy, cài lên `sdb`, agent theo dõi output; reboot, chọn `sdb` bằng menu F12; boot lại Ubuntu để agent đọc journal của OchnaOS từ `sdb` (mount chỉ đọc). USB live là đường dự phòng. Lỗi gặp lúc đó ghi thành backlog. Trước vòng 2 anh kiểm tay desktop trên máy ảo (backlog 3).
+Vòng 2: mục "Giai đoạn 4c, vòng 2" bên dưới. USB live là đường dự phòng. Trước vòng 2 anh kiểm tay desktop trên máy ảo (backlog 3).
+
+## Giai đoạn 4c, vòng 2: cài lên P50
+
+Cái gì: cài OchnaOS lên ổ SATA `sdb` của P50 bằng `ochna-install` chạy từ Ubuntu đang chạy; boot OchnaOS bằng menu F12; agent theo dõi lúc cài và đọc journal của lần boot đầu từ Ubuntu.
+
+Vì sao: vòng 1 chỉ chứng minh trong máy ảo; vòng này đưa OchnaOS lên máy thật mà không đụng Ubuntu đang làm việc.
+
+Anh chốt: SSH tắt trên hệ thống đã cài; dùng image base run 46354544731 đang có ở `out/` (đã kiểm sha256, `install-test.sh` 22/22); không kiểm tay trong máy ảo trước; lần đầu chưa cài driver NVIDIA, chạy bằng GPU Intel. Anh tự sao lưu dữ liệu cần giữ trên Windows (`sdb`) trước khi cài.
+
+Done when:
+- [ ] 1. Trước khi ghi: `fstab`, `crypttab`, cấu hình resume và swap của Ubuntu trên P50 không trỏ tới `sdb`.
+- [ ] 2. `ochna-install` cài image trên lên `sdb` từ Ubuntu đang chạy, exit 0; bảng phân vùng và ID filesystem của ổ NVMe và ổ HDD trước và sau giống nhau; Ubuntu boot lại bình thường.
+- [ ] 3. Chọn `sdb` ở menu F12: OchnaOS vào greeter trên màn hình laptop, đăng nhập được bằng tài khoản vừa tạo, Wi-Fi kết nối được, `ochna-update` thoát 0 hoặc 3.
+- [ ] 4. Hệ thống đã cài không nghe SSH (cổng 22 đóng, `ssh.socket` không bật).
+- [ ] 5. Boot lại Ubuntu: agent đọc journal của lần boot OchnaOS từ `sdb` (mount chỉ đọc); lỗi gặp được ghi thành backlog kèm dòng log.
+
+Ngoài phạm vi vòng 2: driver NVIDIA (Quadro M2000M, Maxwell; Ubuntu đề xuất `nvidia-driver-580`), xoá mục Windows trong firmware và GRUB, cài kho OchnaOS lên Ubuntu.
 
 ## Các giai đoạn sau (phác thảo)
 

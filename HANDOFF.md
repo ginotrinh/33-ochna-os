@@ -8,6 +8,7 @@
 4. ⏳ **Kiểm lần chạy theo lịch đầu tiên (thứ Hai 2026-11-30, 02:00 UTC tức 09:00 giờ VN)** — lịch đã bật (`OCHNA-K12`); tiêu chí 4 chỉ đạt khi có một lần chạy theo lịch (tuần có bản mới thì build, không có thì ghi `kernel/status`).
    - 2026-11-30 10:22 (giờ VN, UTC+7): chưa có run `event=schedule` nào; workflow `active`, khối `schedule` trên `origin/main` đúng. Mốc chờ: 12:00 trưa thứ Hai 2026-11-30 giờ VN (05:00 UTC). Quá mốc vẫn không chạy thì coi như GitHub bỏ lượt; anh chọn chờ thứ Hai 2026-12-07 09:00 sáng giờ VN hoặc dời phút khỏi `:00`. Chạy tay không tính cho tiêu chí này.
    - 2026-11-30 12:02 (giờ VN): tới mốc vẫn 0 run `event=schedule`. Anh chọn hướng 3 (`OCHNA-K13`, `56841e6`): lịch tuần dời sang `17 2 * * 1` (09:17 sáng thứ Hai giờ VN) và thêm lượt tạm `43 5 * * 1` (12:43 trưa thứ Hai giờ VN). Lượt tạm chạy xong thì bỏ dòng cron tạm, đóng tiêu chí 4.
+   - 2026-11-30 14:02 (giờ VN): lượt tạm 12:43 cũng không chạy (0 run `event=schedule`); githubstatus không có sự cố Actions hôm đó. Anh chọn chờ lượt tuần thứ Hai 2026-12-07, 09:17 sáng giờ VN; đã bỏ dòng cron tạm. Vẫn không chạy thì chuyển sang kích hoạt từ ngoài (systemd timer gọi `gh workflow run`, phải sửa SPEC giai đoạn 1).
 5. ✅ **XONG 2026-11-28 (Lucina):** anh duyệt SPEC giai đoạn 2, sửa cùng ngày thêm dựng image trên CI ~~**Anh duyệt SPEC giai đoạn 2 (nền)**~~
 6. ✅ **XONG 2026-11-28 (Lucina):** run `46117066579`, `base/vm-test.sh` 10 PASS, dmesg 0 lỗi; tiêu chí 2 tới 6 đạt ~~**Dựng image nền trên CI rồi thử trong VM ở máy anh**~~
 7. ✅ **XONG 2026-11-28 (Lucina):** `base/build.sh` không `sudo` ở máy anh exit 0, 1:51.85; SPEC giai đoạn 2 đạt 6/6 ~~**Kiểm tiêu chí 1 giai đoạn 2 ở máy anh**~~
@@ -28,7 +29,7 @@
 
 12. ✅ **XONG 2026-11-30 (phiên 33-ochna-os):** SPEC 4c vòng 1 đạt 7/7 (docs/SPEC.md, mục Đối chiếu SPEC giai đoạn 4c vòng 1); install-test 18/18, install-ubuntu-test 5/5 trên base run 46354544731 ~~**Làm giai đoạn 4c vòng 1, image cài và `ochna-install`**~~ — SPEC duyệt 2026-11-30, plan 8 bước ở `docs/PLAN.md`; thử hết trong QEMU, không chạy trình cài trên máy thật.
 
-13. ⏳ **Giai đoạn 4c vòng 2: cài OchnaOS lên `sdb` của P50 từ Ubuntu đang chạy** — anh tự gõ lệnh `sudo`, agent theo dõi output; chưa có SPEC vòng 2 (phác thảo ở `docs/SPEC.md` mục 4c). Trước đó anh kiểm tay desktop trên máy ảo (backlog 3).
+13. ⏳ **Giai đoạn 4c vòng 2: cài OchnaOS lên `sdb` của P50 từ Ubuntu đang chạy** — SPEC vòng 2 ở `docs/SPEC.md` chờ anh duyệt; anh chốt 2026-11-30: tắt SSH, image base run 46354544731, không kiểm tay trong VM trước, chưa cài NVIDIA. Anh sao lưu Windows trên `sdb` trước khi cài.
    - 2026-11-30: sửa sau review (`51c3ac7`, `base/install-test.sh` 22/22): mật khẩu không hiện khi gõ (`stty -echo` khi stdin là terminal), danh sách ổ và bước xác nhận in filesystem và nhãn trên ổ, hệ thống đã cài bỏ `console=ttyS*`, `esp-sync` gỡ kernel thừa trước khi chép. `install-test.sh` có kiểm chạy qua `script` không lộ mật khẩu và không còn console serial.
    - Đưa vào SPEC vòng 2: kiểm `/etc/fstab`, `/etc/crypttab`, resume của Ubuntu trên P50 không trỏ tới `sdb` (đọc, không ghi); anh quyết có bật `ssh.socket` và đăng nhập bằng mật khẩu trên laptop không; chỗ lưu image lâu dài (artifact `ochna-base-img` chỉ giữ 3 ngày).
 
