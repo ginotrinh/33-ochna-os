@@ -316,3 +316,14 @@ File: `tools/ochna-install/src/{main,disks}.rs`, `base/rootfs/usr/lib/ochna/esp-
 - Bỏ `console=ttyS*` khỏi cmdline của hệ thống đã cài; danh sách ổ và bước xác nhận in filesystem và nhãn; `esp-sync` gỡ kernel thừa trước khi chép.
 - Cài `.deb` thử bằng `--allow-downgrades`: image có `ochna-install +ochna22`, bản build ở máy là `+ochna0`; một lần chạy trước đã thử nhầm bản cũ trong image.
 - `install-test.sh` 22/22 trên image base run 46354544731 với `ochna-install 0.1.0+ochna0`.
+
+## 2026-11-30 — OCHNA-I3: lần boot đầu trên P50
+
+File: `desktop/packages.txt`.
+
+- Journal lần boot `decfffe9…` (đọc từ Ubuntu, mount `ro,noload`): `iwlwifi` nạp firmware `8000C-36`, NetworkManager thấy `wlp4s0`; mọi yêu cầu của `gino` bị từ chối `Not authorized to control networking` (3 lần kết nối, 2 lần bật tắt radio). `cosmic-session` "Failed to inhibit power key … AccessDenied", `cosmic-osd` AccessDenied.
+- BUG: image cài với `--no-install-recommends`, nên `polkitd` (Recommends của `network-manager`) không có; không có PolicyKit1 trên bus, NetworkManager và logind từ chối user thường. Nút Restart và Shut down của COSMIC hỏng cùng lý do. FIX: `polkitd` vào `desktop/packages.txt`. WHY: gói thật sự cần cho desktop, khai rõ thay vì bật lại Recommends cho cả image.
+- Cùng lý do thiếu: `pipewire`, `pipewire-pulse`, `wireplumber` (cosmic-session thử lại pipewire 47 lần, không có âm thanh), `upower` (pin, đèn bàn phím), `power-profiles-daemon`, `bluez`, `wireless-regdb` (`regulatory.db` không nạp được), `rtkit`, `at-spi2-core`. Thêm cùng lúc.
+- `sudo init 6` thoát 1 không báo gì: systemd 259 trên Ubuntu 26.04 không còn `telinit` (máy Ubuntu của anh cũng không có). Không phải lỗi của OchnaOS; dùng `sudo reboot`.
+- Tắt máy: lúc 184 s logind ghi "Power key pressed short", poweroff chạy hết tới "Journal stopped" ở 186 s. Không thấy treo trong log; lần bấm Shut down trước đó không có tác dụng vì thiếu polkit.
+- Bài thử VM không bắt được lỗi này: kiểm chạy bằng root qua SSH, root không qua polkit. Cần kiểm quyền của phiên user đang hoạt động (`pkcheck --process` của phiên đăng nhập qua greeter).

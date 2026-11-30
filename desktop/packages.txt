@@ -7,3 +7,16 @@ xdg-desktop-portal
 xdg-desktop-portal-gtk
 # OCHNA-D10: gsettings and glib-compile-schemas; cosmic-settings-daemon calls gsettings, the theme ships a gschema override
 libglib2.0-bin
+
+# OCHNA-I3: polkit; without it NetworkManager, logind and cosmic refuse the user (Wi-Fi, restart, shut down)
+polkitd
+# OCHNA-I3: audio (cosmic-session retries pipewire), battery and keyboard backlight (upower), Bluetooth, Wi-Fi regulatory database
+pipewire
+pipewire-pulse
+wireplumber
+rtkit
+upower
+power-profiles-daemon
+bluez
+wireless-regdb
+at-spi2-core
