@@ -2,9 +2,11 @@
 name: kernel
 
 on:
-  # OCHNA-K12: every Monday 02:00 UTC
+  # OCHNA-K13: every Monday 02:17 UTC (09:17 ICT); off the :00 minute, when GitHub drops scheduled runs most
   schedule:
-    - cron: "0 2 * * 1"
+    - cron: "17 2 * * 1"
+    # OCHNA-K13: one-off check of the schedule, Monday 05:43 UTC; remove after the first scheduled run
+    - cron: "43 5 * * 1"
   workflow_dispatch:
     inputs:
       version:
