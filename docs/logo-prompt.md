@@ -65,7 +65,8 @@ any other existing logo.
 
 ## Trạng thái
 
-- Bản ChatGPT v1: `~/Pictures/ochna-logo/chatgpt-v1.png` (1254x1254, nền trong suốt). Dùng làm mẫu hình dáng; logo chính thức dựng lại thành SVG từ một cánh của bản này, xoay đủ 5 cánh cách đều 72 độ, màu phẳng đúng bảng trên.
+- Bản ChatGPT v1: `~/Pictures/ochna-logo/chatgpt-v1.png` (1254x1254, nền trong suốt), dùng làm mẫu hình dáng.
+- Bản v2, chờ anh duyệt: `~/Pictures/ochna-logo/v2/` gồm `logo.svg` (màu), `logo-mono.svg` (trắng, cho cỡ 16 trên nền tối), PNG 16 đến 1024 trong `png/`, ảnh so sánh `preview.png`, mã dựng trong `src/`. Cánh dựng từ cánh trên cùng của v1, xoay 72 độ; mỗi cánh, vòng lót, nhị, tâm là một phần tử SVG có `id` riêng để làm hoạt ảnh.
 
 ## Gửi lại cho agent
 
