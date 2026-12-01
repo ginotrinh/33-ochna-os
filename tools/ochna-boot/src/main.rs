@@ -34,7 +34,6 @@ const TEXT: u32 = 0x1e2b3c;
 const HEADING: u32 = 0x1e395b;
 const MUTED: u32 = 0x3f536b;
 const ACCENT: u32 = 0x1559a8;
-const BORDER: u32 = 0xa9c4e4;
 const WHITE: u32 = 0xffffff;
 const ERROR: u32 = 0xb3261e;
 const COUNTDOWN_MS: u64 = 5000;
@@ -203,7 +202,11 @@ fn draw_frame(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, alpha: u32) {
     let tw = Canvas::text_width(f.title, title);
     c.text(f.title, (c.w as i32 - tw) / 2, l.title_base, title, HEADING, alpha);
 
-    c.panel(l.panel, 20 * s, WHITE, 148, BORDER, s.max(1), alpha);
+    // OCHNA-D6: glass panel like the iOS folder: frosted white fill, a sheen on the upper part and a lit rim with a
+    // pink and blue edge, instead of the flat --border line.
+    c.panel(l.panel, 20 * s, WHITE, 120, WHITE, 0, alpha);
+    c.sheen(l.panel, 20 * s, 60, 380, alpha);
+    c.glass_rim(l.panel, 20 * s, s + 1, 235, alpha);
     let head = if m.sub.is_some() { "Other kernels" } else { "OchnaOS boot menu" };
     let hw = Canvas::text_width(f.head, head);
     c.text(f.head, l.panel.x + (l.panel.w - hw) / 2, l.head_base, head, HEADING, alpha);
@@ -236,7 +239,11 @@ fn draw_rows(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, bar_y: i32, rows: 
         let r = Rect::new(bar.x + k * s / 2, bar.y + k * s, bar.w - k * s, bar.h);
         c.panel(r, 14 * s, SHADOW, a, SHADOW, 0, alpha);
     }
-    c.panel(bar, 14 * s, ACCENT, 255, ACCENT, 0, alpha);
+    // Glass bar: the accent at 205 of 255 lets the panel glass show through a little (white text stays above 4.5:1
+    // contrast, Estimated), with its own sheen and rim.
+    c.panel(bar, 14 * s, ACCENT, 205, ACCENT, 0, alpha);
+    c.sheen(bar, 14 * s, 40, 500, alpha);
+    c.glass_rim(bar, 14 * s, s + 1, 200, alpha);
 
     let pad = 24 * s;
     // Labels share one x, so the marker can travel with the bar without moving any text.

@@ -180,6 +180,67 @@ impl Canvas {
         }
     }
 
+    /// OCHNA-D6: liquid-glass edge of rounded rect `r` (look taken from the iOS folder and dock the owner photographed).
+    /// A `bw`-px rim, white toward the light at the top left and shaded darker blue at the bottom right, tinted pink
+    /// toward the bottom left and blue toward the top right like light split at a glass edge, with a fainter line just
+    /// inside it. `strength` (0..255) is the rim's strongest alpha; `alpha` fades it for the transition. No blur: the
+    /// background under the menu is smooth gradients, so a blurred copy would look the same and cost a full pass.
+    pub fn glass_rim(&mut self, r: Rect, rad: i32, bw: i32, strength: u32, alpha: u32) {
+        const PINK: u32 = 0xff9ad5;
+        const BLUE: u32 = 0x8ec5ff;
+        const DARK: u32 = 0x4f6f9a;
+        let c = self.clip(r);
+        let inner = Rect::new(r.x + bw, r.y + bw, r.w - 2 * bw, r.h - 2 * bw);
+        let inner2 = Rect::new(r.x + 2 * bw, r.y + 2 * bw, r.w - 4 * bw, r.h - 4 * bw);
+        let (cx, cy) = (r.x + r.w / 2, r.y + r.h / 2);
+        let (hw, hh) = ((r.w / 2).max(1) as i64, (r.h / 2).max(1) as i64);
+        for y in c.y..c.y + c.h {
+            for x in c.x..c.x + c.w {
+                let co = Self::rr_cov(x, y, r, rad);
+                if co == 0 {
+                    continue;
+                }
+                let ci = Self::rr_cov(x, y, inner, (rad - bw).max(0)).min(co);
+                let ci2 = Self::rr_cov(x, y, inner2, (rad - 2 * bw).max(0)).min(ci);
+                let (edge, line) = (co - ci, ci - ci2);
+                if edge == 0 && line == 0 {
+                    continue;
+                }
+                // Position on the rim, -1024..1024 per axis (left/top negative).
+                let dx = ((x - cx) as i64 * 1024 / hw).clamp(-1024, 1024);
+                let dy = ((y - cy) as i64 * 1024 / hh).clamp(-1024, 1024);
+                let light = (-dx - dy) / 2; // top left +1024, bottom right -1024
+                // Bright white toward the light, a darker blue edge away from it: on a light background a white rim
+                // alone disappears, real glass there reads by its shaded side.
+                let a = strength as i64 * (614 + 410 * light.abs() / 1024) / 1024; // 60% .. 100% of strength
+                let mut col = mix(0xffffff, DARK, ((-light).max(0) * 220 / 1024) as u32);
+                col = mix(col, PINK, (((dy - dx) / 2).max(0) * 200 / 1024) as u32);
+                col = mix(col, BLUE, (((dx - dy) / 2).max(0) * 200 / 1024) as u32);
+                let i = y as usize * self.w + x as usize;
+                let w = (edge as i64 * a + line as i64 * a / 3) / 16;
+                self.px[i] = mix(self.px[i], col, w as u32 * alpha / 255);
+            }
+        }
+    }
+
+    /// White sheen over the top `frac`/1024 of rounded rect `r`, `top_a` alpha at the top edge fading to 0, the soft
+    /// reflection along the upper part of iOS glass.
+    pub fn sheen(&mut self, r: Rect, rad: i32, top_a: u32, frac: i32, alpha: u32) {
+        let hgt = (r.h * frac / 1024).max(1);
+        let c = self.clip(Rect::new(r.x, r.y, r.w, hgt));
+        for y in c.y..c.y + c.h {
+            let a = top_a * (hgt - (y - r.y)) as u32 / hgt as u32 * alpha / 255;
+            for x in c.x..c.x + c.w {
+                let co = Self::rr_cov(x, y, r, rad);
+                if co == 0 {
+                    continue;
+                }
+                let i = y as usize * self.w + x as usize;
+                self.px[i] = mix(self.px[i], 0xffffff, a * co / 16);
+            }
+        }
+    }
+
     /// Copy of the canvas inside `r`, to put back later with `put_back` (the panel without its rows).
     pub fn save(&self, r: Rect) -> Saved {
         let r = self.clip(r);
