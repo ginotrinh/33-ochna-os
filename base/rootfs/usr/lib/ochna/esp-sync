@@ -2,7 +2,8 @@
 # OCHNA-U2: keep the ESP in step with the installed OchnaOS kernels (systemd-boot entries).
 # Called by /etc/kernel/postinst.d, /etc/kernel/postrm.d and /etc/initramfs/post-update.d; safe to run any time.
 # Layout: $ESP/ochna/<release>/{vmlinuz,initrd.img}, $ESP/loader/entries/ochna-<release>.conf
-# Keeps the newest KEEP kernels and the running one on the ESP, default entry = newest version.
+# Keeps the newest KEEP kernels and the running one on the ESP; default entry = the boot menu when ochna-boot is
+# installed, else the newest version. Test: base/esp-sync-test.sh.
 set -euo pipefail
 
 ESP="${ESP:-/boot/efi}"
@@ -56,7 +57,22 @@ for k in "${KEPT[@]}"; do
         "$k" "$k" "$k" "$CMDLINE" > "$ESP/loader/entries/ochna-$k.conf"
 done
 
-if [ "${#KEPT[@]}" -gt 0 ]; then
+# OCHNA-D6: with the ochna-boot package installed, systemd-boot starts the OchnaOS boot menu at once (timeout 0) and
+# keeps the kernel entries above as the fallback (hold Space at power-on); without it the menu files are removed.
+MENU_EFI="${MENU_EFI:-/usr/lib/ochna/ochna-boot.efi}"
+if [ -f "$MENU_EFI" ]; then
+    mkdir -p "$ESP/EFI/ochna"
+    sync_file "$MENU_EFI" "$ESP/EFI/ochna/ochna-boot.efi"
+    printf 'title OchnaOS boot menu\nefi /EFI/ochna/ochna-boot.efi\nsort-key 0\n' > "$ESP/loader/entries/menu.conf"
+else
+    rm -f "$ESP/loader/entries/menu.conf" "$ESP/EFI/ochna/ochna-boot.efi"
+fi
+
+if [ -f "$MENU_EFI" ] && [ "${#KEPT[@]}" -gt 0 ]; then
+    printf 'default menu.conf\ntimeout 0\n' > "$ESP/loader/loader.conf.tmp"
+    mv -f "$ESP/loader/loader.conf.tmp" "$ESP/loader/loader.conf"
+    log "default boot menu; on ESP: ${KEPT[*]}"
+elif [ "${#KEPT[@]}" -gt 0 ]; then
     printf 'default ochna-%s.conf\ntimeout 3\n' "${KEPT[0]}" > "$ESP/loader/loader.conf.tmp"
     mv -f "$ESP/loader/loader.conf.tmp" "$ESP/loader/loader.conf"
     log "default ${KEPT[0]}; on ESP: ${KEPT[*]}"
