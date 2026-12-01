@@ -16,6 +16,7 @@ Gói nào cài file vào `/usr/share/{icons,backgrounds,fonts,sounds}` của ima
 | `fonts-dejavu-core`, `fonts-dejavu-mono` | DejaVu | Bitstream Vera, GPL-2+ | Ubuntu |
 | `sound-theme-freedesktop` | âm báo | CC-BY-3.0, CC-BY-SA-3.0, GPL-2+ | Ubuntu |
 
+- Logo OchnaOS (hoa mai 5 cánh): `desktop/logo/logo.svg` (màu), `desktop/logo/logo-mono.svg` (trắng), dựng bằng `desktop/logo/build.py` từ `prof.json`; giấy phép GPL-2.0 như repo; ảnh mẫu ChatGPT do anh tạo, không nằm trong repo. Chưa có gói nào cài logo vào image.
 - Gói của app COSMIC (cosmic-applets MPL-2.0, các app khác GPL-3.0) chỉ cài icon của chính app.
 - Logo distro trong bộ icon (`distributor-logo-*`) là thương hiệu của chủ sở hữu, giữ như các bộ icon trong kho Debian.
 - Quét lại: chạy trong image `for d in /usr/share/{icons,backgrounds,fonts,sounds}; do find $d -mindepth 1 -maxdepth 2; done | xargs dpkg -S | cut -d: -f1 | tr , '\n' | sort -u`, đọc `/usr/share/doc/<gói>/copyright`.

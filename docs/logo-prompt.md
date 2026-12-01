@@ -66,7 +66,8 @@ any other existing logo.
 ## Trạng thái
 
 - Bản ChatGPT v1: `~/Pictures/ochna-logo/chatgpt-v1.png` (1254x1254, nền trong suốt), dùng làm mẫu hình dáng.
-- Bản v2, chờ anh duyệt: `~/Pictures/ochna-logo/v2/` gồm `logo.svg` (màu), `logo-mono.svg` (trắng, cho cỡ 16 trên nền tối), PNG 16 đến 1024 trong `png/`, ảnh so sánh `preview.png`, mã dựng trong `src/`. Cánh dựng từ cánh trên cùng của v1, xoay 72 độ; mỗi cánh, vòng lót, nhị, tâm là một phần tử SVG có `id` riêng để làm hoạt ảnh.
+- Bản v2, anh duyệt 2026-12-01: `desktop/logo/logo.svg` (màu), `desktop/logo/logo-mono.svg` (trắng, cho cỡ 16 trên nền tối), dựng bằng `desktop/logo/build.py`. Cánh dựng từ cánh trên cùng của v1, xoay 72 độ; mỗi cánh (`petal-1` đến `petal-5`), vòng lót (`hub`), nhị (`stamens`), tâm (`disc`) là một phần tử SVG riêng để làm hoạt ảnh. PNG xuất ở `~/Pictures/ochna-logo/v2/png/`, không đưa vào git.
+- Không trùng logo CaramOS (`VN-Linux-Family/CaramOS`, `caramos-logo.svg`: hình trái khế cắt ngang màu trắng trên nền tròn cam `#f9a825`): khác hình bao (tròn so với 5 cánh rời), khác màu nhấn (tâm xanh `#1559A8`), ở cỡ 16 CaramOS là chấm tròn cam còn OchnaOS là ngôi sao vàng.
 
 ## Gửi lại cho agent
 
