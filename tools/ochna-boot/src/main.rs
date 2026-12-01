@@ -10,6 +10,7 @@ extern crate alloc;
 mod boot;
 mod entries;
 mod gfx;
+mod wc;
 
 #[allow(dead_code)]
 mod assets {
@@ -406,6 +407,13 @@ fn main() -> Status {
         }
     }
     let (w, h) = gop.current_mode_info().resolution();
+    // OCHNA-D6: write-combining on the frame buffer for the menu's lifetime (wc.rs); `act` turns it off before
+    // another image starts. If the firmware state is not the expected one it stays off and the menu still runs.
+    let mut wc = {
+        let mut fb = gop.frame_buffer();
+        wc::Wc::new(fb.as_mut_ptr() as u64, fb.size() as u64)
+    };
+    wc.on();
     let mut gop = Some(gop);
     let tpm = ticks_per_ms();
 
@@ -517,7 +525,7 @@ fn main() -> Status {
         }
 
         if boot_now {
-            let msg = act(&mut c, &mut gop, gh, &f, &l, &mut m, &mut fs, tpm);
+            let msg = act(&mut c, &mut gop, gh, &mut wc, &f, &l, &mut m, &mut fs, tpm);
             m.message = Some(msg);
             m.edit = None;
             c.restore(Rect::new(0, 0, w as i32, h as i32));
@@ -565,7 +573,7 @@ fn draw_band(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, left_ms: u64) {
 /// The GOP is opened exclusively by the menu; the image started next (kernel stub, shim, GRUB) may need it, so it is
 /// closed before `start_image` and reopened if the image comes back.
 #[allow(clippy::too_many_arguments)]
-fn act(c: &mut Canvas, gop: &mut Option<ScopedProtocol<GraphicsOutput>>, gh: uefi::Handle, f: &Fonts, l: &Layout, m: &mut Menu, fs: &mut FileSystem, tpm: u64) -> String {
+fn act(c: &mut Canvas, gop: &mut Option<ScopedProtocol<GraphicsOutput>>, gh: uefi::Handle, wc: &mut wc::Wc, f: &Fonts, l: &Layout, m: &mut Menu, fs: &mut FileSystem, tpm: u64) -> String {
     if let Some(k) = m.entry() {
         let cmd = match &m.edit {
             Some(e) => e.split_once(' ').map(|(_, o)| String::from(o)).unwrap_or_default(),
@@ -573,21 +581,34 @@ fn act(c: &mut Canvas, gop: &mut Option<ScopedProtocol<GraphicsOutput>>, gh: uef
         };
         m.countdown = false;
         transition(c, gop.as_mut().unwrap(), f, l, m, tpm);
+        wc.off();
         *gop = None;
         let msg = boot::linux(fs, &m.entries[k], &cmd);
         *gop = uboot::open_protocol_exclusive::<GraphicsOutput>(gh).ok();
+        wc.on();
         return msg;
     }
     match m.items[m.sel] {
-        Item::Firmware => boot::firmware_settings(),
+        Item::Firmware => {
+            wc.off();
+            boot::firmware_settings()
+        }
         Item::Ubuntu => {
+            wc.off();
             *gop = None;
             let msg = boot::ubuntu();
             *gop = uboot::open_protocol_exclusive::<GraphicsOutput>(gh).ok();
+            wc.on();
             msg
         }
-        Item::Reboot => boot::reboot(),
-        Item::PowerOff => boot::power_off(),
+        Item::Reboot => {
+            wc.off();
+            boot::reboot()
+        }
+        Item::PowerOff => {
+            wc.off();
+            boot::power_off()
+        }
         _ => String::new(),
     }
 }
