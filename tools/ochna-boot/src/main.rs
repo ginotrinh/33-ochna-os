@@ -283,7 +283,8 @@ fn draw_footer(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, left_ms: u64, al
         let n = format!("{secs}");
         let nw = Canvas::text_width(f.small, &n);
         c.text(f.small, l.ring.x + (l.ring.w - nw) / 2, l.count_base, &n, HEADING, alpha);
-        c.text(f.small, l.ring.x + l.ring.w + 14 * s, l.count_base, &format!("Booting OchnaOS in {secs} s"), TEXT, alpha);
+        // OCHNA-D6: the ring already shows the seconds left, so the caption does not repeat them (owner, 2026-12-01).
+        c.text(f.small, l.ring.x + l.ring.w + 14 * s, l.count_base, "Booting OchnaOS", TEXT, alpha);
     }
 
     let hints = if m.edit.is_some() {
@@ -554,7 +555,7 @@ fn draw_band(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, left_ms: u64) {
     let nw = Canvas::text_width(f.small, &n);
     c.text(f.small, l.ring.x + (l.ring.w - nw) / 2, l.count_base, &n, HEADING, 255);
     let caption = match m.items[0] {
-        Item::Ochna(_) => format!("Booting OchnaOS in {secs} s"),
+        Item::Ochna(_) => String::from("Booting OchnaOS"),
         _ => String::new(),
     };
     c.text(f.small, l.ring.x + l.ring.w + 14 * s, l.count_base, &caption, TEXT, 255);
