@@ -78,7 +78,7 @@ Dựa trên: `docs/SPEC.md`, duyệt giai đoạn 2, 2026-11-28.
 6. Sau reboot loa nối vào WirePlumber của greeter (uid 987) rồi mất tiếng khi greeter đóng phiên: `desktop/greeter/50-ochna-greeter-no-bluetooth.conf` tắt `monitor.bluez` cho greeter, `base/build.sh` chép file vào `/usr/share/ochna/greeter/` và `desktop/greeter/ochna-greeter.tmpfiles` vào `/usr/lib/tmpfiles.d/ochna-greeter.conf`, lúc boot tmpfiles tạo `/var/lib/cosmic-greeter/.config/wireplumber/wireplumber.conf.d/` chủ `cosmic-greeter` và symlink tới file; `login-test.sh` kiểm file và chủ sở hữu; dựng lại image, chạy `login-test.sh`.
 7. Đối chiếu SPEC.
 
-## Giai đoạn 6 vòng 1 (dựa trên SPEC duyệt 2026-12-01; chờ anh duyệt tiêu chí 6 và các phụ thuộc mới ở bước 0)
+## Giai đoạn 6 vòng 1 (dựa trên SPEC duyệt 2026-12-01, gồm tiêu chí 6, 7 và các phụ thuộc ở bước 0)
 
 0. Cần anh duyệt trước khi viết mã: crate `uefi` (UEFI cho Rust), `fontdue` hoặc atlas chữ vẽ sẵn, `resvg` (chỉ dùng lúc build, vẽ logo SVG ra ảnh); cài `rustup` trong `~` để có thư viện chuẩn của target `x86_64-unknown-uefi` (máy chỉ có cargo của distro); font Roboto Condensed (Apache-2.0), Lora (OFL), DejaVu Sans Mono vào `docs/ASSETS.md`.
 1. Thử nhanh trên P50: một ứng dụng UEFI tối giản in các chế độ GOP và số mili giây để vẽ N khung đầy màn hình. Kết quả quyết cách vẽ chuyển cảnh (cả màn hay chỉ vùng thay đổi) cho tiêu chí 5; độ phân giải firmware giao cho kernel chưa có trong journal.
