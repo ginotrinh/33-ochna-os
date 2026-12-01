@@ -210,12 +210,12 @@ Vì sao: hiện menu systemd-boot là chữ nhỏ, kernel và systemd in log ch�
 Ràng buộc chung cho mọi vòng:
 - Mỗi chuyển cảnh không có khung hình đen hoặc khung hình chữ log; quay màn hình P50 ở 60 khung hình/giây để kiểm.
 - Chạy trên P50 với màn hình Intel, cả khi cài `ochna-p50-nvidia`.
-- Logo hoa mai là một tài sản chung cho các vòng, có giấy phép tự do, ghi vào `docs/ASSETS.md`.
+- Logo hoa mai là một tài sản chung cho các vòng, có giấy phép tự do, ghi vào `docs/ASSETS.md`; tiêu chí và prompt tạo ảnh ở `docs/logo-prompt.md`.
+- Chữ trên mọi màn hình là tiếng Anh; màu theo `gino-style.css` của gaos (nền `--page-bg` phủ toàn màn hình, kính `--surface`, chữ `--text`, nhấn `--accent` `#1559a8`).
 
 Ngoài phạm vi: màn logo Lenovo của firmware; mã hoá ổ đĩa và màn mở khoá trước kernel.
 
 Câu hỏi mở (trả lời khi duyệt từng vòng):
-- Logo hoa mai: anh vẽ, đặt vẽ, hay dùng hình có sẵn có giấy phép tự do.
 - "Mượt như 3D" đo bằng gì ngoài 60 khung hình/giây: thời lượng mỗi chuyển cảnh, kiểu hiệu ứng cho từng chỗ.
 
 ### Vòng 1: menu khởi động
@@ -228,7 +228,36 @@ Done when (phác thảo):
 - [ ] 3. Cập nhật kernel qua `ochna-update` vẫn tự thêm mục mới vào menu như 4a.
 - [ ] 4. Từ menu sang màn chờ của vòng 2 theo ràng buộc chung.
 
-Câu hỏi mở: systemd-boot không có theme đồ hoạ; menu của Kali là GRUB có theme. Chọn giữa giữ systemd-boot (chỉ đổi cỡ chữ qua `console-mode`), đổi sang GRUB có theme, đổi sang rEFInd có theme, hay tự viết một ứng dụng UEFI.
+Quyết định (anh, 2026-12-01): tự viết ứng dụng UEFI bằng Rust thay cho menu của systemd-boot; bố cục dưới anh đã duyệt, chi tiết từng phần anh cho sau.
+
+Bố cục (theo khung menu live của Kali, ảnh mẫu `~/Pictures/ochna-logo/kali-live-menu-reference.png`), màn 3840x2160, scale 2, số đo theo điểm logic:
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│ nền --page-bg phủ toàn màn: #4a90d6 ở trên nhạt dần tới #eef6fd,  │
+│ ba đốm màu loang                                                 │
+│                      [logo hoa mai 160]                          │
+│                           OchnaOS                                │
+│      ┌──────────────────────────────────────────────────┐        │
+│      │               OchnaOS boot menu                  │        │
+│      │ ▶ OchnaOS                  6.18.65    (default)  │        │
+│      │   OchnaOS, other kernels                     ›   │        │
+│      │   Ubuntu 26.04                                   │        │
+│      │   UEFI firmware settings                         │        │
+│      │   Reboot                                         │        │
+│      │   Power off                                      │        │
+│      └──────────────────────────────────────────────────┘        │
+│   > linux /ochna/6.18.65/vmlinuz root=PARTUUID=… quiet splash     │
+│                   Booting OchnaOS in 3 s                         │
+│   ↑↓ Select   Enter Boot   E Edit   L Show boot log   Esc Stop   │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+- Khung menu: kính `--surface`, viền `--border`, bo góc 20, dòng cao 56, chữ 28 Roboto Condensed màu `--text`; dòng đang chọn nền `--accent`, chữ trắng.
+- Tiêu đề "OchnaOS" dùng Lora màu `--heading`.
+- Dòng dưới khung là lệnh khởi động của mục đang chọn, chữ đơn cách.
+- Bấm phím bất kỳ thì dừng đếm ngược.
+- Chuyển sang vòng 2: logo phóng vào giữa màn, khung menu lùi và mờ dần; màn chờ bắt đầu với logo ở đúng chỗ đó.
 
 ### Vòng 2: màn chờ hoa mai
 
