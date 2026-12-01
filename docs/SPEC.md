@@ -248,7 +248,7 @@ Bố cục (theo khung menu live của Kali, ảnh mẫu `~/Pictures/ochna-logo/
 │      │   Power off                                      │        │
 │      └──────────────────────────────────────────────────┘        │
 │   > linux /ochna/6.18.65/vmlinuz root=PARTUUID=… quiet splash     │
-│                   Booting OchnaOS in 3 s                         │
+│                (5) Booting OchnaOS in 5 s                        │
 │   ↑↓ Select   Enter Boot   E Edit   L Show boot log   Esc Stop   │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -256,7 +256,7 @@ Bố cục (theo khung menu live của Kali, ảnh mẫu `~/Pictures/ochna-logo/
 - Khung menu: kính `--surface`, viền `--border`, bo góc 20, dòng cao 56, chữ 28 Roboto Condensed màu `--text`; dòng đang chọn nền `--accent`, chữ trắng.
 - Tiêu đề "OchnaOS" dùng Lora màu `--heading`.
 - Dòng dưới khung là lệnh khởi động của mục đang chọn, chữ đơn cách.
-- Bấm phím bất kỳ thì dừng đếm ngược.
+- Đếm ngược 5 giây bằng vòng tròn giống vòng context của Beauty Chat: cung ngắn dần, số giây còn lại ở giữa vòng; bấm phím bất kỳ thì dừng đếm ngược và vòng biến mất.
 - Chuyển sang vòng 2: logo phóng vào giữa màn, khung menu lùi và mờ dần; màn chờ bắt đầu với logo ở đúng chỗ đó.
 
 ### Vòng 2: màn chờ hoa mai
