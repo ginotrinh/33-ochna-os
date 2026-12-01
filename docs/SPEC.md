@@ -223,12 +223,12 @@ Câu hỏi mở (trả lời khi duyệt từng vòng):
 Cái gì: menu chọn hệ điều hành và kernel có giao diện đồ hoạ thân thiện, chữ lớn đọc được trên màn hình P50, lấy ý tưởng từ menu khởi động của Kali Linux.
 
 Done when:
-- [ ] 1. Menu hiện trên P50 đúng bố cục dưới: nền `--page-bg` phủ toàn màn, khung kính, chữ tiếng Anh cao 28 điểm logic (56 px thật), dòng cao 56 điểm logic.
+- [x] 1. Menu hiện trên P50 đúng bố cục dưới: nền `--page-bg` phủ toàn màn, khung kính, chữ tiếng Anh cao 28 điểm logic (56 px thật), dòng cao 56 điểm logic. — bằng chứng: ảnh anh chụp màn P50 4K 2026-12-01 (nền, khung kính, chữ 28 điểm logic, logo, dòng lệnh, phím), gói `ochna-boot_0.1.0+ochna24` từ apt run `46693385504`.
 - [ ] 2. Đủ 6 mục theo thứ tự dưới; mỗi mục chạy đúng việc của nó bằng bàn phím: OchnaOS (kernel mới nhất), Other kernels (danh sách con, chọn kernel cũ còn trên ESP), UEFI firmware settings, Ubuntu 26.04 trên ổ kia, Reboot, Power off.
-- [ ] 3. Đếm ngược 5 giây bằng vòng tròn rồi tự vào OchnaOS; bấm phím bất kỳ thì dừng.
+- [x] 3. Đếm ngược 5 giây bằng vòng tròn rồi tự vào OchnaOS; bấm phím bất kỳ thì dừng. — bằng chứng: video P50 2026-12-02 (`IMG_0016.mov`, anh gửi trong chat): menu hiện ngay sau logo Lenovo, vòng 5 giây chạy hết rồi tự vào OchnaOS; bấm phím thì vòng dừng (anh thử 2026-12-01).
 - [ ] 4. Cập nhật kernel qua `ochna-update` vẫn tự thêm mục mới vào menu như 4a.
 - [ ] 5. Chọn một mục Linux thì chạy chuyển cảnh 400 ms: logo phóng vào giữa màn, khung menu lùi và mờ dần, không giật (quay màn hình P50, không có khung hình đứng hoặc nhảy), kết thúc bằng khung chỉ còn logo giữa màn trên nền `--page-bg`, là khung đầu của màn chờ vòng 2.
-- [ ] 6. Menu lỗi hoặc không chạy được thì máy vẫn vào được OchnaOS mà không cần ổ USB.
+- [x] 6. Menu lỗi hoặc không chạy được thì máy vẫn vào được OchnaOS mà không cần ổ USB. — bằng chứng: anh giữ Space lúc bật P50 2026-12-02 thì menu chữ của systemd-boot hiện và vào được OchnaOS; `loader.conf` có `default menu.conf`, `timeout 0` sau khi cài gói.
 - [ ] 7. Phím E mở dòng lệnh của mục Linux đang chọn để sửa trước khi vào; phím L (xem log chữ) thuộc vòng 2, vòng 1 không hiện L ở dòng phím.
 - [ ] 8. Mũi tên lên xuống: thanh chọn trượt sang dòng mới trong khoảng 120 ms, chậm dần về cuối, không nhảy; dòng đang chọn nổi lên kiểu 3D nhẹ (bóng đổ dưới thanh, thanh to hơn dòng vài phần trăm), các dòng khác hơi mờ. Kiểm trong QEMU trước, đo trên P50 sau (quay màn hình, không có khung hình nhảy cóc).
 
