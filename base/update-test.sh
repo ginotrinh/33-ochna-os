@@ -37,7 +37,13 @@ run "set -e; cd /tmp; base=https://github.com/$REPO/releases/download/v$NEW_KREL
     sha256sum -c SHA256SUMS
     DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ./linux-image-${NEW_KREL}_*.deb ./linux-headers-${NEW_KREL}_*.deb" >/dev/null
 check "ESP has entries for $OLD_KREL and $NEW_KREL" "[ -f /boot/efi/loader/entries/ochna-$OLD_KREL.conf ] && [ -f /boot/efi/loader/entries/ochna-$NEW_KREL.conf ]"
-check "default entry is $NEW_KREL" "grep -qx 'default ochna-$NEW_KREL.conf' /boot/efi/loader/loader.conf"
+# OCHNA-D6: with ochna-boot installed the systemd-boot default is the menu, which boots the newest kernel after its
+# countdown, so the default check depends on the package; the reboot below still proves the newest kernel boots
+if run "[ -f /usr/lib/ochna/ochna-boot.efi ]" 2>/dev/null; then
+    check "default entry is the boot menu, timeout 0" "grep -qx 'default menu.conf' /boot/efi/loader/loader.conf && grep -qx 'timeout 0' /boot/efi/loader/loader.conf && [ -f /boot/efi/EFI/ochna/ochna-boot.efi ]"
+else
+    check "default entry is $NEW_KREL" "grep -qx 'default ochna-$NEW_KREL.conf' /boot/efi/loader/loader.conf"
+fi
 
 # OCHNA-U4: criterion 1, reboot into the new kernel
 run "systemctl reboot" || true
@@ -55,6 +61,10 @@ check "default boot returns to $NEW_KREL" "[ \"\$(uname -r)\" = '$NEW_KREL' ]"
 # OCHNA-U4: criterion 3, removing a kernel removes its entry and files
 run "DEBIAN_FRONTEND=noninteractive apt-get remove -y -qq linux-image-$OLD_KREL linux-headers-$OLD_KREL" >/dev/null
 check "entry and files of $OLD_KREL removed" "[ ! -e /boot/efi/loader/entries/ochna-$OLD_KREL.conf ] && [ ! -e /boot/efi/ochna/$OLD_KREL ]"
+# OCHNA-D6: esp-sync removes ochna-*.conf of removed kernels; the menu entry must not match that pattern
+if run "[ -f /usr/lib/ochna/ochna-boot.efi ]" 2>/dev/null; then
+    check "boot menu entry kept after kernel removal" "[ -f /boot/efi/loader/entries/menu.conf ] && grep -qx 'default menu.conf' /boot/efi/loader/loader.conf"
+fi
 log "ESP use: $(run "df -m --output=used,size /boot/efi | tail -n1")  per kernel MiB: $(run "du -sm /boot/efi/ochna/$NEW_KREL | cut -f1")"
 [ "$fail" = 0 ] && log "all checks passed" || log "some checks failed"
 exit "$fail"
