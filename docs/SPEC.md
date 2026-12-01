@@ -201,6 +201,63 @@ Done when:
 
 Ngoài phạm vi vòng 2: micro của tai nghe (profile HFP); hệ thống đã cài tự nhận gói mới thêm vào image qua `ochna-update` (hiện chỉ image mới có).
 
+## Giai đoạn 6: từ bật máy tới desktop (phác thảo, chưa duyệt)
+
+Cái gì: mỗi màn hình từ lúc thoát firmware Lenovo tới desktop mang giao diện OchnaOS, và mỗi lần chuyển cảnh giữa hai màn là một hiệu ứng mượt có chiều sâu (phóng, xoay, mờ dần kiểu 3D), không chớp đen, không lộ chữ log.
+
+Vì sao: hiện menu systemd-boot là chữ nhỏ, kernel và systemd in log chữ (cmdline không có `quiet splash`, image không có Plymouth), chỉ greeter và desktop có giao diện ochna-aero.
+
+Ràng buộc chung cho mọi vòng:
+- Mỗi chuyển cảnh không có khung hình đen hoặc khung hình chữ log; quay màn hình P50 ở 60 khung hình/giây để kiểm.
+- Chạy trên P50 với màn hình Intel, cả khi cài `ochna-p50-nvidia`.
+- Logo hoa mai là một tài sản chung cho các vòng, có giấy phép tự do, ghi vào `docs/ASSETS.md`.
+
+Ngoài phạm vi: màn logo Lenovo của firmware; mã hoá ổ đĩa và màn mở khoá trước kernel.
+
+Câu hỏi mở (trả lời khi duyệt từng vòng):
+- Logo hoa mai: anh vẽ, đặt vẽ, hay dùng hình có sẵn có giấy phép tự do.
+- "Mượt như 3D" đo bằng gì ngoài 60 khung hình/giây: thời lượng mỗi chuyển cảnh, kiểu hiệu ứng cho từng chỗ.
+
+### Vòng 1: menu khởi động
+
+Cái gì: menu chọn hệ điều hành và kernel có giao diện đồ hoạ thân thiện, chữ lớn đọc được trên màn hình P50, lấy ý tưởng từ menu khởi động của Kali Linux.
+
+Done when (phác thảo):
+- [ ] 1. Menu hiện trên P50 với hình nền và màu ochna-aero, chữ cao tối thiểu một mức anh chốt khi duyệt.
+- [ ] 2. Chọn được OchnaOS, kernel cũ còn giữ trên ESP, và Ubuntu trên ổ kia bằng bàn phím.
+- [ ] 3. Cập nhật kernel qua `ochna-update` vẫn tự thêm mục mới vào menu như 4a.
+- [ ] 4. Từ menu sang màn chờ của vòng 2 theo ràng buộc chung.
+
+Câu hỏi mở: systemd-boot không có theme đồ hoạ; menu của Kali là GRUB có theme. Chọn giữa giữ systemd-boot (chỉ đổi cỡ chữ qua `console-mode`), đổi sang GRUB có theme, đổi sang rEFInd có theme, hay tự viết một ứng dụng UEFI.
+
+### Vòng 2: màn chờ hoa mai
+
+Cái gì: từ lúc kernel nạp tới lúc greeter sẵn sàng, màn hình chỉ có logo hoa mai và một thanh tiến trình chạy mượt, không có chữ log.
+
+Done when (phác thảo):
+- [ ] 1. Boot P50 không lộ dòng log nào giữa menu và greeter; log vẫn đọc được bằng `journalctl -b`.
+- [ ] 2. Thanh tiến trình đi từ đầu tới cuối theo tiến độ khởi động thật, không đứng yên quá một mức anh chốt.
+- [ ] 3. Có cách xem log chữ khi cần (một phím hoặc một mục menu ở vòng 1).
+- [ ] 4. Từ màn chờ sang greeter theo ràng buộc chung.
+
+### Vòng 3: màn đăng nhập
+
+Cái gì: cosmic-greeter mang giao diện riêng của OchnaOS, nối liền với màn chờ của vòng 2 và với desktop của vòng 4.
+
+Done when (phác thảo):
+- [ ] 1. Giao diện greeter theo thiết kế anh duyệt khi duyệt vòng này.
+- [ ] 2. Đăng nhập xong sang desktop theo ràng buộc chung.
+
+### Vòng 4: desktop
+
+Cái gì: tối ưu ochna-aero trên P50; đầu vào là viền khúc xạ kiểu Liquid Glass, global menu, backlog 2 (bộ icon riêng), 12, 15, 16 trong `HANDOFF.md`.
+
+Done when (phác thảo):
+- [ ] 1. Danh sách chỗ chỉnh anh chốt khi duyệt vòng này, mỗi chỗ một tiêu chí.
+- [ ] 2. Mở, đóng, thu nhỏ cửa sổ và đổi workspace theo ràng buộc chung.
+
+Điều kiện trước: backlog 4 (bản build ở máy bị kho đè).
+
 ## Các giai đoạn sau (phác thảo)
 
 - **4, đóng gói:** ISO hoặc image, trình cài, kho `apt` có ký, lệnh cập nhật.
