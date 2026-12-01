@@ -1,0 +1,274 @@
+// OCHNA-D6: integer compositor for the boot menu (no floats: the UEFI target has no SSE).
+//! A RAM canvas of 0x00RRGGBB pixels (the GOP Bgr layout), a cached copy of the background, and drawing helpers
+//! for baked glyphs, baked logo frames, rounded glass panels and the countdown ring. `present` sends one rectangle
+//! to the screen, because full 4K frames take about 171 ms through the P50 firmware (out/gop-bench/result.txt).
+use alloc::vec::Vec;
+use uefi::proto::console::gop::{BltOp, BltPixel, BltRegion, GraphicsOutput};
+
+pub struct Font {
+    pub ascent: i32,
+    pub alpha: &'static [u8],
+    /// (char, width, height, xmin, ymin, advance, offset)
+    pub glyphs: &'static [(char, usize, usize, i32, i32, i32, usize)],
+}
+
+pub struct Image {
+    pub w: u32,
+    pub h: u32,
+    /// Premultiplied B, G, R, A bytes.
+    pub bgra: &'static [u8],
+}
+
+pub struct Ring {
+    pub d: u32,
+    /// Two bytes per pixel: coverage, clockwise angle from 12 o'clock (0..255).
+    pub map: &'static [u8],
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Rect {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+impl Rect {
+    pub const fn new(x: i32, y: i32, w: i32, h: i32) -> Self {
+        Rect { x, y, w, h }
+    }
+    pub fn union(self, o: Rect) -> Rect {
+        if self.w <= 0 || self.h <= 0 {
+            return o;
+        }
+        let x = self.x.min(o.x);
+        let y = self.y.min(o.y);
+        Rect { x, y, w: (self.x + self.w).max(o.x + o.w) - x, h: (self.y + self.h).max(o.y + o.h) - y }
+    }
+}
+
+/// Blend `c` over `d` with coverage `a` (0..255).
+#[inline]
+fn mix(d: u32, c: u32, a: u32) -> u32 {
+    if a == 0 {
+        return d;
+    }
+    if a >= 255 {
+        return c;
+    }
+    let ia = 255 - a;
+    let r = (((c >> 16) & 0xff) * a + ((d >> 16) & 0xff) * ia) / 255;
+    let g = (((c >> 8) & 0xff) * a + ((d >> 8) & 0xff) * ia) / 255;
+    let b = ((c & 0xff) * a + (d & 0xff) * ia) / 255;
+    (r << 16) | (g << 8) | b
+}
+
+pub struct Canvas {
+    pub w: usize,
+    pub h: usize,
+    /// UI scale: 2 on the P50 4K panel, 1 below 2560 px wide.
+    pub s: i32,
+    pub px: Vec<u32>,
+    bg: Vec<u32>,
+}
+
+impl Canvas {
+    /// New canvas filled with the gino-style `--page-bg`: a vertical gradient plus three soft colour blobs.
+    pub fn new(w: usize, h: usize) -> Self {
+        let s = if w >= 2560 { 2 } else { 1 };
+        let mut bg = alloc::vec![0u32; w * h];
+        // Vertical stops at 0, 16rem, 36rem, 64rem (16 px per rem at scale 1).
+        let stops: [(i64, u32); 4] = [(0, 0x4a90d6), (256, 0x96c6ef), (576, 0xd8eaf9), (1024, 0xeef6fd)];
+        for y in 0..h {
+            let ly = y as i64 / s as i64;
+            let mut c = stops[3].1;
+            for k in 0..3 {
+                let (y0, c0) = stops[k];
+                let (y1, c1) = stops[k + 1];
+                if ly >= y0 && ly < y1 {
+                    c = mix(c0, c1, ((ly - y0) * 255 / (y1 - y0)) as u32);
+                    break;
+                }
+            }
+            bg[y * w..(y + 1) * w].fill(c);
+        }
+        // Blobs, bottom layer first: (centre x as % of width, centre y px, radius px, colour, alpha 0..255).
+        let blobs = [(30i64, 960i64, 480i64, 0x6edcd2u32, 77u32), (88, 352, 352, 0xa08cff, 89), (12, 128, 416, 0x78c8ff, 140)];
+        for (px_pct, cy, r, col, a0) in blobs {
+            let cx = w as i64 * px_pct / 100;
+            let (cy, reach) = (cy * s as i64, r * s as i64 * 7 / 10);
+            let (x0, x1) = ((cx - reach).max(0), (cx + reach).min(w as i64));
+            let (y0, y1) = ((cy - reach).max(0), (cy + reach).min(h as i64));
+            for y in y0..y1 {
+                let dy = y - cy;
+                for x in x0..x1 {
+                    let dx = x - cx;
+                    let d = ((dx * dx + dy * dy) as u64).isqrt() as i64;
+                    if d < reach {
+                        let a = a0 as i64 * (reach - d) / reach;
+                        let i = y as usize * w + x as usize;
+                        bg[i] = mix(bg[i], col, a as u32);
+                    }
+                }
+            }
+        }
+        Canvas { w, h, s, px: bg.clone(), bg }
+    }
+
+    fn clip(&self, r: Rect) -> Rect {
+        let x0 = r.x.max(0);
+        let y0 = r.y.max(0);
+        let x1 = (r.x + r.w).min(self.w as i32);
+        let y1 = (r.y + r.h).min(self.h as i32);
+        Rect::new(x0, y0, (x1 - x0).max(0), (y1 - y0).max(0))
+    }
+
+    /// Put the background back inside `r`.
+    pub fn restore(&mut self, r: Rect) {
+        let r = self.clip(r);
+        for y in r.y..r.y + r.h {
+            let i = y as usize * self.w + r.x as usize;
+            self.px[i..i + r.w as usize].copy_from_slice(&self.bg[i..i + r.w as usize]);
+        }
+    }
+
+    /// Coverage (0..16) of pixel (x, y) inside a rounded rectangle, 4x4 samples only near the corners.
+    fn rr_cov(x: i32, y: i32, r: Rect, rad: i32) -> u32 {
+        if x < r.x || y < r.y || x >= r.x + r.w || y >= r.y + r.h {
+            return 0;
+        }
+        let cx = if x < r.x + rad { r.x + rad } else if x >= r.x + r.w - rad { r.x + r.w - rad } else { return 16 };
+        let cy = if y < r.y + rad { r.y + rad } else if y >= r.y + r.h - rad { r.y + r.h - rad } else { return 16 };
+        let mut hit = 0;
+        let r2 = (rad * 8) * (rad * 8);
+        for sy in 0..4 {
+            for sx in 0..4 {
+                let dx = (x * 8 + sx * 2 + 1) - cx * 8;
+                let dy = (y * 8 + sy * 2 + 1) - cy * 8;
+                if dx * dx + dy * dy <= r2 {
+                    hit += 1;
+                }
+            }
+        }
+        hit
+    }
+
+    /// Rounded rectangle filled with `fill` at `fill_a` (0..255), with a `border`-coloured edge of `bw` pixels.
+    /// `alpha` (0..255) fades the whole panel, for the transition.
+    pub fn panel(&mut self, r: Rect, rad: i32, fill: u32, fill_a: u32, border: u32, bw: i32, alpha: u32) {
+        let c = self.clip(r);
+        let inner = Rect::new(r.x + bw, r.y + bw, r.w - 2 * bw, r.h - 2 * bw);
+        for y in c.y..c.y + c.h {
+            for x in c.x..c.x + c.w {
+                let co = Self::rr_cov(x, y, r, rad);
+                if co == 0 {
+                    continue;
+                }
+                let ci = Self::rr_cov(x, y, inner, (rad - bw).max(0));
+                let i = y as usize * self.w + x as usize;
+                let mut p = self.px[i];
+                p = mix(p, fill, fill_a * ci * alpha / (16 * 255));
+                p = mix(p, border, (co - ci.min(co)) * 255 / 16 * alpha / 255);
+                self.px[i] = p;
+            }
+        }
+    }
+
+    pub fn text_width(font: &Font, text: &str) -> i32 {
+        text.chars().map(|ch| Self::glyph(font, ch).5).sum()
+    }
+
+    fn glyph(font: &Font, ch: char) -> (char, usize, usize, i32, i32, i32, usize) {
+        *font.glyphs.iter().find(|g| g.0 == ch).or_else(|| font.glyphs.iter().find(|g| g.0 == '?')).unwrap()
+    }
+
+    /// Draw `text` with its baseline at `base`; returns the advance width.
+    pub fn text(&mut self, font: &Font, x: i32, base: i32, text: &str, color: u32, alpha: u32) -> i32 {
+        let mut pen = x;
+        for ch in text.chars() {
+            let (_, gw, gh, xmin, ymin, adv, off) = Self::glyph(font, ch);
+            let gx = pen + xmin;
+            let gy = base - ymin - gh as i32;
+            for row in 0..gh {
+                let y = gy + row as i32;
+                if y < 0 || y >= self.h as i32 {
+                    continue;
+                }
+                for col in 0..gw {
+                    let x = gx + col as i32;
+                    if x < 0 || x >= self.w as i32 {
+                        continue;
+                    }
+                    let a = font.alpha[off + row * gw + col] as u32 * alpha / 255;
+                    let i = y as usize * self.w + x as usize;
+                    self.px[i] = mix(self.px[i], color, a);
+                }
+            }
+            pen += adv;
+        }
+        pen - x
+    }
+
+    /// Composite a premultiplied image at (x, y), faded by `alpha`.
+    pub fn image(&mut self, img: &Image, x: i32, y: i32, alpha: u32) {
+        for row in 0..img.h as i32 {
+            let py = y + row;
+            if py < 0 || py >= self.h as i32 {
+                continue;
+            }
+            for col in 0..img.w as i32 {
+                let px = x + col;
+                if px < 0 || px >= self.w as i32 {
+                    continue;
+                }
+                let o = ((row as u32 * img.w + col as u32) * 4) as usize;
+                let sa = img.bgra[o + 3] as u32 * alpha / 255;
+                if sa == 0 {
+                    continue;
+                }
+                let i = py as usize * self.w + px as usize;
+                let d = self.px[i];
+                let ia = 255 - sa;
+                let ch = |k: usize, sh: u32| -> u32 { (img.bgra[o + k] as u32 * alpha / 255 + ((d >> sh) & 0xff) * ia / 255).min(255) };
+                self.px[i] = (ch(2, 16) << 16) | (ch(1, 8) << 8) | ch(0, 0);
+            }
+        }
+    }
+
+    /// Countdown ring at (x, y): `left` of 256 of the circle drawn in `color` clockwise from 12 o'clock, the rest in
+    /// `track`.
+    pub fn ring(&mut self, ring: &Ring, x: i32, y: i32, left: u32, color: u32, track: u32) {
+        let d = ring.d as i32;
+        for row in 0..d {
+            for col in 0..d {
+                let o = ((row * d + col) * 2) as usize;
+                let cov = ring.map[o] as u32;
+                if cov == 0 {
+                    continue;
+                }
+                let c = if (ring.map[o + 1] as u32) < left { color } else { track };
+                let (px, py) = (x + col, y + row);
+                if px >= 0 && py >= 0 && (px as usize) < self.w && (py as usize) < self.h {
+                    let i = py as usize * self.w + px as usize;
+                    self.px[i] = mix(self.px[i], c, cov);
+                }
+            }
+        }
+    }
+
+    /// Copy rectangle `r` of the canvas to the screen.
+    pub fn present(&self, gop: &mut GraphicsOutput, r: Rect) {
+        let r = self.clip(r);
+        if r.w == 0 || r.h == 0 {
+            return;
+        }
+        // SAFETY: BltPixel is 4 bytes (blue, green, red, reserved), the same layout as a little-endian 0x00RRGGBB u32.
+        let buf: &[BltPixel] = unsafe { core::slice::from_raw_parts(self.px.as_ptr().cast(), self.px.len()) };
+        let _ = gop.blt(BltOp::BufferToVideo {
+            buffer: buf,
+            src: BltRegion::SubRectangle { coords: (r.x as usize, r.y as usize), px_stride: self.w },
+            dest: (r.x as usize, r.y as usize),
+            dims: (r.w as usize, r.h as usize),
+        });
+    }
+}
