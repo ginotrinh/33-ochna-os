@@ -77,3 +77,17 @@ Dựa trên: `docs/SPEC.md`, duyệt giai đoạn 2, 2026-11-28.
 5. Anh ghép thiết bị Bluetooth bằng applet của COSMIC, phát nhạc; ghi `wpctl status`, `bluetoothctl info` ra file (tiêu chí 3); reboot rồi ghi lại (tiêu chí 4). Agent đọc file từ Ubuntu.
 6. Sau reboot loa nối vào WirePlumber của greeter (uid 987) rồi mất tiếng khi greeter đóng phiên: `desktop/greeter/50-ochna-greeter-no-bluetooth.conf` tắt `monitor.bluez` cho greeter, `base/build.sh` chép file vào `/usr/share/ochna/greeter/` và `desktop/greeter/ochna-greeter.tmpfiles` vào `/usr/lib/tmpfiles.d/ochna-greeter.conf`, lúc boot tmpfiles tạo `/var/lib/cosmic-greeter/.config/wireplumber/wireplumber.conf.d/` chủ `cosmic-greeter` và symlink tới file; `login-test.sh` kiểm file và chủ sở hữu; dựng lại image, chạy `login-test.sh`.
 7. Đối chiếu SPEC.
+
+## Giai đoạn 6 vòng 1 (dựa trên SPEC duyệt 2026-12-01; chờ anh duyệt tiêu chí 6 và các phụ thuộc mới ở bước 0)
+
+0. Cần anh duyệt trước khi viết mã: crate `uefi` (UEFI cho Rust), `fontdue` hoặc atlas chữ vẽ sẵn, `resvg` (chỉ dùng lúc build, vẽ logo SVG ra ảnh); cài `rustup` trong `~` để có thư viện chuẩn của target `x86_64-unknown-uefi` (máy chỉ có cargo của distro); font Roboto Condensed (Apache-2.0), Lora (OFL), DejaVu Sans Mono vào `docs/ASSETS.md`.
+1. Thử nhanh trên P50: một ứng dụng UEFI tối giản in các chế độ GOP và số mili giây để vẽ N khung đầy màn hình. Kết quả quyết cách vẽ chuyển cảnh (cả màn hay chỉ vùng thay đổi) cho tiêu chí 5; độ phân giải firmware giao cho kernel chưa có trong journal.
+2. `tools/ochna-boot/`: target `x86_64-unknown-uefi` không có SSE (`rustc --print cfg` chỉ có `fxsr`), nên logo, khung kính, chữ và vòng đếm ngược vẽ sẵn lúc build trên máy dựng; lúc chạy chỉ ghép ảnh bằng số nguyên. Cỡ tính từ độ phân giải GOP thật (QEMU không phải 4K).
+3. Đọc mục từ `loader/entries/ochna-*.conf` trên ESP (khuôn của `esp-sync`), xếp theo version; Other kernels là danh sách con.
+4. Vào Linux: nạp `vmlinuz` theo device path; initrd cấp qua giao thức LoadFile2 (kernel không bật `EFI_GENERIC_STUB_INITRD_CMDLINE_LOADER`, không dùng được `initrd=`). Phím E sửa dòng lệnh trước khi vào.
+5. Ubuntu: tìm `EFI/ubuntu/shimx64.efi` (rồi `grubx64.efi`) trên ESP của ổ khác, nạp theo device path. UEFI firmware settings: đặt bit `BOOT_TO_FW_UI` trong `OsIndications` rồi reset. Reboot, Power off: `ResetSystem`.
+6. Đếm ngược 5 giây bằng vòng tròn; phím bất kỳ dừng. Chuyển cảnh 400 ms (logo phóng vào giữa, khung lùi và mờ), đo tới lúc giao cho kernel; phần sau lúc giao thuộc vòng 2.
+7. Cài đặt: `EFI/ochna/ochna-boot.efi`; systemd-boot giữ ở `EFI/BOOT/BOOTX64.EFI`, `loader.conf` mặc định mục `ochna-boot` với `timeout 0`, các mục OchnaOS giữ nguyên làm đường dự phòng (tiêu chí 6). Sửa `esp-sync` để không ghi đè mặc định này; `update-test.sh` kiểm lại sau một lần cập nhật kernel.
+8. Máy ảo QEMU + OVMF: kiểm 6 mục, đếm ngược, chụp màn; ba ca lỗi của tiêu chí 6: thiếu file, ứng dụng trả lỗi, ứng dụng treo (giữ phím để hiện menu systemd-boot). Chạy lại `vm-test.sh`, `install-test.sh`, `update-test.sh`. Image live không có menu này.
+9. Gói `ochna-boot` dựng trên CI, vào kho `apt`; anh cài trên P50, quay màn hình để kiểm tiêu chí 1, 3, 5.
+10. Đối chiếu SPEC.

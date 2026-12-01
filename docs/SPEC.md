@@ -1,6 +1,6 @@
 # SPEC OchnaOS
 
-Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`); giai đoạn 5 vòng 2, 2026-12-01.
+Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`); giai đoạn 5 vòng 2, 2026-12-01; giai đoạn 6 vòng 1, 2026-12-01 (chữ 28 điểm logic, chuyển cảnh 400 ms).
 
 ## Kiến trúc
 
@@ -222,11 +222,13 @@ Câu hỏi mở (trả lời khi duyệt từng vòng):
 
 Cái gì: menu chọn hệ điều hành và kernel có giao diện đồ hoạ thân thiện, chữ lớn đọc được trên màn hình P50, lấy ý tưởng từ menu khởi động của Kali Linux.
 
-Done when (phác thảo):
-- [ ] 1. Menu hiện trên P50 với hình nền và màu ochna-aero, chữ cao tối thiểu một mức anh chốt khi duyệt.
-- [ ] 2. Chọn được OchnaOS, kernel cũ còn giữ trên ESP, và Ubuntu trên ổ kia bằng bàn phím.
-- [ ] 3. Cập nhật kernel qua `ochna-update` vẫn tự thêm mục mới vào menu như 4a.
-- [ ] 4. Từ menu sang màn chờ của vòng 2 theo ràng buộc chung.
+Done when:
+- [ ] 1. Menu hiện trên P50 đúng bố cục dưới: nền `--page-bg` phủ toàn màn, khung kính, chữ tiếng Anh cao 28 điểm logic (56 px thật), dòng cao 56 điểm logic.
+- [ ] 2. Đủ 6 mục theo thứ tự dưới; mỗi mục chạy đúng việc của nó bằng bàn phím: OchnaOS (kernel mới nhất), Other kernels (danh sách con, chọn kernel cũ còn trên ESP), UEFI firmware settings, Ubuntu 26.04 trên ổ kia, Reboot, Power off.
+- [ ] 3. Đếm ngược 5 giây bằng vòng tròn rồi tự vào OchnaOS; bấm phím bất kỳ thì dừng.
+- [ ] 4. Cập nhật kernel qua `ochna-update` vẫn tự thêm mục mới vào menu như 4a.
+- [ ] 5. Chọn một mục Linux thì chạy chuyển cảnh 400 ms: logo phóng vào giữa màn, khung menu lùi và mờ dần, không giật (quay màn hình P50, không có khung hình đứng hoặc nhảy), kết thúc bằng khung chỉ còn logo giữa màn trên nền `--page-bg`, là khung đầu của màn chờ vòng 2.
+- [ ] 6. Menu lỗi hoặc không chạy được thì máy vẫn vào được OchnaOS mà không cần ổ USB.
 
 Quyết định (anh, 2026-12-01): tự viết ứng dụng UEFI bằng Rust thay cho menu của systemd-boot; bố cục dưới anh đã duyệt, chi tiết từng phần anh cho sau.
 
