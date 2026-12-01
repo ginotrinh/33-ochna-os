@@ -67,6 +67,8 @@ shot desktop-app
     for a in org.freedesktop.NetworkManager.network-control org.freedesktop.NetworkManager.enable-disable-wifi org.freedesktop.login1.reboot org.freedesktop.login1.power-off; do
         if pkcheck --action-id "$a" --process "$p" >/dev/null 2>&1; then echo "PASS polkit $a"; else echo "FAIL polkit $a"; fi
     done'
+# OCHNA-N2: the greeter's WirePlumber has Bluetooth off, so a device that reconnects at boot goes to the user session
+"${SSH[@]}" 'f=/var/lib/cosmic-greeter/.config/wireplumber/wireplumber.conf.d/50-ochna-greeter-no-bluetooth.conf; if grep -q "monitor.bluez = disabled" "$f" && [ "$(stat -c %U "$(dirname "$f")")" = cosmic-greeter ] && [ "$(stat -c %U /var/lib/cosmic-greeter)" = cosmic-greeter ]; then echo "PASS greeter WirePlumber Bluetooth off"; else echo "FAIL greeter WirePlumber Bluetooth off"; ls -la /var/lib/cosmic-greeter "$(dirname "$f")"; fi'
 # OCHNA-N2: wireplumber in the user session loads the PipeWire BlueZ plugin
 "${SSH[@]}" 'if journalctl -b --no-pager _COMM=wireplumber | grep -q "BlueZ SPA plugin is missing"; then echo "FAIL wireplumber BlueZ SPA plugin"; elif pgrep -u ochna -x wireplumber >/dev/null; then echo "PASS wireplumber BlueZ SPA plugin"; else echo "FAIL wireplumber not running for ochna"; fi'
 "${SSH[@]}" 'journalctl -b --no-pager | grep -iE "cosmic-comp.*(renderer|gles|llvmpipe|virgl|egl)" | tail -4 | cut -c1-200; loginctl list-sessions --no-legend; pgrep -a cosmic | awk "{print \$2}" | sort -u | xargs' 2>&1

@@ -66,6 +66,9 @@ if [ -n "${DESKTOP_DIR:-}" ]; then
         --customize-hook="mkdir -p \"\$1/tmp/desktop\""
         --customize-hook="copy-in $(echo "$DESKTOP_DIR"/*.deb) /tmp/desktop"
         --customize-hook="chroot \"\$1\" sh -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/desktop/*.deb $DESKTOP_PKGS && rm -rf /tmp/desktop'"
+        # OCHNA-N2: greeter WirePlumber without Bluetooth, owned by the greeter account
+        --customize-hook="copy-in $ROOT/desktop/greeter/50-ochna-greeter-no-bluetooth.conf /tmp"
+        --customize-hook="chroot \"\$1\" sh -c 'd=/var/lib/cosmic-greeter/.config/wireplumber/wireplumber.conf.d && install -d -o cosmic-greeter -g cosmic-greeter /var/lib/cosmic-greeter/.config /var/lib/cosmic-greeter/.config/wireplumber \$d && install -m 644 /tmp/50-ochna-greeter-no-bluetooth.conf \$d/ && rm /tmp/50-ochna-greeter-no-bluetooth.conf'"
     )
     ROOT_SIZE="${ROOT_SIZE_DESKTOP:-12G}"
 fi

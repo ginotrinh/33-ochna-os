@@ -75,4 +75,5 @@ Dựa trên: `docs/SPEC.md`, duyệt giai đoạn 2, 2026-11-28.
 3. Chạy `base.yml` (desktop run 46350313900), tải image, chạy `login-test.sh` trên image mới (tiêu chí 1).
 4. Anh cài trên P50: `sudo apt-get install -y libspa-0.2-bluetooth` qua `script`, đăng xuất, đăng nhập lại; ghi `wpctl status` và journal của `wireplumber` ra file (tiêu chí 2).
 5. Anh ghép thiết bị Bluetooth bằng applet của COSMIC, phát nhạc; ghi `wpctl status`, `bluetoothctl info` ra file (tiêu chí 3); reboot rồi ghi lại (tiêu chí 4). Agent đọc file từ Ubuntu.
-6. Đối chiếu SPEC.
+6. Sau reboot loa nối vào WirePlumber của greeter (uid 987) rồi mất tiếng khi greeter đóng phiên: `desktop/greeter/50-ochna-greeter-no-bluetooth.conf` tắt `monitor.bluez` cho greeter, `base/build.sh` cài vào `/var/lib/cosmic-greeter/.config/wireplumber/wireplumber.conf.d/` với chủ `cosmic-greeter`; `login-test.sh` kiểm file và chủ sở hữu; dựng lại image, chạy `login-test.sh`.
+7. Đối chiếu SPEC.
