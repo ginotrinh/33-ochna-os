@@ -47,6 +47,64 @@ impl Rect {
     }
 }
 
+/// OCHNA-D6 criterion 5: the menu as a transparent layer (premultiplied colour plus alpha) so the transition can
+/// shrink and fade it over the background. Built from the same drawing on a black and a white canvas: for a pixel
+/// drawn with coverage a over background b, black gives c*a and white gives c*a + 255*(1-a), so a = 255 - (white -
+/// black) per channel and black is the premultiplied colour. Exact for the linear `mix` every drawing helper uses.
+pub struct Layer {
+    r: Rect,
+    /// Premultiplied 0x00RRGGBB.
+    px: Vec<u32>,
+    a: Vec<u8>,
+}
+
+impl Layer {
+    /// Layer from `black` and `white` (same drawing, different solid backgrounds) inside `r`, cropped to the pixels
+    /// that have any coverage.
+    pub fn from_pair(black: &Canvas, white: &Canvas, r: Rect) -> Layer {
+        let r = black.clip(r);
+        let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+        for y in r.y..r.y + r.h {
+            for x in r.x..r.x + r.w {
+                let i = y as usize * black.w + x as usize;
+                // Uncovered pixels are 0x000000 on black and 0xffffff on white; any coverage narrows the gap.
+                let g = ((white.px[i] >> 8) & 0xff).saturating_sub((black.px[i] >> 8) & 0xff);
+                if g < 255 {
+                    x0 = x0.min(x);
+                    y0 = y0.min(y);
+                    x1 = x1.max(x);
+                    y1 = y1.max(y);
+                }
+            }
+        }
+        if x1 < x0 {
+            return Layer { r: Rect::default(), px: Vec::new(), a: Vec::new() };
+        }
+        let b = Rect::new(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+        let mut px = Vec::with_capacity((b.w * b.h) as usize);
+        let mut a = Vec::with_capacity((b.w * b.h) as usize);
+        for y in b.y..b.y + b.h {
+            for x in b.x..b.x + b.w {
+                let i = y as usize * black.w + x as usize;
+                let (k, w) = (black.px[i], white.px[i]);
+                let g = ((w >> 8) & 0xff).saturating_sub((k >> 8) & 0xff);
+                px.push(k);
+                a.push((255 - g.min(255)) as u8);
+            }
+        }
+        Layer { r: b, px, a }
+    }
+
+    /// The layer's bounds after scaling by `k`/1024 about (`cx`, `cy`).
+    pub fn bounds(&self, cx: i32, cy: i32, k: i32) -> Rect {
+        let sx = |x: i32| cx + ((x - cx) as i64 * k as i64 / 1024) as i32;
+        let sy = |y: i32| cy + ((y - cy) as i64 * k as i64 / 1024) as i32;
+        let (x0, y0) = (sx(self.r.x), sy(self.r.y));
+        let (x1, y1) = (sx(self.r.x + self.r.w), sy(self.r.y + self.r.h));
+        Rect::new(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+    }
+}
+
 /// A saved rectangle of canvas pixels (see `Canvas::save`).
 pub struct Saved {
     r: Rect,
@@ -237,6 +295,43 @@ impl Canvas {
                 }
                 let i = y as usize * self.w + x as usize;
                 self.px[i] = mix(self.px[i], 0xffffff, a * co / 16);
+            }
+        }
+    }
+
+    /// Canvas of size `w` x `h` at UI scale `s` whose background is one solid colour (for `Layer::from_pair`).
+    pub fn solid(w: usize, h: usize, s: i32, color: u32) -> Self {
+        let bg = alloc::vec![color; w * h];
+        Canvas { w, h, s, px: bg.clone(), bg }
+    }
+
+    /// Draw `layer` scaled by `k`/1024 about (`cx`, `cy`) and faded by `alpha`, nearest-neighbour sampling.
+    pub fn layer(&mut self, layer: &Layer, cx: i32, cy: i32, k: i32, alpha: u32) {
+        if layer.px.is_empty() || k <= 0 || alpha == 0 {
+            return;
+        }
+        let d = self.clip(layer.bounds(cx, cy, k));
+        let lr = layer.r;
+        for y in d.y..d.y + d.h {
+            let sy = cy + ((y - cy) as i64 * 1024 / k as i64) as i32;
+            if sy < lr.y || sy >= lr.y + lr.h {
+                continue;
+            }
+            let row = ((sy - lr.y) * lr.w) as usize;
+            for x in d.x..d.x + d.w {
+                let sx = cx + ((x - cx) as i64 * 1024 / k as i64) as i32;
+                if sx < lr.x || sx >= lr.x + lr.w {
+                    continue;
+                }
+                let j = row + (sx - lr.x) as usize;
+                let a = layer.a[j] as u32 * alpha / 255;
+                if a == 0 {
+                    continue;
+                }
+                let i = y as usize * self.w + x as usize;
+                let (p, q) = (layer.px[j], self.px[i]);
+                let ch = |sh: u32| (((p >> sh) & 0xff) * alpha / 255 + ((q >> sh) & 0xff) * (255 - a) / 255).min(255);
+                self.px[i] = (ch(16) << 16) | (ch(8) << 8) | ch(0);
             }
         }
     }

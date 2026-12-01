@@ -22,7 +22,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::arch::x86_64::_rdtsc;
 use core::time::Duration;
-use gfx::{Canvas, Font, Image, Rect, Ring, Saved};
+use gfx::{Canvas, Font, Image, Layer, Rect, Ring, Saved};
 use uefi::boot::{EventType, TimerTrigger, Tpl};
 use uefi::fs::FileSystem;
 use uefi::prelude::*;
@@ -39,6 +39,8 @@ const WHITE: u32 = 0xffffff;
 const ERROR: u32 = 0xb3261e;
 const COUNTDOWN_MS: u64 = 5000;
 const TRANSITION_MS: u64 = 400;
+// OCHNA-D6 criterion 5: the menu shrinks to this size (of 1024) while it fades in the transition.
+const RECEDE: i32 = 840;
 // OCHNA-D6 criterion 8: selection bar slide time, alpha of the rows that are not selected, shadow colour.
 const SLIDE_MS: u64 = 120;
 const DIM: u32 = 200;
@@ -348,8 +350,21 @@ fn ticks_per_ms() -> u64 {
     ((unsafe { _rdtsc() } - t0) / 50).max(1)
 }
 
-/// Logo flies from its menu place to the screen centre and grows to the splash size while the menu fades out.
+/// Logo flies from its menu place to the screen centre and grows to the splash size while the menu recedes (shrinks
+/// toward the panel centre to RECEDE/1024 of its size) and fades out, ease-out cubic over TRANSITION_MS.
+/// OCHNA-D6 criterion 5: the menu is drawn once into a transparent layer (on a black and a white canvas, see
+/// `gfx::Layer`) and each frame only scales and blends that layer; redrawing the panel, glass and text per frame would
+/// cost more than a frame. A full 4K frame is cheap only with write-combining on (wc.rs); without it the scaled area
+/// still repaints, just at a lower frame rate.
 fn transition(c: &mut Canvas, gop: &mut GraphicsOutput, f: &Fonts, l: &Layout, m: &Menu, tpm: u64) {
+    let layer = {
+        let mut black = Canvas::solid(c.w, c.h, c.s, 0x000000);
+        let mut white = Canvas::solid(c.w, c.h, c.s, 0xffffff);
+        draw_menu(&mut black, f, l, m, 0, 255);
+        draw_menu(&mut white, f, l, m, 0, 255);
+        Layer::from_pair(&black, &white, menu_rect(c, l))
+    };
+    let (px, py) = (l.panel.x + l.panel.w / 2, l.panel.y + l.panel.h / 2);
     let start = unsafe { _rdtsc() };
     let (cx0, cy0) = (l.logo.x + l.logo.w / 2, l.logo.y + l.logo.h / 2);
     let (cx1, cy1) = (c.w as i32 / 2, c.h as i32 / 2);
@@ -366,12 +381,12 @@ fn transition(c: &mut Canvas, gop: &mut GraphicsOutput, f: &Fonts, l: &Layout, m
         let lr = Rect::new(cx - img.w as i32 / 2, cy - img.h as i32 / 2, img.w as i32, img.h as i32);
         c.restore(prev);
         let alpha = (255 - e * 255 / 1024) as u32;
-        if alpha > 0 {
-            draw_menu(c, f, l, m, 0, alpha);
-        }
+        let k = 1024 - ((1024 - RECEDE) as i64 * e / 1024) as i32;
+        c.layer(&layer, px, py, k, alpha);
         c.image(img, lr.x, lr.y, 255);
-        c.present(gop, prev.union(lr));
-        prev = if alpha > 0 { lr.union(menu_rect(c, l)) } else { lr };
+        let menu = if alpha > 0 { layer.bounds(px, py, k) } else { Rect::default() };
+        c.present(gop, prev.union(lr).union(menu));
+        prev = lr.union(menu);
         if ms >= TRANSITION_MS {
             break;
         }
