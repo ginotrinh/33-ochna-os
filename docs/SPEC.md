@@ -241,9 +241,9 @@ Bố cục (theo khung menu live của Kali, ảnh mẫu `~/Pictures/ochna-logo/
 │      ┌──────────────────────────────────────────────────┐        │
 │      │               OchnaOS boot menu                  │        │
 │      │ ▶ OchnaOS                  6.18.65    (default)  │        │
-│      │   OchnaOS, other kernels                     ›   │        │
-│      │   Ubuntu 26.04                                   │        │
+│      │   Other kernels                              ›   │        │
 │      │   UEFI firmware settings                         │        │
+│      │   Ubuntu 26.04                                   │        │
 │      │   Reboot                                         │        │
 │      │   Power off                                      │        │
 │      └──────────────────────────────────────────────────┘        │
@@ -256,6 +256,10 @@ Bố cục (theo khung menu live của Kali, ảnh mẫu `~/Pictures/ochna-logo/
 - Khung menu: kính `--surface`, viền `--border`, bo góc 20, dòng cao 56, chữ 28 Roboto Condensed màu `--text`; dòng đang chọn nền `--accent`, chữ trắng.
 - Tiêu đề "OchnaOS" dùng Lora màu `--heading`.
 - Dòng dưới khung là lệnh khởi động của mục đang chọn, chữ đơn cách.
+- Thứ tự mục (anh chốt 2026-12-01): OchnaOS (kernel mới nhất), Other kernels, UEFI firmware settings, Ubuntu 26.04, Reboot, Power off.
+- Other kernels: Enter mở danh sách con các kernel còn trên ESP, Esc quay lại; chỉ hiện khi ESP có từ 2 kernel.
+- UEFI firmware settings: khởi động lại thẳng vào màn cài đặt BIOS của P50; giữ hay bỏ chờ anh chốt.
+- Ubuntu 26.04: nạp bộ khởi động của Ubuntu trên ổ kia, không cần F12.
 - Đếm ngược 5 giây bằng vòng tròn giống vòng context của Beauty Chat: cung ngắn dần, số giây còn lại ở giữa vòng; bấm phím bất kỳ thì dừng đếm ngược và vòng biến mất.
 - Chuyển sang vòng 2: logo phóng vào giữa màn, khung menu lùi và mờ dần; màn chờ bắt đầu với logo ở đúng chỗ đó.
 
