@@ -29,3 +29,4 @@ __pycache__/
 /tools/ochna-update/target/
 /logs/states/
 /tools/ochna-install/target/
+/tools/ochna-boot/target/

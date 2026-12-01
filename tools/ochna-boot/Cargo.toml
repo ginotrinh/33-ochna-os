@@ -1,0 +1,7 @@
+[package]
+name = "ochna-boot"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+uefi = { version = "0.41.0", features = ["alloc", "global_allocator", "panic_handler", "logger"] }
