@@ -189,9 +189,9 @@ Vì sao: journal OchnaOS (boot 2026-11-30 23:59) có `wireplumber`: "PipeWire's 
 
 Done when:
 - [ ] 1. `desktop/packages.txt` có `libspa-0.2-bluetooth`; image base dựng trên CI sau thay đổi này có gói đó, và trong máy ảo phiên đăng nhập qua greeter không có dòng "BlueZ SPA plugin is missing".
-- [ ] 2. Trên P50 sau khi cài `libspa-0.2-bluetooth` và đăng nhập lại: journal của phiên không còn dòng "BlueZ SPA plugin is missing"; `wpctl status` có thiết bị Bluetooth.
-- [ ] 3. Thiết bị Bluetooth của anh ghép và kết nối được từ applet Bluetooth của COSMIC, hiện thành đầu ra âm thanh với profile A2DP, anh nghe được âm thanh phát ra.
-- [ ] 4. Sau khi reboot, thiết bị tự kết nối lại (hoặc kết nối bằng một lần bấm trong applet) và vẫn phát được.
+- [x] 2. Trên P50 sau khi cài `libspa-0.2-bluetooth` và đăng nhập lại: journal của phiên không còn dòng "BlueZ SPA plugin is missing"; `wpctl status` có thiết bị Bluetooth. — bằng chứng: `~/ochna-bt-install.log` cài `libspa-0.2-bluetooth` 1.6.2-1ubuntu1.3, `COMMAND_EXIT_CODE="0"` (2026-12-01 09:05); journal các lần boot sau (09:11, 09:21): WirePlumber của `gino` không còn dòng "BlueZ SPA plugin is missing"; `~/ochna-bt-1.log` `wpctl status` có `LES-105 [bluez5]`.
+- [x] 3. Thiết bị Bluetooth của anh ghép và kết nối được từ applet Bluetooth của COSMIC, hiện thành đầu ra âm thanh với profile A2DP, anh nghe được âm thanh phát ra. — bằng chứng: loa LES-105 ghép bằng applet; `~/ochna-bt-2.log` (09:09): `bluetoothctl devices Connected` có LES-105, sink mặc định `bluez_output.0A:5D:F9:35:89:54`; anh nghe được `pw-play Front_Left.wav`; `~/ochna-bt-4.log`: `api.bluez5.profile` `a2dp-sink`, codec `sbc`.
+- [x] 4. Sau khi reboot, thiết bị tự kết nối lại (hoặc kết nối bằng một lần bấm trong applet) và vẫn phát được. — bằng chứng: lần đầu hỏng: sau reboot loa nối vào WirePlumber của greeter (journal 09:11: endpoint của greeter đăng ký 8.1 s, loa nối 8.4 s, greeter gỡ endpoint 14.0 s), không có tiếng tới khi ngắt và nối lại. Sau khi tắt `monitor.bluez` cho greeter: journal boot 09:21: greeter không đăng ký endpoint, WirePlumber của `gino` đăng ký 17.5 s, loa tự nối 20.4 s ("fd(31) ready"); `~/ochna-bt-4.log` `Connected: yes`, `Trusted: yes`, `a2dp-sink`; anh nghe được mà không bấm gì. Lần phát đầu mất vài trăm ms đầu câu (backlog 16).
 
 Ngoài phạm vi vòng 2: micro của tai nghe (profile HFP); hệ thống đã cài tự nhận gói mới thêm vào image qua `ochna-update` (hiện chỉ image mới có).
 

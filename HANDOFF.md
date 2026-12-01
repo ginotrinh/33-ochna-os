@@ -59,6 +59,7 @@
 12. ⏳ **Lỗi nhỏ của desktop trên máy thật** — `/etc/default/locale` không có (greetd `pam_env`), `xrdb` không có (`x11-xserver-utils`), greeter không tạo được watcher `CosmicTk`/`CosmicTheme`, `cosmic-workspaces` thiếu cấu hình `workspaces`.
 13. ⏳ **Dọn mục Windows còn sót** — mục "Windows Boot Manager" trong firmware và GRUB của Ubuntu trỏ vào `sdb` đã xoá (`efibootmgr`, `update-grub`).
 14. ⏳ **Âm thanh qua cổng của GPU rời** — `snd_hda_intel 0000:01:00.1` lỗi -22 "Too small PCI BAR0" trên kernel OchnaOS (không cấp được BAR), cùng thiết bị chạy trên kernel Ubuntu; chỉ ảnh hưởng âm thanh qua DP của GPU rời.
+16. ⏳ **Bluetooth mất đầu câu ở lần phát đầu** — loa LES-105: lần phát đầu sau khi rảnh nghe "nt left" thay vì "Front left", các lần sau đủ; đoán do PipeWire cho thiết bị Bluetooth ngủ khi rảnh, mở lại mất vài trăm ms (chưa kiểm). Hướng thử: `session.suspend-timeout-seconds = 0` cho node `bluez_output.*` (đánh đổi: tốn pin hơn khi không phát). Làm cùng vòng tinh chỉnh giao diện.
 15. ⏳ **Chuyển chỗ làm việc hằng ngày sang OchnaOS (anh chọn hướng 1, 2026-12-01)** — chuyển khi đủ 4 cổng: bộ gõ Telex chạy dưới COSMIC; metapackage `ochna-desktop` để máy đã cài nhận gói mới của image; cài được git, gh, nodejs, Claude Code và trình duyệt; lần cập nhật kernel 2026-12-07 qua `ochna-update` có DKMS NVIDIA build lại. Ubuntu trên NVMe giữ nguyên làm chỗ cứu hộ. Image hiện có `python3`, `curl`, `ssh`; không có git, gh, nodejs, trình duyệt, bộ gõ, qemu.
 
 
