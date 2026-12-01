@@ -1,6 +1,6 @@
 # SPEC OchnaOS
 
-Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`); giai đoạn 5 vòng 2, 2026-12-01; giai đoạn 6 vòng 1, 2026-12-01 (chữ 28 điểm logic, chuyển cảnh 400 ms; tiêu chí 6 đường dự phòng, tiêu chí 7 phím E ở vòng 1 và L ở vòng 2, rustup, crate `uefi`, `resvg`, ba font, cùng ngày; sửa cùng ngày: thêm tiêu chí 8, thanh chọn trượt và nổi kiểu 3D nhẹ, anh duyệt "cả 2, cứ làm, rồi đo sau").
+Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`); giai đoạn 5 vòng 2, 2026-12-01; giai đoạn 6 vòng 1, 2026-12-01 (chữ 28 điểm logic, chuyển cảnh 400 ms; tiêu chí 6 đường dự phòng, tiêu chí 7 phím E ở vòng 1 và L ở vòng 2, rustup, crate `uefi`, `resvg`, ba font, cùng ngày; sửa cùng ngày: thêm tiêu chí 8, thanh chọn trượt và nổi kiểu 3D nhẹ, anh duyệt "cả 2, cứ làm, rồi đo sau"; sửa 2026-12-02: bỏ dòng lệnh của mục đang chọn dưới khung, giữ khi bấm E).
 
 ## Kiến trúc
 
@@ -259,7 +259,7 @@ Bố cục (theo khung menu live của Kali, ảnh mẫu `~/Pictures/ochna-logo/
 
 - Khung menu: kính `--surface`, viền `--border`, bo góc 20, dòng cao 56, chữ 28 Roboto Condensed màu `--text`; dòng đang chọn nền `--accent`, chữ trắng.
 - Tiêu đề "OchnaOS" dùng Lora màu `--heading`.
-- Dòng dưới khung là lệnh khởi động của mục đang chọn, chữ đơn cách.
+- Dòng dưới khung để trống; chỉ hiện dòng lệnh khi bấm E để sửa (chữ đơn cách) hoặc thông báo lỗi (anh chốt 2026-12-02, bỏ dòng lệnh của mục đang chọn vì không cần).
 - Thứ tự mục (anh chốt 2026-12-01): OchnaOS (kernel mới nhất), Other kernels, UEFI firmware settings, Ubuntu 26.04, Reboot, Power off.
 - Other kernels: Enter mở danh sách con các kernel còn trên ESP, Esc quay lại; chỉ hiện khi ESP có từ 2 kernel.
 - UEFI firmware settings (anh chốt giữ 2026-12-01): khởi động lại thẳng vào màn cài đặt BIOS của P50.

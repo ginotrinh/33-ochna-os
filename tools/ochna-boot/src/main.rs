@@ -181,12 +181,6 @@ impl Menu {
         }
     }
 
-    fn cmdline(&self) -> String {
-        match self.entry() {
-            Some(k) => format!("> linux {} {}", self.entries[k].linux, self.entries[k].options),
-            None => String::new(),
-        }
-    }
 }
 
 /// Draw every element of the menu into the canvas with `alpha` (255 = opaque); the logo is drawn separately.
@@ -271,7 +265,9 @@ fn draw_footer(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, left_ms: u64, al
     let (line, color) = match (&m.edit, &m.message) {
         (Some(e), _) => (format!("> {e}_"), TEXT),
         (None, Some(msg)) => (msg.clone(), ERROR),
-        _ => (m.cmdline(), MUTED),
+        // OCHNA-D6: the selected item's command line is no longer shown (owner, 2026-12-02: it only added noise);
+        // E still opens it for editing, and errors still use this line.
+        _ => (String::new(), MUTED),
     };
     let lw = Canvas::text_width(f.mono, &line);
     let x = ((c.w as i32 - lw) / 2).max(16 * s);
