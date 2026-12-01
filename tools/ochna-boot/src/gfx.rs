@@ -47,6 +47,12 @@ impl Rect {
     }
 }
 
+/// A saved rectangle of canvas pixels (see `Canvas::save`).
+pub struct Saved {
+    r: Rect,
+    px: Vec<u32>,
+}
+
 /// Blend `c` over `d` with coverage `a` (0..255).
 #[inline]
 fn mix(d: u32, c: u32, a: u32) -> u32 {
@@ -174,6 +180,34 @@ impl Canvas {
         }
     }
 
+    /// Copy of the canvas inside `r`, to put back later with `put_back` (the panel without its rows).
+    pub fn save(&self, r: Rect) -> Saved {
+        let r = self.clip(r);
+        let mut px = Vec::with_capacity((r.w * r.h) as usize);
+        for y in r.y..r.y + r.h {
+            let i = y as usize * self.w + r.x as usize;
+            px.extend_from_slice(&self.px[i..i + r.w as usize]);
+        }
+        Saved { r, px }
+    }
+
+    /// Put the saved pixels back inside `r` (clipped to the saved area).
+    pub fn put_back(&mut self, sv: &Saved, r: Rect) {
+        let x0 = r.x.max(sv.r.x);
+        let y0 = r.y.max(sv.r.y);
+        let x1 = (r.x + r.w).min(sv.r.x + sv.r.w);
+        let y1 = (r.y + r.h).min(sv.r.y + sv.r.h);
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        let n = (x1 - x0) as usize;
+        for y in y0..y1 {
+            let d = y as usize * self.w + x0 as usize;
+            let s = (y - sv.r.y) as usize * sv.r.w as usize + (x0 - sv.r.x) as usize;
+            self.px[d..d + n].copy_from_slice(&sv.px[s..s + n]);
+        }
+    }
+
     pub fn text_width(font: &Font, text: &str) -> i32 {
         text.chars().map(|ch| Self::glyph(font, ch).5).sum()
     }
@@ -184,6 +218,13 @@ impl Canvas {
 
     /// Draw `text` with its baseline at `base`; returns the advance width.
     pub fn text(&mut self, font: &Font, x: i32, base: i32, text: &str, color: u32, alpha: u32) -> i32 {
+        self.text_in(font, x, base, text, (color, alpha), Rect::default(), (color, alpha))
+    }
+
+    /// Like `text`, but pixels inside `inside` use the second colour and alpha. The sliding selection bar crosses
+    /// rows mid-glyph, so a row's text turns white exactly where the bar covers it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn text_in(&mut self, font: &Font, x: i32, base: i32, text: &str, out: (u32, u32), inside: Rect, ins: (u32, u32)) -> i32 {
         let mut pen = x;
         for ch in text.chars() {
             let (_, gw, gh, xmin, ymin, adv, off) = Self::glyph(font, ch);
@@ -199,6 +240,8 @@ impl Canvas {
                     if x < 0 || x >= self.w as i32 {
                         continue;
                     }
+                    let hit = x >= inside.x && x < inside.x + inside.w && y >= inside.y && y < inside.y + inside.h;
+                    let (color, alpha) = if hit { ins } else { out };
                     let a = font.alpha[off + row * gw + col] as u32 * alpha / 255;
                     let i = y as usize * self.w + x as usize;
                     self.px[i] = mix(self.px[i], color, a);

@@ -21,7 +21,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::arch::x86_64::_rdtsc;
 use core::time::Duration;
-use gfx::{Canvas, Font, Image, Rect, Ring};
+use gfx::{Canvas, Font, Image, Rect, Ring, Saved};
 use uefi::boot::{EventType, TimerTrigger, Tpl};
 use uefi::fs::FileSystem;
 use uefi::prelude::*;
@@ -39,6 +39,10 @@ const WHITE: u32 = 0xffffff;
 const ERROR: u32 = 0xb3261e;
 const COUNTDOWN_MS: u64 = 5000;
 const TRANSITION_MS: u64 = 400;
+// OCHNA-D6 criterion 8: selection bar slide time, alpha of the rows that are not selected, shadow colour.
+const SLIDE_MS: u64 = 120;
+const DIM: u32 = 200;
+const SHADOW: u32 = 0x0b2a55;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Item {
@@ -161,6 +165,11 @@ impl Menu {
         }
     }
 
+    /// Index of the selected row in the list on screen (main menu or Other kernels).
+    fn cur(&self) -> usize {
+        self.sub.unwrap_or(self.sel)
+    }
+
     /// The kernel entry the selection points at, if any.
     fn entry(&self) -> Option<usize> {
         match self.sub {
@@ -182,6 +191,13 @@ impl Menu {
 
 /// Draw every element of the menu into the canvas with `alpha` (255 = opaque); the logo is drawn separately.
 fn draw_menu(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, left_ms: u64, alpha: u32) {
+    draw_frame(c, f, l, m, alpha);
+    draw_rows(c, f, l, m, row_y(l, m.cur()), 0..m.rows(), alpha);
+    draw_footer(c, f, l, m, left_ms, alpha);
+}
+
+/// Title, glass panel and panel heading: everything of the menu that does not depend on the selection.
+fn draw_frame(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, alpha: u32) {
     let s = c.s;
     let title = "OchnaOS";
     let tw = Canvas::text_width(f.title, title);
@@ -191,33 +207,59 @@ fn draw_menu(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, left_ms: u64, alph
     let head = if m.sub.is_some() { "Other kernels" } else { "OchnaOS boot menu" };
     let hw = Canvas::text_width(f.head, head);
     c.text(f.head, l.panel.x + (l.panel.w - hw) / 2, l.head_base, head, HEADING, alpha);
+}
+
+/// Top of row slot `i`.
+fn row_y(l: &Layout, i: usize) -> i32 {
+    l.row0 + i as i32 * l.row_h
+}
+
+/// The rows area of the panel, down to its bottom edge (the bar's shadow can reach the bottom padding).
+fn rows_rect(l: &Layout) -> Rect {
+    Rect::new(l.panel.x, l.row0, l.panel.w, l.panel.y + l.panel.h - l.row0)
+}
+
+/// OCHNA-D6 criterion 8: the selection bar for the row slot at `y`. It is a few percent larger than the row and sits
+/// on a soft shadow, so the selected row looks lifted off the glass; the other rows are drawn slightly faded.
+fn bar_rect(c: &Canvas, l: &Layout, y: i32) -> Rect {
+    let s = c.s;
+    Rect::new(l.panel.x + 4 * s, y + s, l.panel.w - 8 * s, l.row_h - 2 * s)
+}
+
+/// Selection bar (at slot top `bar_y`, which moves during the slide), its shadow and marker, and the labels of the
+/// rows in `rows`. Label pixels under the bar are white, the rest dark and faded.
+fn draw_rows(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, bar_y: i32, rows: core::ops::Range<usize>, alpha: u32) {
+    let s = c.s;
+    let bar = bar_rect(c, l, bar_y);
+    // Shadow: three fainter, wider-offset layers below the bar, largest first, like a blurred drop shadow.
+    for (k, a) in [(8, 14u32), (5, 22), (2, 34)] {
+        let r = Rect::new(bar.x + k * s / 2, bar.y + k * s, bar.w - k * s, bar.h);
+        c.panel(r, 14 * s, SHADOW, a, SHADOW, 0, alpha);
+    }
+    c.panel(bar, 14 * s, ACCENT, 255, ACCENT, 0, alpha);
 
     let pad = 24 * s;
-    for i in 0..m.rows() {
-        let y = l.row0 + i as i32 * l.row_h;
-        let selected = match m.sub {
-            Some(k) => k == i,
-            None => m.sel == i,
-        };
-        let row = Rect::new(l.panel.x + 10 * s, y + 4 * s, l.panel.w - 20 * s, l.row_h - 8 * s);
-        if selected {
-            c.panel(row, 12 * s, ACCENT, 255, ACCENT, 0, alpha);
-        }
-        let color = if selected { WHITE } else { TEXT };
-        let base = y + l.row_h / 2 + f.body.ascent / 3;
+    // Labels share one x, so the marker can travel with the bar without moving any text.
+    let lx = l.panel.x + pad + Canvas::text_width(f.body, "▶ ");
+    c.text(f.body, l.panel.x + pad, bar.y + bar.h / 2 + f.body.ascent / 3, "▶", WHITE, alpha);
+    let out = (TEXT, alpha * DIM / 255);
+    let ins = (WHITE, alpha);
+    for i in rows {
+        let base = row_y(l, i) + l.row_h / 2 + f.body.ascent / 3;
         if m.sub.is_some() && m.entries.is_empty() {
-            c.text(f.body, l.panel.x + pad, base, "No kernel found on the ESP", color, alpha);
+            c.text_in(f.body, lx, base, "No kernel found on the ESP", out, bar, ins);
             continue;
         }
         let (left, right) = m.label(i);
-        let marker = if selected { "▶ " } else { "   " };
-        let lw = c.text(f.body, l.panel.x + pad, base, marker, color, alpha);
-        c.text(f.body, l.panel.x + pad + lw, base, &left, color, alpha);
+        c.text_in(f.body, lx, base, &left, out, bar, ins);
         let rw = Canvas::text_width(f.body, &right);
-        c.text(f.body, l.panel.x + l.panel.w - pad - rw, base, &right, color, alpha);
+        c.text_in(f.body, l.panel.x + l.panel.w - pad - rw, base, &right, out, bar, ins);
     }
+}
 
-    // Command line of the selection, the edit field, or the last error.
+/// Command line (or edit field, or last error), countdown and key hints, below the panel.
+fn draw_footer(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, left_ms: u64, alpha: u32) {
+    let s = c.s;
     let (line, color) = match (&m.edit, &m.message) {
         (Some(e), _) => (format!("> {e}_"), TEXT),
         (None, Some(msg)) => (msg.clone(), ERROR),
@@ -244,6 +286,50 @@ fn draw_menu(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, left_ms: u64, alph
     };
     let hw = Canvas::text_width(f.small, hints);
     c.text(f.small, (c.w as i32 - hw) / 2, l.hint_base, hints, MUTED, alpha);
+}
+
+/// Everything under the panel that `draw_footer` paints.
+fn footer_rect(c: &Canvas, l: &Layout) -> Rect {
+    let y = l.panel.y + l.panel.h;
+    Rect::new(0, y, c.w as i32, c.h as i32 - y)
+}
+
+/// Repaint the whole menu area; returns the panel without rows, which `slide` paints over on each frame.
+fn redraw_all(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, left_ms: u64) -> Saved {
+    c.restore(menu_rect(c, l));
+    draw_frame(c, f, l, m, 255);
+    let base = c.save(rows_rect(l));
+    draw_rows(c, f, l, m, row_y(l, m.cur()), 0..m.rows(), 255);
+    draw_footer(c, f, l, m, left_ms, 255);
+    base
+}
+
+/// OCHNA-D6 criterion 8: move the selection bar from slot top `from_y` to row `to` in SLIDE_MS, ease-out cubic.
+/// Only the row slots the bar and its shadow cross are repainted and sent, because a full 4K frame costs about 171 ms
+/// on the P50 while two row slots cost a few ms (out/gop-bench/result.txt).
+#[allow(clippy::too_many_arguments)]
+fn slide(c: &mut Canvas, gop: &mut GraphicsOutput, f: &Fonts, l: &Layout, m: &Menu, base: &Saved, from_y: i32, to: usize, tpm: u64) {
+    let to_y = row_y(l, to);
+    let lo = ((from_y.min(to_y) - l.row0) / l.row_h).max(0) as usize;
+    let hi = ((from_y.max(to_y) - l.row0) / l.row_h) as usize;
+    // The shadow reaches into the next slot, or into the panel's bottom padding after the last row.
+    let last = (hi + 1).min(m.rows() - 1);
+    let bottom = if hi + 1 >= m.rows() { l.panel.y + l.panel.h } else { row_y(l, last + 1) };
+    let span = Rect::new(l.panel.x, row_y(l, lo), l.panel.w, bottom - row_y(l, lo));
+    let start = unsafe { _rdtsc() };
+    loop {
+        let ms = (unsafe { _rdtsc() } - start) / tpm;
+        let t = ms.min(SLIDE_MS) as i64 * 1024 / SLIDE_MS as i64;
+        let u = 1024 - t;
+        let e = 1024 - u * u / 1024 * u / 1024;
+        let y = from_y + ((to_y - from_y) as i64 * e / 1024) as i32;
+        c.put_back(base, span);
+        draw_rows(c, f, l, m, y, lo..last + 1, 255);
+        c.present(gop, span);
+        if ms >= SLIDE_MS {
+            break;
+        }
+    }
 }
 
 /// Everything below the logo that the menu repaints.
@@ -327,7 +413,8 @@ fn main() -> Status {
     let rows = m.items.len().max(m.entries.len());
     let l = layout(&c, &f, rows);
     c.image(&f.logos[0], l.logo.x, l.logo.y, 255);
-    draw_menu(&mut c, &f, &l, &m, COUNTDOWN_MS, 255);
+    let mut base = redraw_all(&mut c, &f, &l, &m, COUNTDOWN_MS);
+    let mut bar_y = row_y(&l, m.cur());
     c.present(gop.as_mut().unwrap(), Rect::new(0, 0, w as i32, h as i32));
 
     let timer = unsafe { uboot::create_event(EventType::TIMER, Tpl::CALLBACK, None, None) }.unwrap();
@@ -341,6 +428,8 @@ fn main() -> Status {
         let _ = uboot::wait_for_event(&mut events);
         let mut redraw = false;
         let mut boot_now = false;
+        // OCHNA-D6 criterion 8: arrow keys slide the bar and repaint only the footer, not the whole menu.
+        let mut moved = false;
 
         if m.countdown {
             let elapsed = (unsafe { _rdtsc() } - started) / tpm;
@@ -362,6 +451,8 @@ fn main() -> Status {
 
         while let Some(key) = read_key() {
             let had_countdown = m.countdown;
+            // An arrow key keeps a full redraw that an earlier key in the same batch asked for.
+            let redraw_before = redraw;
             m.countdown = false;
             m.message = None;
             redraw = true;
@@ -378,14 +469,22 @@ fn main() -> Status {
                 continue;
             }
             match key {
-                Key::Special(ScanCode::UP) => match m.sub.as_mut() {
-                    Some(k) => *k = k.saturating_sub(1),
-                    None => m.sel = m.sel.saturating_sub(1),
-                },
-                Key::Special(ScanCode::DOWN) => match m.sub.as_mut() {
-                    Some(k) => *k = (*k + 1).min(m.entries.len() - 1),
-                    None => m.sel = (m.sel + 1).min(m.items.len() - 1),
-                },
+                Key::Special(ScanCode::UP) => {
+                    match m.sub.as_mut() {
+                        Some(k) => *k = k.saturating_sub(1),
+                        None => m.sel = m.sel.saturating_sub(1),
+                    }
+                    redraw = redraw_before;
+                    moved = true;
+                }
+                Key::Special(ScanCode::DOWN) => {
+                    match m.sub.as_mut() {
+                        Some(k) => *k = (*k + 1).min(m.entries.len().max(1) - 1),
+                        None => m.sel = (m.sel + 1).min(m.items.len() - 1),
+                    }
+                    redraw = redraw_before;
+                    moved = true;
+                }
                 Key::Special(ScanCode::ESCAPE) => {
                     if m.sub.is_some() {
                         m.sub = None;
@@ -420,8 +519,19 @@ fn main() -> Status {
         if redraw {
             // The panel keeps the height of the longer list, so the logo and title never move.
             let r = menu_rect(&c, &l);
+            base = redraw_all(&mut c, &f, &l, &m, 0);
+            bar_y = row_y(&l, m.cur());
+            c.present(gop.as_mut().unwrap(), r);
+        } else if moved {
+            let to = m.cur();
+            if row_y(&l, to) != bar_y {
+                slide(&mut c, gop.as_mut().unwrap(), &f, &l, &m, &base, bar_y, to, tpm);
+                bar_y = row_y(&l, to);
+            }
+            // The command line follows the selection, and the first key also removes the countdown.
+            let r = footer_rect(&c, &l);
             c.restore(r);
-            draw_menu(&mut c, &f, &l, &m, 0, 255);
+            draw_footer(&mut c, &f, &l, &m, 0, 255);
             c.present(gop.as_mut().unwrap(), r);
         }
     }

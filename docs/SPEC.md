@@ -1,6 +1,6 @@
 # SPEC OchnaOS
 
-Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`); giai đoạn 5 vòng 2, 2026-12-01; giai đoạn 6 vòng 1, 2026-12-01 (chữ 28 điểm logic, chuyển cảnh 400 ms; tiêu chí 6 đường dự phòng, tiêu chí 7 phím E ở vòng 1 và L ở vòng 2, rustup, crate `uefi`, `resvg`, ba font, cùng ngày).
+Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`); giai đoạn 5 vòng 2, 2026-12-01; giai đoạn 6 vòng 1, 2026-12-01 (chữ 28 điểm logic, chuyển cảnh 400 ms; tiêu chí 6 đường dự phòng, tiêu chí 7 phím E ở vòng 1 và L ở vòng 2, rustup, crate `uefi`, `resvg`, ba font, cùng ngày; sửa cùng ngày: thêm tiêu chí 8, thanh chọn trượt và nổi kiểu 3D nhẹ, anh duyệt "cả 2, cứ làm, rồi đo sau").
 
 ## Kiến trúc
 
@@ -230,6 +230,7 @@ Done when:
 - [ ] 5. Chọn một mục Linux thì chạy chuyển cảnh 400 ms: logo phóng vào giữa màn, khung menu lùi và mờ dần, không giật (quay màn hình P50, không có khung hình đứng hoặc nhảy), kết thúc bằng khung chỉ còn logo giữa màn trên nền `--page-bg`, là khung đầu của màn chờ vòng 2.
 - [ ] 6. Menu lỗi hoặc không chạy được thì máy vẫn vào được OchnaOS mà không cần ổ USB.
 - [ ] 7. Phím E mở dòng lệnh của mục Linux đang chọn để sửa trước khi vào; phím L (xem log chữ) thuộc vòng 2, vòng 1 không hiện L ở dòng phím.
+- [ ] 8. Mũi tên lên xuống: thanh chọn trượt sang dòng mới trong khoảng 120 ms, chậm dần về cuối, không nhảy; dòng đang chọn nổi lên kiểu 3D nhẹ (bóng đổ dưới thanh, thanh to hơn dòng vài phần trăm), các dòng khác hơi mờ. Kiểm trong QEMU trước, đo trên P50 sau (quay màn hình, không có khung hình nhảy cóc).
 
 Quyết định (anh, 2026-12-01): tự viết ứng dụng UEFI bằng Rust thay cho menu của systemd-boot; bố cục dưới anh đã duyệt, chi tiết từng phần anh cho sau.
 
