@@ -25,7 +25,12 @@ q = subprocess.Popen([
     "-drive", f"if=pflash,format=raw,file={vars_fd}",
     "-drive", f"format=raw,file=fat:rw:{os.path.join(work, 'esp')}",
     *(["-drive", f"format=raw,file=fat:rw:{sys.argv[3]}"] if len(sys.argv) > 3 else []),
-    "-display", "none", "-vga", "std", "-no-reboot",
+    # OCHNA-D6: QEMU_RES=3840x2160 gives the std VGA enough memory and an EDID preferred mode, so OVMF starts at that
+    # size and the menu draws its 2x layout (the P50 panel); default keeps OVMF's 1280x800 start and the 1x layout
+    "-display", "none", "-no-reboot",
+    *(["-vga", "none", "-device",
+       "VGA,vgamem_mb=64,edid=on,xres={},yres={}".format(*os.environ["QEMU_RES"].split("x"))]
+      if os.environ.get("QEMU_RES") else ["-vga", "std"]),
     "-serial", f"file:{serial}", "-monitor", f"unix:{mon},server,nowait",
 ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 while not os.path.exists(mon):
