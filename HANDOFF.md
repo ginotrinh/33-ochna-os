@@ -78,14 +78,7 @@
 
 ## Ý tưởng đã ghi (icebox)
 
-18. **`ochna-code`: trình soạn thảo code viết bằng Rust, chạy native trên OchnaOS, thay VS Code cho anh** — anh chốt 2026-12-02: làm sau khi ochna-os hoàn chỉnh, bây giờ chưa dựng prototype. Mục tiêu đầu tiên là dùng riêng, native trên OchnaOS; bỏ bớt phụ kiện không dùng, chỉ viết vài module cơ bản thay các extension anh cần.
-   - Giả thuyết chưa kiểm: giao diện dùng libcosmic (cùng theme và nút cửa sổ với ochna-aero), không tự vẽ GUI và không dùng Qt. Rủi ro số một là Telex trong text widget của libcosmic; mục 15 ("bộ gõ Telex chạy dưới COSMIC") là điều kiện cần.
-   - Bước đệm rẻ nhất khi tới lúc: một cửa sổ libcosmic có một ô nhập, gõ Telex được, mở và lưu được một file; chưa cần highlight cú pháp hay LSP.
-
-19. **Bộ gõ tiếng Việt native cho P50 và OchnaOS, thay Lotus (fcitx5-lotus)** — anh nghiêng 2026-12-02, chưa quyết, chưa có SPEC. Lý do: Lotus ở chế độ `Preedit` vẫn thỉnh thoảng mất chữ.
-   - Số đo (gaos `wiki/vietnamese-input-method-linux-character-loss.md`): 2026-11-24, Chrome 158, Lotus 7.0.1, ô `textarea` thuần gõ đúng còn editor JavaScript mất chữ, do cuộc đua giữa Backspace giả lập qua uinput và chữ qua `text-input`; `Preedit` gõ đúng cả câu ở cùng ô. 2026-12-02: với `Preedit` vẫn thỉnh thoảng mất chữ, chưa ghi app nào và mẫu nào. Chưa thử `Surrounding Text`.
-   - "Native" chưa rõ nghĩa: một engine riêng cắm vào fcitx5 hay IBus, hoặc bộ gõ gắn vào toolkit của OchnaOS (libcosmic). Trước khi thiết kế phải so ý tưởng với bộ gõ mã nguồn mở (`GAOS-RUL-001` item 29 của gaos); gaos mới chỉ biết Lotus.
-   - Liên quan mục 15: nếu đi theo hướng gắn vào toolkit thì cổng "Telex chạy dưới COSMIC" có thể được giải quyết bằng chính bộ gõ này.
+18. **Ý tưởng và lỗi xây trên OchnaOS ghi ở `docs/backlogs.md`, mã `OCHNA-A<NNN>`** — hiện có `OCHNA-A001` ochna-code, `OCHNA-A002` ochna-text, `OCHNA-A003` bộ gõ tiếng Việt native, `OCHNA-A004` ochna-key. Mở file đó khi cần lấy việc.
 
 ## Snapshot
 
