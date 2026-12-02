@@ -78,7 +78,7 @@
 
 ## Ý tưởng đã ghi (icebox)
 
-18. **Ý tưởng và lỗi xây trên OchnaOS ghi ở `docs/backlogs.md`, mã `OCHNA-A<NNN>`** — hiện có `OCHNA-A001` ochna-code, `OCHNA-A002` ochna-text, `OCHNA-A003` bộ gõ tiếng Việt native, `OCHNA-A004` ochna-key. Mở file đó khi cần lấy việc.
+18. **Ý tưởng và lỗi xây trên OchnaOS ghi ở `docs/backlogs.md`, mã `OCHNA-A<NNN>`** — hiện có `OCHNA-A001` ochna-code (fork VS Code viết lại bằng Rust), `OCHNA-A002` ochna-text (editor thường), `OCHNA-A003` ochna-key (bộ gõ). Mở file đó khi cần lấy việc.
 
 ## Snapshot
 
