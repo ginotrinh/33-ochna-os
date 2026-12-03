@@ -75,6 +75,55 @@ fn set_vt_mode(vt: i32, mode: libc::c_ulong) -> Result<(), String> {
     Ok(())
 }
 
+/// Set when the splash unbound fbcon, so every exit path binds it again.
+static FBCON_UNBOUND: AtomicBool = AtomicBool::new(false);
+
+/// fbcon's entries under /sys/class/vtconsole (the one named "frame buffer device"; the other is the dummy console).
+fn fbcon_vtcons() -> Vec<PathBuf> {
+    std::fs::read_dir("/sys/class/vtconsole")
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.path())
+                .filter(|p| std::fs::read_to_string(p.join("name")).is_ok_and(|n| n.contains("frame buffer")))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// OCHNA-D6 black 2: with fbcon bound, greetd putting VT 1 back in text mode lets fbcon take the CRTC before the
+/// compositor's first frame. Unbound, the VT falls back to the dummy console, which draws nothing, so the splash frame
+/// stays until the compositor replaces it. Called every tick: a newly registered GPU framebuffer can bind fbcon again.
+fn unbind_fbcon() {
+    for p in fbcon_vtcons() {
+        let bind = p.join("bind");
+        if std::fs::read_to_string(&bind).is_ok_and(|b| b.trim() == "1") {
+            match std::fs::write(&bind, "0") {
+                Ok(()) => {
+                    FBCON_UNBOUND.store(true, Ordering::SeqCst);
+                    log!("{}: fbcon unbound", p.display());
+                }
+                Err(e) => log!("{}: unbind fbcon: {e}; fbcon may take the screen when the VT resets", p.display()),
+            }
+        }
+    }
+}
+
+/// Bind fbcon again (only if the splash unbound it, unless `force`), so the text console and its log come back.
+fn rebind_fbcon(force: bool) {
+    if !FBCON_UNBOUND.swap(false, Ordering::SeqCst) && !force {
+        return;
+    }
+    for p in fbcon_vtcons() {
+        let bind = p.join("bind");
+        if std::fs::read_to_string(&bind).is_ok_and(|b| b.trim() == "0") {
+            match std::fs::write(&bind, "1") {
+                Ok(()) => log!("{}: fbcon bound again", p.display()),
+                Err(e) => log!("{}: bind fbcon: {e}", p.display()),
+            }
+        }
+    }
+}
+
 /// Put the VT back in text mode so fbcon draws again; safe to call more than once.
 fn restore_vt() {
     let vt = VT_NUM.swap(-1, Ordering::SeqCst);
@@ -242,6 +291,9 @@ fn run(timeout: f64) {
     // Cards whose CRTC another master took: never drawn on again.
     let mut handed: HashSet<PathBuf> = HashSet::new();
     while !STOP.load(Ordering::SeqCst) && now() - start < timeout && !(!handed.is_empty() && shown.is_empty()) {
+        if handed.is_empty() {
+            unbind_fbcon();
+        }
         shown.retain(|d| {
             if !d.path.exists() {
                 log!("{}: device removed, fd closed (fb {:?})", d.path.display(), d.fb);
@@ -306,6 +358,9 @@ fn run(timeout: f64) {
         close_fb(d);
     }
     drop(shown);
+    // fbcon back first: under the compositor's DRM master it cannot change the screen, and without a hand-over it
+    // shows the text console.
+    rebind_fbcon(false);
     // After a hand-over the VT belongs to whoever took the screen; text mode here would break its display.
     if !handed.is_empty() {
         VT_NUM.store(-1, Ordering::SeqCst);
@@ -333,6 +388,7 @@ fn main() {
                 log!("splash exited cleanly, VT left as is");
                 return;
             }
+            rebind_fbcon(true);
             match active_vt() {
                 Ok(vt) => {
                     VT_NUM.store(vt, Ordering::SeqCst);
@@ -365,6 +421,7 @@ fn main() {
             };
             let default_hook = std::panic::take_hook();
             std::panic::set_hook(Box::new(move |p| {
+                rebind_fbcon(false);
                 restore_vt();
                 default_hook(p);
             }));
