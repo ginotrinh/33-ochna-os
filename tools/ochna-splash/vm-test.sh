@@ -12,6 +12,15 @@ SCP=(scp -q -i "$KEY" -P 2236 -o StrictHostKeyChecking=no -o UserKnownHostsFile=
 "$H/vm.sh" ssh 'systemctl stop ochna-splash-test.service 2>/dev/null; true'
 "${SCP[@]}" "$H/target/release/ochna-splash" root@127.0.0.1:/usr/local/bin/ochna-splash
 "${SCP[@]}" "$H/ochna-splash-test.service" root@127.0.0.1:/etc/systemd/system/ochna-splash-test.service
+# INITRAMFS=1: also start the splash from the initramfs (hook, init-top, init-bottom), rebuild the initrd and copy
+# it to the ESP entry the VM boots (/boot/efi/ochna/<kernel>/initrd.img).
+if [ "${INITRAMFS:-0}" = 1 ]; then
+    "$H/vm.sh" ssh 'mkdir -p /etc/initramfs-tools/hooks /etc/initramfs-tools/scripts/init-top /etc/initramfs-tools/scripts/init-bottom'
+    "${SCP[@]}" "$H/initramfs/hooks/ochna-splash" root@127.0.0.1:/etc/initramfs-tools/hooks/ochna-splash
+    "${SCP[@]}" "$H/initramfs/scripts/init-top/ochna-splash" root@127.0.0.1:/etc/initramfs-tools/scripts/init-top/ochna-splash
+    "${SCP[@]}" "$H/initramfs/scripts/init-bottom/ochna-splash" root@127.0.0.1:/etc/initramfs-tools/scripts/init-bottom/ochna-splash
+    "$H/vm.sh" ssh 'k=$(uname -r); update-initramfs -u -k "$k" >/dev/null && lsinitramfs /boot/initrd.img-$k | grep -c ochna-splash && cp /boot/initrd.img-$k /boot/efi/ochna/$k/initrd.img && echo "initrd on ESP updated"'
+fi
 "$H/vm.sh" ssh 'mkdir -p /etc/systemd/system/cosmic-greeter.service.d'
 "${SCP[@]}" "$H/cosmic-greeter-splash.conf" root@127.0.0.1:/etc/systemd/system/cosmic-greeter.service.d/ochna-splash.conf
 "$H/vm.sh" ssh 'systemctl daemon-reload && systemctl enable ochna-splash-test.service && systemctl reboot' || true

@@ -1,0 +1,10 @@
+#!/bin/sh
+# OCHNA-D6: start the splash as early as the initramfs allows, before fsck can print to the console.
+# Skipped with ochna.splash=0 on the kernel command line. Logs go to /dev/kmsg (the journal), not the console.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+grep -qw "ochna.splash=0" /proc/cmdline && exit 0
+[ -x /bin/ochna-splash ] || exit 0
+/bin/ochna-splash --kmsg --timeout 60 </dev/null >/dev/null 2>&1 &
+exit 0

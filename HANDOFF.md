@@ -60,8 +60,9 @@
        - ✅ 2026-12-04 log lần 5 đã đọc: không có fbdev thì màn chờ không vẽ được trên i915, logo là khung còn trong bộ nhớ firmware; commit đầu của cosmic-comp vẫn modeset đầy đủ và tắt panel trong khúc tối trước greeter. EDID 533250 kHz trùng firmware, lệch là do i915 tự tính. Sửa lỗi màn chờ đặt tty1 về chữ khi greeter đang chạy. Chi tiết `logs/notes.2026.12.md`.
        - ✅ 2026-12-04 anh chọn tắt fbdev (`drm_kms_helper.fbdev_emulation=0`), vá i915 ghi vào backlog 20.
        - ✅ 2026-12-04 anh duyệt tiêu chí 4, 5, 7 mới (`docs/SPEC.md`, dòng `Duyệt:` của giai đoạn 6 vòng 2).
-       - ⏳ Em: làm bước 3 (màn chờ chạy từ initramfs), rồi Esc tự vẽ log; tham số cmdline đi vào gói `ochna-splash` ở bước 6.
-       - ⏳ Em: chấm lần thử tiếp; rồi lát 2: so pixel khung đầu với khung cuối của menu, gộp mã vẽ dùng chung với `ochna-boot`.
+       - ✅ 2026-12-04 bước 3 đạt trong QEMU: màn chờ chạy từ initramfs (`tools/ochna-splash/initramfs/`), hiện từ khoảng 2.1 s kernel, `chroot` vào root thật trước `run-init`, nhường cho cosmic-comp. Chi tiết `logs/notes.2026.12.md`.
+       - ⏳ Em: mở rộng `p50-install.sh` để dựng lại initrd trong OchnaOS (chroot từ Ubuntu, bind `/dev` `/proc` `/sys`, mount ESP) và chép lên ESP, kèm bước gỡ; rồi đưa anh lần thử P50 thứ 6 với `drm_kms_helper.fbdev_emulation=0`.
+       - ⏳ Em: tiếp theo: Esc tự vẽ log (tiêu chí 5), phím L ở menu, thanh tiến trình (bước 4), so pixel khung đầu với khung cuối của menu và gộp mã vẽ dùng chung với `ochna-boot`; tham số cmdline vào gói `ochna-splash` ở bước 6.
    - Đầu vào của vòng 4 (desktop): viền khúc xạ kiểu Liquid Glass và global menu (anh chốt 2026-11-29 để làm khi đã cài lên máy, tối ưu trên máy rồi đưa về source); backlog 2 (bộ icon riêng), 12 (lỗi nhỏ của desktop), 15 (bộ gõ Telex), 16 (mất đầu câu Bluetooth).
    - Điều kiện trước: backlog 4 (bản build ở máy bị kho đè), nếu không thì `ochna-update` thay gói anh tự chỉnh trên P50 bằng bản của kho.
 

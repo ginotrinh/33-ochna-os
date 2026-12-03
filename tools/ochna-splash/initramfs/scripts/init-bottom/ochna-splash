@@ -1,0 +1,17 @@
+#!/bin/sh
+# OCHNA-D6: before run-init switches to the real root and deletes the initramfs, tell the splash to chroot into
+# ${rootmnt} (SIGUSR2) and wait for it, at most 1 s, so it keeps running and keeps the screen.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0 ;; esac
+[ -f /run/ochna-splash.pid ] || exit 0
+pid=$(cat /run/ochna-splash.pid)
+kill -0 "$pid" 2>/dev/null || exit 0
+echo "${rootmnt}" > /run/ochna-splash.newroot
+kill -USR2 "$pid"
+n=0
+while [ ! -e /run/ochna-splash.chrooted ] && [ "$n" -lt 100 ]; do
+	sleep 0.01
+	n=$((n + 1))
+done
+exit 0

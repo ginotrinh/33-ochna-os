@@ -6,7 +6,7 @@
 //! another master puts its own framebuffer on our CRTC (the greeter's compositor), it closes ours with CLOSEFB, so
 //! the image stays until that frame shows, and exits. On SIGTERM, SIGINT, `--timeout` or a panic it
 //! restores the VT to text mode; `--restore-vt` does only that, for the unit's ExecStopPost after a failed run.
-//! Usage: ochna-splash [--timeout <seconds>] | --release | --restore-vt | --dump <width> <height> <out.ppm>
+//! Usage: ochna-splash [--kmsg] [--timeout <seconds>] | --release | --restore-vt | --dump <width> <height> <out.ppm>
 //! Log lines go to stderr with CLOCK_MONOTONIC seconds, the clock of the kernel log.
 mod art;
 
@@ -51,8 +51,63 @@ fn now() -> f64 {
     ts.tv_sec as f64 + ts.tv_nsec as f64 / 1e9
 }
 
+/// `/dev/kmsg` fd when started with `--kmsg` (from the initramfs, where stderr is the console), else -1. Opened once
+/// at start, because `/dev` moves to the real root later.
+static KMSG_FD: AtomicI32 = AtomicI32::new(-1);
+
+/// One log line: to the kernel log at level 6 (the journal keeps it, `loglevel=3` keeps it off the screen) with
+/// `--kmsg`, else to stderr. One write per line, since each write to /dev/kmsg is one record.
+fn emit(line: &str) {
+    let fd = KMSG_FD.load(Ordering::SeqCst);
+    if fd >= 0 {
+        let rec = format!("<6>ochna-splash: {line}");
+        unsafe { libc::write(fd, rec.as_ptr().cast(), rec.len()) };
+    } else {
+        eprintln!("[{:.3}] ochna-splash: {line}", now());
+    }
+}
+
 macro_rules! log {
-    ($($a:tt)*) => { eprintln!("[{:.3}] ochna-splash: {}", now(), format!($($a)*)) };
+    ($($a:tt)*) => { emit(&format!($($a)*)) };
+}
+
+/// Set by SIGUSR2 from the initramfs init-bottom script: move into the real root before run-init deletes the
+/// initramfs, as Plymouth does with `--newroot`.
+static NEWROOT: AtomicBool = AtomicBool::new(false);
+/// Written by the init-bottom script: the real root's mount point (`${rootmnt}`, normally `/root`).
+const NEWROOT_FILE: &str = "/run/ochna-splash.newroot";
+/// Created by the splash once it is inside the real root; the init-bottom script waits for it.
+const CHROOTED_FILE: &str = "/run/ochna-splash.chrooted";
+
+extern "C" fn on_newroot(_: libc::c_int) {
+    NEWROOT.store(true, Ordering::SeqCst);
+}
+
+/// chroot into the real root named in NEWROOT_FILE, then report through a /run directory fd opened before the
+/// chroot (the real root's /run is still empty until init moves the initramfs /run onto it).
+fn enter_new_root() {
+    let root = match std::fs::read_to_string(NEWROOT_FILE) {
+        Ok(r) => r.trim().to_string(),
+        Err(e) => {
+            log!("{NEWROOT_FILE}: {e}; staying in the initramfs root");
+            return;
+        }
+    };
+    let Ok(run) = File::open("/run") else {
+        log!("cannot open /run before chroot; staying in the initramfs root");
+        return;
+    };
+    let Ok(croot) = std::ffi::CString::new(root.as_str()) else { return };
+    if unsafe { libc::chroot(croot.as_ptr()) } < 0 || std::env::set_current_dir("/").is_err() {
+        log!("chroot {root}: {}", std::io::Error::last_os_error());
+        return;
+    }
+    let name = std::ffi::CString::new(CHROOTED_FILE.trim_start_matches("/run/")).unwrap_or_default();
+    let fd = unsafe { libc::openat(run.as_raw_fd(), name.as_ptr(), libc::O_CREAT | libc::O_WRONLY | libc::O_CLOEXEC, 0o644) };
+    if fd >= 0 {
+        unsafe { libc::close(fd) };
+    }
+    log!("moved into the real root {root}");
 }
 
 /// `--release`, run before the greeter starts: signal the running splash and wait (at most 1 s) until it has faded
@@ -415,6 +470,9 @@ fn run(timeout: f64) {
         && !(greeter_at.is_some() && shown.is_empty())
         && !greeter_at.is_some_and(|t| now() - t > HANDOVER_WAIT)
     {
+        if NEWROOT.swap(false, Ordering::SeqCst) {
+            enter_new_root();
+        }
         if handed.is_empty() {
             unbind_fbcon();
         }
@@ -440,10 +498,8 @@ fn run(timeout: f64) {
             }
         }
         shown.retain(|d| {
-            if !d.path.exists() {
-                log!("{}: device removed, fd closed (fb {:?})", d.path.display(), d.fb);
-                return false;
-            }
+            // No check on the device path here: /dev is briefly missing while the initramfs moves it to the real
+            // root, and closing the simpledrm fd then would clear the screen. An unplugged device answers ENODEV.
             // Another master (the greeter's compositor, or fbcon after a VT reset) put its own framebuffer on our
             // CRTC: the hand-over is done on this card.
             match d.card.get_crtc(d.crtc).map(|c| c.framebuffer()) {
@@ -586,17 +642,27 @@ fn main() {
             }
         }
         _ => {
-            let timeout = match args.as_slice() {
-                [] => 30.0,
-                [flag, v] if flag == "--timeout" => v.parse().unwrap_or_else(|_| {
-                    eprintln!("--timeout needs seconds, got {v:?}");
-                    std::process::exit(2)
-                }),
-                _ => {
-                    eprintln!("usage: ochna-splash [--timeout <seconds>] | --release | --restore-vt | --dump <width> <height> <out.ppm>");
-                    std::process::exit(2)
+            let mut timeout = 30.0;
+            let mut it = args.iter();
+            while let Some(a) = it.next() {
+                match (a.as_str(), it.clone().next()) {
+                    ("--timeout", Some(v)) => {
+                        timeout = v.parse().unwrap_or_else(|_| {
+                            eprintln!("--timeout needs seconds, got {v:?}");
+                            std::process::exit(2)
+                        });
+                        it.next();
+                    }
+                    ("--kmsg", _) => match OpenOptions::new().write(true).custom_flags(libc::O_CLOEXEC).open("/dev/kmsg") {
+                        Ok(f) => KMSG_FD.store(std::os::fd::IntoRawFd::into_raw_fd(f), Ordering::SeqCst),
+                        Err(e) => eprintln!("/dev/kmsg: {e}; logging to stderr"),
+                    },
+                    _ => {
+                        eprintln!("usage: ochna-splash [--kmsg] [--timeout <seconds>] | --release | --restore-vt | --dump <width> <height> <out.ppm>");
+                        std::process::exit(2)
+                    }
                 }
-            };
+            }
             let default_hook = std::panic::take_hook();
             std::panic::set_hook(Box::new(move |p| {
                 rebind_fbcon(false);
@@ -609,6 +675,7 @@ fn main() {
                 // A hangup of a tty we opened must not end the splash.
                 libc::signal(libc::SIGHUP, libc::SIG_IGN);
                 libc::signal(libc::SIGUSR1, on_release as *const () as libc::sighandler_t);
+                libc::signal(libc::SIGUSR2, on_newroot as *const () as libc::sighandler_t);
             }
             // A stale RELEASED_FILE from a previous run would end the --release wait at once.
             let _ = std::fs::remove_file(RELEASED_FILE);

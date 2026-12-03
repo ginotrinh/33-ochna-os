@@ -3,6 +3,8 @@
 [Unit]
 Description=OchnaOS splash (test)
 DefaultDependencies=no
+# Started from the initramfs already (its pid file is in /run): do not start a second one.
+ConditionPathExists=!/run/ochna-splash.pid
 Before=systemd-udev-trigger.service
 
 [Service]
