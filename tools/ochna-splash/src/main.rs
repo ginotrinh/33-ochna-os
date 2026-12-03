@@ -1,9 +1,10 @@
 // OCHNA-D6: OchnaOS splash, stage 6 round 2 plan step 2 (screen hand-over without a black frame).
-//! Puts the active VT in graphics mode, draws the splash frame (`art::frame`) on every DRM card that has a connected
-//! connector, then drops DRM master but keeps the fd and framebuffer. Keeps each fd open until its device node
+//! Puts the active VT in graphics mode and unbinds fbcon, opens every DRM card as DRM master as soon as it appears
+//! and draws the splash frame (`art::frame`) on its connected output. Keeps each fd open until its device node
 //! disappears (simpledrm is removed when the real GPU driver binds) and draws the same frame on the card that
-//! replaces it. When another master puts its own framebuffer on our CRTC (the greeter's compositor), closes ours with
-//! CLOSEFB, so the image stays until that frame shows, and exits. On SIGTERM, SIGINT, `--timeout` or a panic it
+//! replaces it. When the greeter starts (the VT goes to text mode) it fades the frame and gives up DRM master; when
+//! another master puts its own framebuffer on our CRTC (the greeter's compositor), it closes ours with CLOSEFB, so
+//! the image stays until that frame shows, and exits. On SIGTERM, SIGINT, `--timeout` or a panic it
 //! restores the VT to text mode; `--restore-vt` does only that, for the unit's ExecStopPost after a failed run.
 //! Usage: ochna-splash [--timeout <seconds>] | --restore-vt | --dump <width> <height> <out.ppm>
 //! Log lines go to stderr with CLOCK_MONOTONIC seconds, the clock of the kernel log.
@@ -280,8 +281,11 @@ fn pick_output(card: &Card) -> std::io::Result<Option<(connector::Handle, crtc::
 /// when the real GPU driver replaces simpledrm at the same size.
 type FrameCache = Vec<((usize, usize), Vec<u32>)>;
 
-/// Open `path`, draw the splash frame on its connected output. Ok(None): the card has no connected output (yet).
-fn show_on(path: &Path, cache: &mut FrameCache) -> Result<Option<Display>, String> {
+/// Open a DRM card. Opening the primary node makes us DRM master when nobody is, and we keep it: while a userspace
+/// master exists the kernel's fbdev client (fbcon) cannot commit, and on the P50 fbcon's first commit on i915 uses
+/// the EDID pixel clock (534583 kHz) instead of the firmware's (533250 kHz), forcing a full modeset that powers the
+/// eDP panel off and on for about 1 s (P50 run 2, `logs/notes.2026.12.md`). Master is given up when the greeter starts.
+fn open_card(path: &Path) -> Result<Card, String> {
     let file = OpenOptions::new()
         .read(true)
         .write(true)
@@ -289,13 +293,18 @@ fn show_on(path: &Path, cache: &mut FrameCache) -> Result<Option<Display>, Strin
         .open(path)
         .map_err(|e| format!("open: {e}"))?;
     let card = Card(file);
-    // Opening made us DRM master if nobody was; querying needs no master, and a card polled while its panel is not
-    // reported yet (or never, the NVIDIA card) must not block the compositor from becoming master.
-    let _ = card.release_master_lock();
+    if let Err(e) = card.acquire_master_lock() {
+        log!("{}: not DRM master ({e}); fbcon may change the mode before the splash draws", path.display());
+    }
+    Ok(card)
+}
+
+/// Draw the splash frame on the connected output of `card`, keeping DRM master. Ok(Err(card)): no connected output
+/// yet, the card comes back to be checked again.
+fn show_on(path: &Path, card: Card, cache: &mut FrameCache) -> Result<Result<Display, Card>, String> {
     let Some((conn, crtc, mode)) = pick_output(&card).map_err(|e| format!("query outputs: {e}"))? else {
-        return Ok(None);
+        return Ok(Err(card));
     };
-    card.acquire_master_lock().map_err(|e| format!("take master: {e}"))?;
     let (w, h) = (mode.size().0 as u32, mode.size().1 as u32);
     let t0 = now();
     let mut buffer = card.create_dumb_buffer((w, h), DrmFourcc::Xrgb8888, 32).map_err(|e| format!("dumb buffer {w}x{h}: {e}"))?;
@@ -314,12 +323,7 @@ fn show_on(path: &Path, cache: &mut FrameCache) -> Result<Option<Display>, Strin
     };
     card.set_crtc(crtc, Some(fb), (0, 0), &[conn], Some(mode)).map_err(|e| format!("set crtc {crtc:?}: {e}"))?;
     log!("{}: frame {w}x{h} on {conn:?} {crtc:?} fb {fb:?} in {:.0} ms; CRTC before: {before}", path.display(), (now() - t0) * 1000.0);
-    // Give up DRM master but keep the fd and framebuffer, so the greeter's compositor can become master and replace
-    // the frame with its own (plan step 2, as Plymouth does for GDM).
-    if let Err(e) = card.release_master_lock() {
-        log!("{}: drop master: {e}; the compositor may not get the screen until the splash exits", path.display());
-    }
-    Ok(Some(Display { path: path.to_path_buf(), card, crtc, fb, buffer, w: w as usize, frame, faded: false }))
+    Ok(Ok(Display { path: path.to_path_buf(), card, crtc, fb, buffer, w: w as usize, frame, faded: false }))
 }
 
 /// Who allocated framebuffer `fb_id` on `card_path` (`/dev/dri/cardN`), from debugfs `dri/N/framebuffer`
@@ -355,27 +359,42 @@ fn run(timeout: f64) {
     }
     let start = now();
     let mut shown: Vec<Display> = Vec::new();
-    // Cards without a connected output, with the time of the last check: i915 reports the P50 panel only after its
-    // first probe, some 0.3 s after the card node appears, so these are checked again every 100 ms (cheap, no
-    // probe); the NVIDIA card with no panel stays here. Logged once per card.
-    let mut waiting: HashMap<PathBuf, f64> = HashMap::new();
+    // Cards open as DRM master with no connected output yet, with the time of the last check: i915 reports the P50
+    // panel only after its first probe, some 0.3 s after the card node appears, so these are checked again every
+    // 100 ms (cheap, no probe); the NVIDIA card with no panel stays here until the greeter starts. Logged once.
+    let mut waiting: HashMap<PathBuf, (Card, f64)> = HashMap::new();
+    let mut seen_waiting: HashSet<PathBuf> = HashSet::new();
     let mut frames: FrameCache = Vec::new();
     // Cards that failed, with the last error: a node can appear before its driver finished probing (ENOENT from the
     // first ioctl), so these are retried every tick and logged only when the error changes.
     let mut failed: HashMap<PathBuf, String> = HashMap::new();
     // Cards whose CRTC another master took: never drawn on again.
     let mut handed: HashSet<PathBuf> = HashSet::new();
-    while !STOP.load(Ordering::SeqCst) && now() - start < timeout && !(!handed.is_empty() && shown.is_empty()) {
+    // When the greeter started (our VT went to text mode); after HANDOVER_WAIT without a compositor frame the splash
+    // gives up and restores the text console (a console-only image has no compositor at all).
+    let mut greeter_at: Option<f64> = None;
+    const HANDOVER_WAIT: f64 = 15.0;
+    while !STOP.load(Ordering::SeqCst)
+        && now() - start < timeout
+        && !(!handed.is_empty() && shown.is_empty())
+        && !greeter_at.is_some_and(|t| now() - t > HANDOVER_WAIT)
+    {
         if handed.is_empty() {
             unbind_fbcon();
         }
         // greetd putting our VT back in text mode is the first sign of the greeter, about 0.8 s before the
-        // compositor's first frame (QEMU): fade now, so that frame follows a matching colour instead of the logo.
+        // compositor's first frame (QEMU): fade now, so that frame follows a matching colour instead of the logo, and
+        // give up DRM master (fade does) so the compositor can take it.
         let vt = VT_NUM.load(Ordering::SeqCst);
-        if vt >= 0 && shown.iter().any(|d| !d.faded) && vt_mode(vt) == Some(KD_TEXT) {
+        if vt >= 0 && greeter_at.is_none() && vt_mode(vt) == Some(KD_TEXT) {
+            greeter_at = Some(now());
             log!("tty{vt} switched to text mode (greeter starting), fading");
             for d in shown.iter_mut().filter(|d| !d.faded) {
                 fade(d);
+            }
+            if !waiting.is_empty() {
+                log!("closing {} card(s) without a connected output, so the compositor can open them", waiting.len());
+                waiting.clear();
             }
         }
         shown.retain(|d| {
@@ -407,40 +426,61 @@ fn run(timeout: f64) {
         });
         waiting.retain(|p, _| p.exists());
         failed.retain(|p, _| p.exists());
-        for path in cards() {
-            if shown.iter().any(|d| d.path == path) || handed.contains(&path) {
-                continue;
-            }
-            if waiting.get(&path).is_some_and(|&t| now() - t < 0.1) {
-                continue;
-            }
-            match show_on(&path, &mut frames) {
-                Ok(Some(d)) => {
-                    if waiting.remove(&path).is_some() {
-                        log!("{}: output connected now", path.display());
-                    }
-                    failed.remove(&path);
-                    shown.push(d);
+        // After the greeter started, new cards belong to the compositor.
+        if greeter_at.is_none() {
+            for path in cards() {
+                if shown.iter().any(|d| d.path == path) || handed.contains(&path) {
+                    continue;
                 }
-                Ok(None) => {
-                    if waiting.insert(path.clone(), now()).is_none() {
-                        log!("{}: no connected output yet, checking every 100 ms", path.display());
+                let card = match waiting.remove(&path) {
+                    Some((card, t)) if now() - t < 0.1 => {
+                        waiting.insert(path, (card, t));
+                        continue;
                     }
-                }
-                Err(e) => {
-                    if failed.get(&path) != Some(&e) {
-                        log!("{}: {e}; retrying", path.display());
-                        failed.insert(path, e);
+                    Some((card, _)) => card,
+                    None => match open_card(&path) {
+                        Ok(card) => card,
+                        Err(e) => {
+                            if failed.get(&path) != Some(&e) {
+                                log!("{}: {e}; retrying", path.display());
+                                failed.insert(path, e);
+                            }
+                            continue;
+                        }
+                    },
+                };
+                match show_on(&path, card, &mut frames) {
+                    Ok(Ok(d)) => {
+                        if seen_waiting.contains(&path) {
+                            log!("{}: output connected now", path.display());
+                        }
+                        failed.remove(&path);
+                        shown.push(d);
+                    }
+                    Ok(Err(card)) => {
+                        if seen_waiting.insert(path.clone()) {
+                            log!("{}: no connected output yet, checking every 100 ms", path.display());
+                        }
+                        waiting.insert(path, (card, now()));
+                    }
+                    Err(e) => {
+                        if failed.get(&path) != Some(&e) {
+                            log!("{}: {e}; retrying", path.display());
+                            failed.insert(path, e);
+                        }
                     }
                 }
             }
         }
         std::thread::sleep(Duration::from_millis(20));
     }
+    drop(waiting);
     let why = if !handed.is_empty() && shown.is_empty() {
         "handed over"
     } else if STOP.load(Ordering::SeqCst) {
         "signal"
+    } else if greeter_at.is_some() {
+        "no compositor frame within HANDOVER_WAIT after the greeter started"
     } else {
         "timeout"
     };

@@ -53,8 +53,9 @@
      - ⏳ (b) Bước 2 (trao màn hình), `tools/ochna-splash/`. Lát 1 trong QEMU (`vm-test.sh`, ảnh chụp 0.25 giây một khung): giữ hình qua lúc `simpledrm` đổi sang driver thật; trên image có desktop, màn chờ tách fbcon khỏi VT (hướng 1, anh chọn 2026-12-03) nên nhường thẳng cho cosmic-comp, không khung đen; khi greetd mở VT, màn chờ mờ dần 300 ms về màu nền khung đầu của cosmic-comp (anh duyệt 2026-12-03). Còn cú đổi từ nền tối sang khung đăng nhập: thuộc cosmic-greeter, vòng 3. QEMU không trả lời được đen 1 của i915. Chi tiết `logs/notes.2026.12.md`.
        - ✅ 2026-12-03 anh chốt màu đích của hiệu ứng mờ: giữ `#27292a` (màu nền khung đầu của cosmic-comp, hằng `FADE_TO`).
        - ✅ 2026-12-03 thử P50 lần 1 (`IMG_0029.MOV`): màn chờ bỏ qua i915 vì connector eDP chưa báo nối ở lần hỏi đầu, nên đen 1 khoảng 1.0 s và đen 3.4 s trước greeter; đã sửa (hỏi lại mỗi 100 ms). Chi tiết `logs/notes.2026.12.md`.
-       - ⏳ Anh: thử P50 lần 2, các bước như lần 1, thêm `drm.debug=0x04` vào dòng E để biết vì sao i915 tắt màn khoảng 1 giây. Bước `p50-install.sh remove` lưu `build/splash-p50-journal.log` và `build/splash-p50-kernel.log`.
-       - ⏳ Em: chấm clip lần 2 và log; rồi lát 2: so pixel khung đầu với khung cuối của menu, gộp mã vẽ dùng chung với `ochna-boot`.
+       - ✅ 2026-12-03 thử P50 lần 2 (`IMG_0030.MOV`, `drm.debug=0x04`): đen 0.95 s do fbcon commit mode EDID khác xung nhịp firmware, i915 tắt rồi bật nguồn panel; tối 3.85 s trước greeter do fbcon lấy lại CRTC. Đã sửa: màn chờ giữ DRM master từ lúc card xuất hiện tới khi greeter khởi động. Chi tiết `logs/notes.2026.12.md`.
+       - ⏳ Anh: thử P50 lần 3, các bước như lần 2 (giữ `drm.debug=0x04`).
+       - ⏳ Em: chấm clip lần 3 và log; rồi lát 2: so pixel khung đầu với khung cuối của menu, gộp mã vẽ dùng chung với `ochna-boot`.
    - Đầu vào của vòng 4 (desktop): viền khúc xạ kiểu Liquid Glass và global menu (anh chốt 2026-11-29 để làm khi đã cài lên máy, tối ưu trên máy rồi đưa về source); backlog 2 (bộ icon riêng), 12 (lỗi nhỏ của desktop), 15 (bộ gõ Telex), 16 (mất đầu câu Bluetooth).
    - Điều kiện trước: backlog 4 (bản build ở máy bị kho đè), nếu không thì `ochna-update` thay gói anh tự chỉnh trên P50 bằng bản của kho.
 
