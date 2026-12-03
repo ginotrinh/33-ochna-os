@@ -276,8 +276,12 @@ fn pick_output(card: &Card) -> std::io::Result<Option<(connector::Handle, crtc::
     Ok(None)
 }
 
-/// Open `path`, draw the splash frame on its connected output. Ok(None): the card has no connected output.
-fn show_on(path: &Path) -> Result<Option<Display>, String> {
+/// Splash frames already rendered, by size: a 4K frame takes about 200 ms to render on the P50, too long to redo
+/// when the real GPU driver replaces simpledrm at the same size.
+type FrameCache = Vec<((usize, usize), Vec<u32>)>;
+
+/// Open `path`, draw the splash frame on its connected output. Ok(None): the card has no connected output (yet).
+fn show_on(path: &Path, cache: &mut FrameCache) -> Result<Option<Display>, String> {
     let file = OpenOptions::new()
         .read(true)
         .write(true)
@@ -285,13 +289,21 @@ fn show_on(path: &Path) -> Result<Option<Display>, String> {
         .open(path)
         .map_err(|e| format!("open: {e}"))?;
     let card = Card(file);
+    // Opening made us DRM master if nobody was; querying needs no master, and a card polled while its panel is not
+    // reported yet (or never, the NVIDIA card) must not block the compositor from becoming master.
+    let _ = card.release_master_lock();
     let Some((conn, crtc, mode)) = pick_output(&card).map_err(|e| format!("query outputs: {e}"))? else {
         return Ok(None);
     };
+    card.acquire_master_lock().map_err(|e| format!("take master: {e}"))?;
     let (w, h) = (mode.size().0 as u32, mode.size().1 as u32);
     let t0 = now();
     let mut buffer = card.create_dumb_buffer((w, h), DrmFourcc::Xrgb8888, 32).map_err(|e| format!("dumb buffer {w}x{h}: {e}"))?;
-    let frame = art::frame(w as usize, h as usize);
+    let size = (w as usize, h as usize);
+    if !cache.iter().any(|(s, _)| *s == size) {
+        cache.push((size, art::frame(size.0, size.1)));
+    }
+    let frame = cache.iter().find(|(s, _)| *s == size).map(|(_, f)| f.clone()).unwrap_or_default();
     write_pixels(&card, &mut buffer, w as usize, &frame).map_err(|e| format!("map: {e}"))?;
     let fb = card.add_framebuffer(&buffer, 24, 32).map_err(|e| format!("add framebuffer: {e}"))?;
     // What the driver left on the CRTC before our frame: no mode means our set_crtc is a full modeset; no fb means
@@ -343,9 +355,11 @@ fn run(timeout: f64) {
     }
     let start = now();
     let mut shown: Vec<Display> = Vec::new();
-    // Cards without a connected output (an NVIDIA card with no panel): logged once, retried only after their node
-    // goes away and comes back.
-    let mut skipped: HashSet<PathBuf> = HashSet::new();
+    // Cards without a connected output, with the time of the last check: i915 reports the P50 panel only after its
+    // first probe, some 0.3 s after the card node appears, so these are checked again every 100 ms (cheap, no
+    // probe); the NVIDIA card with no panel stays here. Logged once per card.
+    let mut waiting: HashMap<PathBuf, f64> = HashMap::new();
+    let mut frames: FrameCache = Vec::new();
     // Cards that failed, with the last error: a node can appear before its driver finished probing (ENOENT from the
     // first ioctl), so these are retried every tick and logged only when the error changes.
     let mut failed: HashMap<PathBuf, String> = HashMap::new();
@@ -391,20 +405,27 @@ fn run(timeout: f64) {
                 }
             }
         });
-        skipped.retain(|p| p.exists());
+        waiting.retain(|p, _| p.exists());
         failed.retain(|p, _| p.exists());
         for path in cards() {
-            if shown.iter().any(|d| d.path == path) || skipped.contains(&path) || handed.contains(&path) {
+            if shown.iter().any(|d| d.path == path) || handed.contains(&path) {
                 continue;
             }
-            match show_on(&path) {
+            if waiting.get(&path).is_some_and(|&t| now() - t < 0.1) {
+                continue;
+            }
+            match show_on(&path, &mut frames) {
                 Ok(Some(d)) => {
+                    if waiting.remove(&path).is_some() {
+                        log!("{}: output connected now", path.display());
+                    }
                     failed.remove(&path);
                     shown.push(d);
                 }
                 Ok(None) => {
-                    log!("{}: no connected output, skipped", path.display());
-                    skipped.insert(path);
+                    if waiting.insert(path.clone(), now()).is_none() {
+                        log!("{}: no connected output yet, checking every 100 ms", path.display());
+                    }
                 }
                 Err(e) => {
                     if failed.get(&path) != Some(&e) {

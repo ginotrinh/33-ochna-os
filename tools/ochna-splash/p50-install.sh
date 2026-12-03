@@ -33,8 +33,12 @@ remove)
     out="$H/../../build/splash-p50-journal.log"
     journalctl -D "$MNT/var/log/journal" -o short-monotonic -u ochna-splash-test.service --no-pager > "$out" || true
     journalctl -D "$MNT/var/log/journal" -b 0 -k -o short-monotonic --no-pager | grep -E "simpledrm|i915|nvidia-drm|Console: switching|fbcon" >> "$out" || true
-    chown "${SUDO_UID:-0}:${SUDO_GID:-0}" "$out"
-    echo "splash journal saved to $out ($(wc -l < "$out") lines)"
+    journalctl -D "$MNT/var/log/journal" -b 0 -o short-monotonic --no-pager | grep -E "greetd|cosmic-greeter|cosmic-comp" >> "$out" || true
+    # Whole kernel log of that boot (with drm.debug on the command line it shows why i915 changes the mode).
+    kout="$H/../../build/splash-p50-kernel.log"
+    journalctl -D "$MNT/var/log/journal" -b 0 -k -o short-monotonic --no-pager > "$kout" || true
+    chown "${SUDO_UID:-0}:${SUDO_GID:-0}" "$out" "$kout"
+    echo "splash journal saved to $out ($(wc -l < "$out") lines), kernel log to $kout ($(wc -l < "$kout") lines)"
     rm -f -- "$MNT/$WANTS" "$MNT/$UNIT" "$MNT/$BIN"
     echo "removed $BIN, $UNIT, $WANTS" ;;
 *)
