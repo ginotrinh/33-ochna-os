@@ -410,6 +410,9 @@ fn run(timeout: f64) {
     while !STOP.load(Ordering::SeqCst)
         && now() - start < timeout
         && !(!handed.is_empty() && shown.is_empty())
+        // Greeter started while the splash shows nothing on a card (P50 with fbdev off: the panel is reported only
+        // when the compositor probes it): nothing to hand over, the VT already belongs to the greeter.
+        && !(greeter_at.is_some() && shown.is_empty())
         && !greeter_at.is_some_and(|t| now() - t > HANDOVER_WAIT)
     {
         if handed.is_empty() {
@@ -514,8 +517,11 @@ fn run(timeout: f64) {
         std::thread::sleep(Duration::from_millis(20));
     }
     drop(waiting);
+    let greeter_owns_vt = greeter_at.is_some() && shown.is_empty();
     let why = if !handed.is_empty() && shown.is_empty() {
         "handed over"
+    } else if greeter_owns_vt {
+        "greeter started, no card showing the splash"
     } else if STOP.load(Ordering::SeqCst) {
         "signal"
     } else if greeter_at.is_some() {
@@ -531,8 +537,9 @@ fn run(timeout: f64) {
     // fbcon back first: under the compositor's DRM master it cannot change the screen, and without a hand-over it
     // shows the text console.
     rebind_fbcon(false);
-    // After a hand-over the VT belongs to whoever took the screen; text mode here would break its display.
-    if !handed.is_empty() {
+    // After a hand-over, or once the greeter started with nothing left on screen from us, the VT belongs to the
+    // greeter; text mode here would break its display.
+    if !handed.is_empty() || greeter_owns_vt {
         VT_NUM.store(-1, Ordering::SeqCst);
     } else {
         restore_vt();
