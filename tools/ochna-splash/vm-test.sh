@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# OCHNA-D6: slice 1 test in the VM started by vm.sh: install the binary and test unit, reboot, take a screendump
+# every 0.2 s for 25 s, then print the splash journal and the kernel DRM lines of that boot.
+# Usage: tools/ochna-splash/vm-test.sh   (VM already up: tools/ochna-splash/vm.sh start)
+# Output: frames in ~/vms/ochna33/splash/current/frames/, mean brightness per frame on stdout (frames.txt).
+set -euo pipefail
+H=$(cd "$(dirname "$0")" && pwd)
+RUN=$HOME/vms/ochna33/splash/current
+KEY=$HOME/.ssh/id_ed25519
+SCP=(scp -q -i "$KEY" -P 2236 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+# A splash still running from the previous boot keeps the binary busy.
+"$H/vm.sh" ssh 'systemctl stop ochna-splash-test.service 2>/dev/null; true'
+"${SCP[@]}" "$H/target/release/ochna-splash" root@127.0.0.1:/usr/local/bin/ochna-splash
+"${SCP[@]}" "$H/ochna-splash-test.service" root@127.0.0.1:/etc/systemd/system/ochna-splash-test.service
+"$H/vm.sh" ssh 'systemctl daemon-reload && systemctl enable ochna-splash-test.service && systemctl reboot' || true
+mkdir -p "$RUN/frames"
+python3 "$H/vm-frames.py" "$RUN/mon.sock" "$RUN/frames" 25 0.2 "$RUN/serial.log" > "$RUN/frames.txt"
+for _ in $(seq 1 40); do "$H/vm.sh" ssh true 2>/dev/null && break; sleep 3; done
+echo "== primary planes while the splash runs (unit timeout 60 s)"
+"$H/vm.sh" ssh 'for d in /sys/kernel/debug/dri/*/state; do echo "$d"; grep -A3 "^plane" "$d" | grep -E "^plane|crtc=|fb=|allocated"; done'
+echo "== splash journal"
+"$H/vm.sh" ssh 'journalctl -b -o short-monotonic -u ochna-splash-test.service --no-pager | tail -20'
+echo "== kernel DRM"
+"$H/vm.sh" ssh 'journalctl -b -k -o short-monotonic --no-pager | grep -E "simpledrm|virtio_gpu|Console: switching|fbcon" | head -12'
+echo "== frames (time s, mean brightness, distinct from previous)"
+cat "$RUN/frames.txt"

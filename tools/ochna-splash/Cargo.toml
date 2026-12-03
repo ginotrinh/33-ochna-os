@@ -1,0 +1,11 @@
+[package]
+name = "ochna-splash"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+drm = "0.15.0"
+libc = "0.2.191"
+
+[build-dependencies]
+resvg = "0.50.0"

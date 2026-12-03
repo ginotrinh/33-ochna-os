@@ -30,3 +30,4 @@ __pycache__/
 /logs/states/
 /tools/ochna-install/target/
 /tools/ochna-boot/target*/
+/tools/ochna-splash/target/

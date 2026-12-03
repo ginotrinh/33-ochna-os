@@ -1,0 +1,15 @@
+# OCHNA-D6: test unit for slice 1 (stage 6 round 2 step 2), started from the root fs before udev coldplug so the
+# splash is on simpledrm when the real GPU driver binds. Not the shipped unit (step 3 starts it from the initramfs).
+[Unit]
+Description=OchnaOS splash (test)
+DefaultDependencies=no
+Before=systemd-udev-trigger.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/ochna-splash --timeout 60
+ExecStopPost=/usr/local/bin/ochna-splash --restore-vt
+StandardError=journal
+
+[Install]
+WantedBy=sysinit.target
