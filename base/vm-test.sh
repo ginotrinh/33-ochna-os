@@ -63,6 +63,8 @@ if grep -q 'login:' "$SERIAL"; then log "PASS serial console login prompt"; else
 # OCHNA-B2: criterion 3
 check "NetworkManager connected" "[ \"\$(nmcli -t -f STATE general)\" = connected ]"
 check "network (https kernel.org)" "curl -fsI --max-time 20 https://www.kernel.org"
+# OCHNA-B9: the pam_env locale file must resolve
+check "/etc/default/locale resolves to a LANG line" "grep -q '^LANG=' /etc/default/locale"
 check "disk write and read 256 MiB" "dd if=/dev/urandom of=/root/t bs=1M count=256 status=none && sync && sha256sum /root/t && rm /root/t"
 # OCHNA-B2: criterion 4
 check "apt update and upgrade" "DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -qq"
