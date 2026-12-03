@@ -289,6 +289,15 @@ Quyết định (anh, 2026-12-03):
 - Màn chờ tự viết bằng Rust (luật 11), không dùng Plymouth, để tự bảo trì và ít phụ thuộc. Phần giữ hình khi kernel đổi chế độ màn hình và phần trao màn hình cho greeter thuộc phạm vi vòng này.
 - Thanh đứng yên tối đa 1 giây (tiêu chí 3) và chậm hơn số nền tối đa 1 giây (tiêu chí 6) là mức mặc định; anh nới sau khi đo nếu cần.
 
+Quyết định (anh, 2026-12-04):
+- Cmdline của OchnaOS có `drm_kms_helper.fbdev_emulation=0`: client fbdev của kernel không đặt mode lúc driver GPU lên, logo nằm yên tới khi greeter khởi động. Màn hình không còn console chữ.
+- Vá i915 để chuyển cấu hình firmware không tắt panel: backlog 20, mở khi cách trên gây sự cố.
+
+Đề xuất đổi tiêu chí 4, 5, 7 (chờ anh duyệt, 2026-12-04):
+- 4. Không khung đen nào từ Enter ở menu tới lúc greeter khởi động; màn chờ mờ dần về màu nền đầu tiên của compositor (`#27292a`). Từ lúc đó tới khung đăng nhập chỉ có màu nền đó, kể cả một lần panel tắt nguồn khi compositor đặt mode đầu tiên. Đúng cả khi cài `ochna-p50-nvidia`.
+- 5. Xem log chữ khi cần: Esc trong màn chờ hiện log của journal do màn chờ tự vẽ; phím L ở menu vòng 1 vào OchnaOS có console chữ và log thay màn chờ (bỏ `quiet`, bật lại fbdev; dòng phím của menu hiện L).
+- 7. Màn chờ hỏng (thiếu theme, GPU không nhận) thì máy vẫn vào greeter, không treo. Log đọc bằng phím L ở menu hoặc `journalctl -b -1` ở lần boot sau.
+
 ### Vòng 3: màn đăng nhập
 
 Cái gì: cosmic-greeter mang giao diện riêng của OchnaOS, nối liền với màn chờ của vòng 2 và với desktop của vòng 4.

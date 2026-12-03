@@ -58,7 +58,9 @@
        - ✅ 2026-12-04 thử P50 lần 4 (`IMG_0032.MOV`, `fsck.mode=skip`): fbcon hoãn nhưng client fbdev vẫn ép modeset, đen 1.6 s; màn chờ giữ master lúc mờ dần làm cosmic-comp chết một lần. Đã sửa phần sau bằng `--release` trong `ExecStartPre` của greeter. Chi tiết `logs/notes.2026.12.md`.
        - ✅ 2026-12-04 thử P50 lần 5 (`IMG_0033.MOV`, `drm_kms_helper.fbdev_emulation=0`): logo liền từ Enter tới lúc mờ dần (3.6 tới 8.85 s), hết đoạn tắt panel, xác nhận nguyên nhân là client fbdev. Còn một nháy tối khoảng 80 ms đầu hiệu ứng mờ và nền `#27292a` 4.5 s trước khung xám của cosmic-comp; chưa có log.
        - ✅ 2026-12-04 log lần 5 đã đọc: không có fbdev thì màn chờ không vẽ được trên i915, logo là khung còn trong bộ nhớ firmware; commit đầu của cosmic-comp vẫn modeset đầy đủ và tắt panel trong khúc tối trước greeter. EDID 533250 kHz trùng firmware, lệch là do i915 tự tính. Sửa lỗi màn chờ đặt tty1 về chữ khi greeter đang chạy. Chi tiết `logs/notes.2026.12.md`.
-       - ⏳ Anh: chọn hướng lâu dài cho đoạn tắt panel: tắt fbdev (logo liền tới greeter, mất console chữ trên màn), vá i915 cho fastset (giữ console, tốn công nghiên cứu), hay giữ nguyên.
+       - ✅ 2026-12-04 anh chọn tắt fbdev (`drm_kms_helper.fbdev_emulation=0`), vá i915 ghi vào backlog 20.
+       - ⏳ Anh: duyệt đề xuất đổi tiêu chí 4, 5, 7 trong `docs/SPEC.md` (giai đoạn 6 vòng 2).
+       - ⏳ Em: sau khi duyệt, làm bước 3 (màn chờ chạy từ initramfs), rồi Esc tự vẽ log; tham số cmdline đi vào gói `ochna-splash` ở bước 6.
        - ⏳ Em: chấm lần thử tiếp; rồi lát 2: so pixel khung đầu với khung cuối của menu, gộp mã vẽ dùng chung với `ochna-boot`.
    - Đầu vào của vòng 4 (desktop): viền khúc xạ kiểu Liquid Glass và global menu (anh chốt 2026-11-29 để làm khi đã cài lên máy, tối ưu trên máy rồi đưa về source); backlog 2 (bộ icon riêng), 12 (lỗi nhỏ của desktop), 15 (bộ gõ Telex), 16 (mất đầu câu Bluetooth).
    - Điều kiện trước: backlog 4 (bản build ở máy bị kho đè), nếu không thì `ochna-update` thay gói anh tự chỉnh trên P50 bằng bản của kho.
@@ -103,6 +105,9 @@
     - Bluetooth mất đầu câu: mục 16.
     - Chạy `/gaos-init` trong OchnaOS để kiểm dòng Beauty-Chat (gaos HANDOFF mục 356); cần clone gaos vào máy trước.
     - Chạy `sni-split-proxy` trên OchnaOS: `docs/backlogs.md` `OCHNA-A004`.
+20. ⏳ **Vá i915 để chuyển cấu hình firmware không tắt panel (mở khi cách tắt fbdev gây sự cố)** — anh chốt 2026-12-04: OchnaOS tắt fbdev (SPEC giai đoạn 6 vòng 2, quyết định 2026-12-04); việc này chỉ làm khi cách đó gây sự cố (mất console khi cần cứu máy, greeter hỏng mà không có chữ, driver khác cần fbdev).
+    - Bối cảnh đo trên P50: i915 tính xung nhịp 534583 kHz, firmware và EDID chạy 533250 kHz, "fastset requirement not met in dp_m_n, dpll_hw_state, crtc_clock", nên commit đầu tiên (fbdev hoặc cosmic-comp) luôn modeset đầy đủ và tắt nguồn panel; framebuffer 4K của firmware bị bỏ vì vượt nửa vùng nhớ dành riêng 64 MiB. Log: `logs/notes.2026.12.md` các mục thử P50 lần 2 tới 5.
+    - Hướng mổ xẻ: đọc `intel_pipe_config_compare` và cách i915 chọn DPLL, M/N cho eDP trên Skylake ở kernel 6.18; xem có thể nhận DPLL và M/N đang chạy của firmware (đọc lại lúc probe) khi mode trùng, hoặc so xung nhịp có dung sai; vá trong `kernel/series`.
 
 ## Ý tưởng đã ghi (icebox)
 
