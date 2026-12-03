@@ -31,3 +31,11 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Liên quan HANDOFF mục 15 (cổng "Telex chạy dưới COSMIC").
 - Số đo: `logs/notes.2026.12.md`.
 - Nguồn: `apps/inbox/20261202-234746-gaos-y-tuong-bo-go-tieng-viet-native-cho-p50-va-ochnaos.md`.
+
+### OCHNA-A004: chạy ochna-proxy trên OchnaOS
+
+- Loại: việc. Trạng thái: chờ làm (anh ghi 2026-12-03).
+- Chạy `sni-split-proxy` của `34-ochna-proxy` trên OchnaOS giống bản đang chạy trên Ubuntu P50: user service `sni-split-proxy` nghe `0.0.0.0:8899`, chỉ nhận loopback và Tailscale (cách cài ở `34-ochna-proxy/README.md`, mục "Run on the P50").
+- Trên OchnaOS hiện thiếu (kiểm 2026-12-03 từ Ubuntu, đọc dpkg của `sdb2`): `tailscale`, Go (không cần nếu chép file chạy đã build), `~/.local/bin/sni-split-proxy`, linger của user `gino` (`sudo loginctl enable-linger gino`).
+- Điểm cần quyết: P50 khởi động kép nên OchnaOS là một máy Tailscale riêng với IP khác bản Ubuntu; máy khách (macOS, Android, iOS) đang trỏ vào IP Tailscale của Ubuntu sẽ không qua proxy khi P50 chạy OchnaOS, trừ khi đổi cách trỏ.
+- Liên quan HANDOFF mục 15 (chuyển chỗ làm việc hằng ngày sang OchnaOS).
