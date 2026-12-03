@@ -6,7 +6,7 @@
 //! another master puts its own framebuffer on our CRTC (the greeter's compositor), it closes ours with CLOSEFB, so
 //! the image stays until that frame shows, and exits. On SIGTERM, SIGINT, `--timeout` or a panic it
 //! restores the VT to text mode; `--restore-vt` does only that, for the unit's ExecStopPost after a failed run.
-//! Usage: ochna-splash [--timeout <seconds>] | --restore-vt | --dump <width> <height> <out.ppm>
+//! Usage: ochna-splash [--timeout <seconds>] | --release | --restore-vt | --dump <width> <height> <out.ppm>
 //! Log lines go to stderr with CLOCK_MONOTONIC seconds, the clock of the kernel log.
 mod art;
 
@@ -33,6 +33,17 @@ const KDGETMODE: libc::c_ulong = 0x4B3B;
 /// fd: getty's vhangup() on that VT makes every fd opened before it fail with EIO.
 static VT_NUM: AtomicI32 = AtomicI32::new(-1);
 static STOP: AtomicBool = AtomicBool::new(false);
+/// Set by SIGUSR1 from `ochna-splash --release`: the greeter is about to start.
+static RELEASE: AtomicBool = AtomicBool::new(false);
+/// Handshake with `--release`: the running splash writes its pid here at start and creates RELEASED_FILE once it
+/// has faded and given up DRM master.
+const PID_FILE: &str = "/run/ochna-splash.pid";
+const RELEASED_FILE: &str = "/run/ochna-splash.released";
+
+extern "C" fn on_release(_: libc::c_int) {
+    RELEASE.store(true, Ordering::SeqCst);
+}
+
 
 fn now() -> f64 {
     let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
@@ -42,6 +53,28 @@ fn now() -> f64 {
 
 macro_rules! log {
     ($($a:tt)*) => { eprintln!("[{:.3}] ochna-splash: {}", now(), format!($($a)*)) };
+}
+
+/// `--release`, run before the greeter starts: signal the running splash and wait (at most 1 s) until it has faded
+/// and given up DRM master. Always succeeds, so a missing or stuck splash never blocks the greeter.
+fn release_running_splash() {
+    let Ok(pid) = std::fs::read_to_string(PID_FILE).map(|s| s.trim().parse::<i32>().unwrap_or(0)) else {
+        log!("--release: no {PID_FILE}, no splash running");
+        return;
+    };
+    if pid <= 0 || unsafe { libc::kill(pid, libc::SIGUSR1) } < 0 {
+        log!("--release: cannot signal pid {pid}: {}", std::io::Error::last_os_error());
+        return;
+    }
+    let start = now();
+    while now() - start < 1.0 {
+        if Path::new(RELEASED_FILE).exists() || unsafe { libc::kill(pid, 0) } < 0 {
+            log!("--release: splash released the screen after {:.0} ms", (now() - start) * 1000.0);
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    log!("--release: no answer from pid {pid} within 1 s, greeter starts anyway");
 }
 
 #[repr(C)]
@@ -382,19 +415,25 @@ fn run(timeout: f64) {
         if handed.is_empty() {
             unbind_fbcon();
         }
-        // greetd putting our VT back in text mode is the first sign of the greeter, about 0.8 s before the
-        // compositor's first frame (QEMU): fade now, so that frame follows a matching colour instead of the logo, and
-        // give up DRM master (fade does) so the compositor can take it.
+        // The greeter is about to start: `--release` from the greeter unit's ExecStartPre (SIGUSR1) asks for it before
+        // greetd runs; our VT going to text mode (greetd opened it) is the fallback when that hook is missing. Fade, so
+        // the compositor's first frame follows a matching colour instead of the logo, give up DRM master (fade does)
+        // and close cards without an output: the compositor must get every card as master (P50 run 4: while the
+        // splash still held master, cosmic-comp failed to add card1 and exited, the greeter came 3.4 s later).
         let vt = VT_NUM.load(Ordering::SeqCst);
-        if vt >= 0 && greeter_at.is_none() && vt_mode(vt) == Some(KD_TEXT) {
+        let asked = RELEASE.load(Ordering::SeqCst);
+        if greeter_at.is_none() && (asked || (vt >= 0 && vt_mode(vt) == Some(KD_TEXT))) {
             greeter_at = Some(now());
-            log!("tty{vt} switched to text mode (greeter starting), fading");
+            log!("greeter starting ({}), fading", if asked { "SIGUSR1 from --release" } else { "VT in text mode" });
             for d in shown.iter_mut().filter(|d| !d.faded) {
                 fade(d);
             }
             if !waiting.is_empty() {
                 log!("closing {} card(s) without a connected output, so the compositor can open them", waiting.len());
                 waiting.clear();
+            }
+            if let Err(e) = std::fs::write(RELEASED_FILE, b"") {
+                log!("{RELEASED_FILE}: {e}; --release will wait for its timeout");
             }
         }
         shown.retain(|d| {
@@ -528,6 +567,7 @@ fn main() {
                 Err(e) => log!("no VT ({e}); nothing to restore"),
             }
         }
+        Some("--release") => release_running_splash(),
         Some("--dump") if args.len() == 4 => {
             let (Ok(w), Ok(h)) = (args[1].parse(), args[2].parse()) else {
                 eprintln!("--dump <width> <height> <out.ppm>");
@@ -546,7 +586,7 @@ fn main() {
                     std::process::exit(2)
                 }),
                 _ => {
-                    eprintln!("usage: ochna-splash [--timeout <seconds>] | --restore-vt | --dump <width> <height> <out.ppm>");
+                    eprintln!("usage: ochna-splash [--timeout <seconds>] | --release | --restore-vt | --dump <width> <height> <out.ppm>");
                     std::process::exit(2)
                 }
             };
@@ -561,8 +601,15 @@ fn main() {
                 libc::signal(libc::SIGINT, on_signal as *const () as libc::sighandler_t);
                 // A hangup of a tty we opened must not end the splash.
                 libc::signal(libc::SIGHUP, libc::SIG_IGN);
+                libc::signal(libc::SIGUSR1, on_release as *const () as libc::sighandler_t);
+            }
+            // A stale RELEASED_FILE from a previous run would end the --release wait at once.
+            let _ = std::fs::remove_file(RELEASED_FILE);
+            if let Err(e) = std::fs::write(PID_FILE, format!("{}\n", std::process::id())) {
+                log!("{PID_FILE}: {e}; --release cannot find the splash, the VT fallback still works");
             }
             run(timeout);
+            let _ = std::fs::remove_file(PID_FILE);
         }
     }
 }

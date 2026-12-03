@@ -12,6 +12,8 @@ SCP=(scp -q -i "$KEY" -P 2236 -o StrictHostKeyChecking=no -o UserKnownHostsFile=
 "$H/vm.sh" ssh 'systemctl stop ochna-splash-test.service 2>/dev/null; true'
 "${SCP[@]}" "$H/target/release/ochna-splash" root@127.0.0.1:/usr/local/bin/ochna-splash
 "${SCP[@]}" "$H/ochna-splash-test.service" root@127.0.0.1:/etc/systemd/system/ochna-splash-test.service
+"$H/vm.sh" ssh 'mkdir -p /etc/systemd/system/cosmic-greeter.service.d'
+"${SCP[@]}" "$H/cosmic-greeter-splash.conf" root@127.0.0.1:/etc/systemd/system/cosmic-greeter.service.d/ochna-splash.conf
 "$H/vm.sh" ssh 'systemctl daemon-reload && systemctl enable ochna-splash-test.service && systemctl reboot' || true
 mkdir -p "$RUN/frames"
 python3 "$H/vm-frames.py" "$RUN/mon.sock" "$RUN/frames" 25 0.2 "$RUN/serial.log" > "$RUN/frames.txt"

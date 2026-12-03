@@ -55,7 +55,8 @@
        - ✅ 2026-12-03 thử P50 lần 1 (`IMG_0029.MOV`): màn chờ bỏ qua i915 vì connector eDP chưa báo nối ở lần hỏi đầu, nên đen 1 khoảng 1.0 s và đen 3.4 s trước greeter; đã sửa (hỏi lại mỗi 100 ms). Chi tiết `logs/notes.2026.12.md`.
        - ✅ 2026-12-03 thử P50 lần 2 (`IMG_0030.MOV`, `drm.debug=0x04`): đen 0.95 s do fbcon commit mode EDID khác xung nhịp firmware, i915 tắt rồi bật nguồn panel; tối 3.85 s trước greeter do fbcon lấy lại CRTC. Đã sửa: màn chờ giữ DRM master từ lúc card xuất hiện tới khi greeter khởi động. Chi tiết `logs/notes.2026.12.md`.
        - ✅ 2026-12-04 thử P50 lần 3 (`IMG_0031.MOV`): giữ master không chặn được commit khởi tạo của fbcon, clip y như lần 2. Giả thuyết bị bác và hướng tiếp ở `logs/notes.2026.12.md`.
-       - ⏳ Anh: chọn hướng tiếp: thử P50 lần 4 thêm `fsck.mode=skip` (không sửa mã), tăng bộ nhớ đồ hoạ trong BIOS, hay tắt hẳn console chữ trên màn hình.
+       - ✅ 2026-12-04 thử P50 lần 4 (`IMG_0032.MOV`, `fsck.mode=skip`): fbcon hoãn nhưng client fbdev vẫn ép modeset, đen 1.6 s; màn chờ giữ master lúc mờ dần làm cosmic-comp chết một lần. Đã sửa phần sau bằng `--release` trong `ExecStartPre` của greeter. Chi tiết `logs/notes.2026.12.md`.
+       - ⏳ Anh: thử P50 lần 5 với `drm_kms_helper.fbdev_emulation=0` trên dòng E, để xác nhận tắt fbdev thì hết đoạn tắt panel; rồi quyết có giữ cách đó lâu dài không (mất console chữ trên màn hình).
        - ⏳ Em: chấm lần thử tiếp; rồi lát 2: so pixel khung đầu với khung cuối của menu, gộp mã vẽ dùng chung với `ochna-boot`.
    - Đầu vào của vòng 4 (desktop): viền khúc xạ kiểu Liquid Glass và global menu (anh chốt 2026-11-29 để làm khi đã cài lên máy, tối ưu trên máy rồi đưa về source); backlog 2 (bộ icon riêng), 12 (lỗi nhỏ của desktop), 15 (bộ gõ Telex), 16 (mất đầu câu Bluetooth).
    - Điều kiện trước: backlog 4 (bản build ở máy bị kho đè), nếu không thì `ochna-update` thay gói anh tự chỉnh trên P50 bằng bản của kho.
