@@ -46,6 +46,8 @@
    - ✅ 2026-12-01: anh duyệt, đã push (`0448a33`); workflow `desktop` run `46600990763` xanh (job `extras` dựng gói trong container), `apt` run `46604638834` xanh, kho có `ochna-boot_0.1.0+ochna23_amd64.deb` (HTTP 200 trên GitHub Pages).
    - ✅ 2026-12-02: anh cài `ochna-boot` (ochna24) trong OchnaOS; menu đồ hoạ hiện ngay khi bật máy, vòng đếm tự vào OchnaOS, giữ Space ra menu systemd-boot (video `IMG_0016.mov` trong chat). SPEC tiêu chí 1, 3, 6 đạt. Còn: tiêu chí 2 (thử Firmware, Reboot, Power off, Other kernels trên máy thật), 4 (đợt kernel 2026-12-07), 5 (chuyển cảnh, chờ thử bản có WC), 7 (phím E trên máy thật), 8 (thanh trượt trên máy thật).
    - (đã làm, giữ để tra) Chờ anh trên P50: `sudo apt update && sudo apt install ochna-boot`, chỉ sau khi mục test ở trên chạy tốt (cài xong menu thành mặc định với `timeout 0`; menu hỏng thì giữ Space lúc bật máy để ra menu systemd-boot, hoặc F12 vào Ubuntu rồi `sudo apt remove ochna-boot` trong chroot). `base/update-test.sh` đã có nhánh kiểm `default menu.conf` và mục menu còn sau khi gỡ kernel (`a785b4b`, mới `bash -n`, chưa chạy trong VM: cần kernel mới có Release, đợt 2026-12-07).
+   - ✅ 2026-12-03 vòng 1 dùng hằng ngày được, 6/8 tiêu chí: tiêu chí 5 đạt (`IMG_0025.MOV`, ochna25); còn tiêu chí 2 (anh thử Reboot, Power off trên P50; Other kernels chờ kernel thứ hai) và 4 (cập nhật kernel 2026-12-07).
+   - ⏳ 2026-12-03 thứ tự anh chốt (`CLAUDE.md` luật 12): (a) `OCHNA-B9` locale: overlay chuyển sang `/etc/locale.conf`, `vm-test.sh` thêm kiểm; chờ anh cho push để CI `base` dựng lại image và chạy `vm-test`; (b) SPEC vòng 2 màn chờ đã viết bản đề xuất 8 tiêu chí, chờ anh duyệt và trả lời 3 câu hỏi (Plymouth hay Rust, mức đứng yên 1 giây, chậm hơn tối đa 1 giây).
    - Đầu vào của vòng 4 (desktop): viền khúc xạ kiểu Liquid Glass và global menu (anh chốt 2026-11-29 để làm khi đã cài lên máy, tối ưu trên máy rồi đưa về source); backlog 2 (bộ icon riêng), 12 (lỗi nhỏ của desktop), 15 (bộ gõ Telex), 16 (mất đầu câu Bluetooth).
    - Điều kiện trước: backlog 4 (bản build ở máy bị kho đè), nếu không thì `ochna-update` thay gói anh tự chỉnh trên P50 bằng bản của kho.
 
@@ -81,6 +83,14 @@
     - ⏳ Ghim Firefox xuống dock trên máy đã cài: thư mục cấu hình dock của user còn rỗng nên dock lấy mặc định của image (Files, Term, Settings; `OCHNA-D12` chỉ ghim app image cài sẵn, nên không thêm Firefox vào image). Anh chạy trong OchnaOS: `mkdir -p ~/.config/cosmic/com.system76.CosmicAppList/v1 && printf '[\n    "com.system76.CosmicFiles",\n    "com.system76.CosmicTerm",\n    "com.system76.CosmicSettings",\n    "firefox_firefox",\n]\n' > ~/.config/cosmic/com.system76.CosmicAppList/v1/favorites`, icon hiện ngay hoặc sau khi đăng xuất.
 17. ⏳ **Viền kính kiểu iPhone cho nút và khung trên desktop** — anh chốt 2026-12-01 sau khi menu khởi động có viền kính: áp cùng kiểu cho dock, nút, khung cửa sổ và thư mục trên desktop ochna-aero (mẫu: ảnh màn hình chính iPhone anh gửi trong chat 2026-12-01: nền trong mờ, viền sáng ở trên trái, tối ở dưới phải, ánh hồng và xanh ở mép, góc bo mềm). Làm khi đã vào desktop, cùng mục viền khúc xạ Liquid Glass ở vòng 4 (NEXT ACTION 14). Cách vẽ trong menu: `glass_rim` và `sheen` ở `tools/ochna-boot/src/gfx.rs`.
 
+
+19. ⏳ **Gói việc thao tác trên desktop OchnaOS (làm khi tới vòng desktop, `CLAUDE.md` luật 12)** — anh chốt 2026-12-03 dồn lại, làm một lượt trong OchnaOS:
+    - Telex: cài `fcitx5` cùng `fcitx5-unikey`, cấu hình theo mục 15, gõ thử ở Terminal, Firefox, Text Editor.
+    - Ghim Firefox xuống dock: lệnh ở mục 15.
+    - Tạo `/etc/locale.conf` trên máy đã cài (`echo 'LANG=C.UTF-8' | sudo tee /etc/locale.conf`), vì máy cài trước `OCHNA-B9` không nhận overlay mới; kiểm lần boot sau journal không còn `pam_env ... /etc/default/locale`.
+    - Bluetooth mất đầu câu: mục 16.
+    - Chạy `/gaos-init` trong OchnaOS để kiểm dòng Beauty-Chat (gaos HANDOFF mục 356); cần clone gaos vào máy trước.
+    - Chạy `sni-split-proxy` trên OchnaOS: `docs/backlogs.md` `OCHNA-A004`.
 
 ## Ý tưởng đã ghi (icebox)
 

@@ -20,3 +20,4 @@
 9. `HANDOFF.md` theo khuôn HANDOFF của gaos.
 10. Comment trong mã: ticket ID và mô tả ngắn, tiếng Anh. BUG, FIX, WHY ghi vào `logs/notes.<YYYY.MM>.md` kèm ticket ID.
 11. Mã mới (driver, desktop, công cụ): viết bằng Rust; chỉ dùng C khi Rust không làm được, ghi lý do vào `logs/notes`.
+12. Thứ tự làm việc theo đường khởi động: menu khởi động, màn chờ, màn đăng nhập, desktop. Việc cần thao tác trên desktop gom vào một mục backlog trong `HANDOFF.md`, làm khi tới vòng desktop.

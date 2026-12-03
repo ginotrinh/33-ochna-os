@@ -269,13 +269,26 @@ Bố cục (theo khung menu live của Kali, ảnh mẫu `~/Pictures/ochna-logo/
 
 ### Vòng 2: màn chờ hoa mai
 
-Cái gì: từ lúc kernel nạp tới lúc greeter sẵn sàng, màn hình chỉ có logo hoa mai và một thanh tiến trình chạy mượt, không có chữ log.
+Cái gì: từ lúc kernel nạp tới lúc greeter sẵn sàng, màn hình chỉ có logo hoa mai và một thanh tiến trình chạy mượt, không có chữ log, không có màn đen.
 
-Done when (phác thảo):
-- [ ] 1. Boot P50 không lộ dòng log nào giữa menu và greeter; log vẫn đọc được bằng `journalctl -b`.
-- [ ] 2. Thanh tiến trình đi từ đầu tới cuối theo tiến độ khởi động thật, không đứng yên quá một mức anh chốt.
-- [ ] 3. Có cách xem log chữ khi cần (một phím hoặc một mục menu ở vòng 1).
-- [ ] 4. Từ màn chờ sang greeter theo ràng buộc chung.
+Vì sao: số đo nền trên P50 (gói ochna25, `IMG_0025.MOV`, sai số khoảng 0.5 giây): từ Enter ở menu tới greeter khoảng 10.6 giây, gồm khoảng 1.4 giây chỉ có logo, 5 giây log chữ, 4 giây màn đen. Cmdline đang dùng không có `quiet`, image không có màn chờ.
+
+Done when (bản đề xuất, chờ duyệt):
+- [ ] 1. Từ khung cuối của vòng 1 (logo giữa màn) tới greeter, không khung nào có chữ log hay con trỏ; quay P50 120 khung/giây để kiểm. Log vẫn đọc được bằng `journalctl -b`.
+- [ ] 2. Màn chờ: nền `--page-bg` phủ toàn màn, logo hoa mai đúng vị trí và cỡ của khung cuối vòng 1 (không nhảy khi chuyển), thanh tiến trình dưới logo theo màu `--accent`.
+- [ ] 3. Thanh đi từ rỗng tới đầy theo tiến độ khởi động thật, không đứng yên quá 1 giây, đầy khi greeter sẵn sàng.
+- [ ] 4. Không khung đen nào từ Enter ở menu tới greeter; màn chờ mờ dần sang greeter. Đúng cả khi cài `ochna-p50-nvidia`.
+- [ ] 5. Xem log chữ khi cần: Esc trong màn chờ hiện log chữ; phím L ở menu vòng 1 vào OchnaOS với log chữ thay màn chờ (dòng phím của menu hiện L).
+- [ ] 6. Từ Enter tới greeter không dài hơn số nền 10.6 giây quá 1 giây.
+- [ ] 7. Màn chờ hỏng (thiếu theme, GPU không nhận) thì máy vẫn vào greeter, hiện log chữ thay vì treo.
+- [ ] 8. Máy đã cài nhận màn chờ qua `apt upgrade`, không cần cài lại image.
+
+Ngoài phạm vi: giao diện greeter (vòng 3); màn tắt máy và khởi động lại.
+
+Câu hỏi cần anh chốt khi duyệt:
+1. Dựng màn chờ bằng Plymouth (gói có sẵn của Ubuntu, theme riêng gồm ảnh và script) hay tự viết bằng Rust (luật 11). Gaos nghiêng Plymouth: đã lo phần giữ hình khi kernel đổi chế độ màn hình và phần trao màn hình cho greeter; theme là ảnh và cấu hình, không phải mã driver (hai phần đó theo hiểu biết chung về Plymouth, chưa kiểm với cosmic-greeter). Tự viết bằng Rust phải tự làm hai phần đó.
+2. Mức đứng yên tối đa của thanh: đề xuất 1 giây (tiêu chí 3).
+3. Thời gian cho phép chậm hơn số nền: đề xuất 1 giây (tiêu chí 6).
 
 ### Vòng 3: màn đăng nhập
 
