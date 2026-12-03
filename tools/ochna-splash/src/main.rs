@@ -26,6 +26,7 @@ const VT_GETSTATE: libc::c_ulong = 0x5603;
 const KDSETMODE: libc::c_ulong = 0x4B3A;
 const KD_TEXT: libc::c_ulong = 0;
 const KD_GRAPHICS: libc::c_ulong = 1;
+const KDGETMODE: libc::c_ulong = 0x4B3B;
 
 /// Number of the VT put in graphics mode, -1 when none; read by the panic hook and `restore_vt`. A number, not an
 /// fd: getty's vhangup() on that VT makes every fd opened before it fail with EIO.
@@ -66,6 +67,13 @@ fn active_vt() -> Result<i32, String> {
 }
 
 /// KDSETMODE on `/dev/tty<vt>`, opened fresh each time.
+/// KDGETMODE of `/dev/tty<vt>`; None when it cannot be read.
+fn vt_mode(vt: i32) -> Option<libc::c_ulong> {
+    let tty = open_tty(&format!("/dev/tty{vt}")).ok()?;
+    let mut mode: libc::c_int = 0;
+    (unsafe { libc::ioctl(tty.as_raw_fd(), KDGETMODE, &mut mode) } >= 0).then_some(mode as libc::c_ulong)
+}
+
 fn set_vt_mode(vt: i32, mode: libc::c_ulong) -> Result<(), String> {
     let path = format!("/dev/tty{vt}");
     let tty = open_tty(&path).map_err(|e| format!("{path}: {e}"))?;
@@ -156,7 +164,69 @@ struct Display {
     card: Card,
     crtc: crtc::Handle,
     fb: framebuffer::Handle,
-    _buffer: DumbBuffer,
+    buffer: DumbBuffer,
+    w: usize,
+    /// The splash frame as drawn, the starting point of the fade.
+    frame: Vec<u32>,
+    faded: bool,
+}
+
+/// Colour of cosmic-comp's first frame before the greeter has a surface (QEMU, desktop image base run 46354544731,
+/// `logs/notes.2026.12.md`): the fade ends on it, so the compositor's first frame matches the last splash frame.
+const FADE_TO: u32 = 0x27292a;
+const FADE_MS: f64 = 300.0;
+
+/// Copy 0x00RRGGBB pixels into the dumb buffer (XRGB8888, little endian), row by row with the buffer's pitch.
+fn write_pixels(card: &Card, buffer: &mut DumbBuffer, w: usize, px: &[u32]) -> std::io::Result<()> {
+    let pitch = buffer.pitch() as usize;
+    let mut map = card.map_dumb_buffer(buffer)?;
+    for (y, row) in px.chunks_exact(w).enumerate() {
+        let dst = &mut map.as_mut()[y * pitch..y * pitch + w * 4];
+        for (d, p) in dst.chunks_exact_mut(4).zip(row) {
+            d.copy_from_slice(&p.to_le_bytes());
+        }
+    }
+    Ok(())
+}
+
+/// OCHNA-D6: fade the splash frame to FADE_TO over FADE_MS (smoothstep), drawing into the framebuffer on screen and
+/// flushing it with DIRTYFB. Holds DRM master only while fading: the greeter's compositor asks for it later.
+fn fade(d: &mut Display) {
+    if let Err(e) = d.card.acquire_master_lock() {
+        log!("{}: take master for the fade: {e}; drawing without it", d.path.display());
+    }
+    let start = now();
+    let mut steps = 0;
+    let mut px = vec![0u32; d.frame.len()];
+    loop {
+        let t = ((now() - start) * 1000.0 / FADE_MS).min(1.0);
+        let a = (t * t * (3.0 - 2.0 * t) * 255.0) as u32;
+        for (o, &p) in px.iter_mut().zip(&d.frame) {
+            *o = art::mix(p, FADE_TO, a);
+        }
+        if let Err(e) = write_pixels(&d.card, &mut d.buffer, d.w, &px) {
+            log!("{}: fade step {steps}: {e}; stopping the fade", d.path.display());
+            break;
+        }
+        // Drivers that scan out from a host copy (virtio) show the change only after DIRTYFB; ENOSYS means not needed.
+        // One clip covering the frame: drm 0.15 passes a non-null pointer for an empty list, which the kernel rejects
+        // with EINVAL (num_clips and clips_ptr must be both zero or both set).
+        let full = drm::control::ClipRect::new(0, 0, d.w as u16, (d.frame.len() / d.w) as u16);
+        if let Err(e) = d.card.dirty_framebuffer(d.fb, &[full]) {
+            if e.raw_os_error() != Some(libc::ENOSYS) && steps == 0 {
+                log!("{}: DIRTYFB: {e}; the fade may not show", d.path.display());
+            }
+        }
+        steps += 1;
+        if t >= 1.0 {
+            break;
+        }
+    }
+    if let Err(e) = d.card.release_master_lock() {
+        log!("{}: drop master after the fade: {e}", d.path.display());
+    }
+    d.faded = true;
+    log!("{}: faded to {FADE_TO:06x} in {:.0} ms, {steps} steps", d.path.display(), (now() - start) * 1000.0);
 }
 
 // DRM_IOCTL_MODE_CLOSEFB = DRM_IOWR(0xD0, struct drm_mode_closefb) from linux/drm.h (kernel 6.8+); not in drm 0.15.
@@ -221,17 +291,8 @@ fn show_on(path: &Path) -> Result<Option<Display>, String> {
     let (w, h) = (mode.size().0 as u32, mode.size().1 as u32);
     let t0 = now();
     let mut buffer = card.create_dumb_buffer((w, h), DrmFourcc::Xrgb8888, 32).map_err(|e| format!("dumb buffer {w}x{h}: {e}"))?;
-    let pitch = buffer.pitch() as usize;
-    {
-        let frame = art::frame(w as usize, h as usize);
-        let mut map = card.map_dumb_buffer(&mut buffer).map_err(|e| format!("map: {e}"))?;
-        for (y, row) in frame.chunks_exact(w as usize).enumerate() {
-            let dst = &mut map.as_mut()[y * pitch..y * pitch + w as usize * 4];
-            for (d, p) in dst.chunks_exact_mut(4).zip(row) {
-                d.copy_from_slice(&p.to_le_bytes());
-            }
-        }
-    }
+    let frame = art::frame(w as usize, h as usize);
+    write_pixels(&card, &mut buffer, w as usize, &frame).map_err(|e| format!("map: {e}"))?;
     let fb = card.add_framebuffer(&buffer, 24, 32).map_err(|e| format!("add framebuffer: {e}"))?;
     // What the driver left on the CRTC before our frame: no mode means our set_crtc is a full modeset; no fb means
     // the plane was already off when the device appeared (the kernel blanked the screen, not us).
@@ -246,7 +307,7 @@ fn show_on(path: &Path) -> Result<Option<Display>, String> {
     if let Err(e) = card.release_master_lock() {
         log!("{}: drop master: {e}; the compositor may not get the screen until the splash exits", path.display());
     }
-    Ok(Some(Display { path: path.to_path_buf(), card, crtc, fb, _buffer: buffer }))
+    Ok(Some(Display { path: path.to_path_buf(), card, crtc, fb, buffer, w: w as usize, frame, faded: false }))
 }
 
 /// Who allocated framebuffer `fb_id` on `card_path` (`/dev/dri/cardN`), from debugfs `dri/N/framebuffer`
@@ -293,6 +354,15 @@ fn run(timeout: f64) {
     while !STOP.load(Ordering::SeqCst) && now() - start < timeout && !(!handed.is_empty() && shown.is_empty()) {
         if handed.is_empty() {
             unbind_fbcon();
+        }
+        // greetd putting our VT back in text mode is the first sign of the greeter, about 0.8 s before the
+        // compositor's first frame (QEMU): fade now, so that frame follows a matching colour instead of the logo.
+        let vt = VT_NUM.load(Ordering::SeqCst);
+        if vt >= 0 && shown.iter().any(|d| !d.faded) && vt_mode(vt) == Some(KD_TEXT) {
+            log!("tty{vt} switched to text mode (greeter starting), fading");
+            for d in shown.iter_mut().filter(|d| !d.faded) {
+                fade(d);
+            }
         }
         shown.retain(|d| {
             if !d.path.exists() {

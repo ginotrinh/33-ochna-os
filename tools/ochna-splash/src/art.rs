@@ -17,7 +17,7 @@ pub fn scale(w: usize) -> i64 {
     if w >= 2560 { 2 } else { 1 }
 }
 
-fn mix(d: u32, c: u32, a: u32) -> u32 {
+pub fn mix(d: u32, c: u32, a: u32) -> u32 {
     if a == 0 {
         return d;
     }
