@@ -29,6 +29,12 @@ install)
     ls -l "$MNT/$BIN" "$MNT/$UNIT" "$MNT/$WANTS"
     echo "installed; boot OchnaOS to test, then: sudo $0 remove" ;;
 remove)
+    # The splash log of every boot on that disk, read before the test files go away.
+    out="$H/../../build/splash-p50-journal.log"
+    journalctl -D "$MNT/var/log/journal" -o short-monotonic -u ochna-splash-test.service --no-pager > "$out" || true
+    journalctl -D "$MNT/var/log/journal" -b 0 -k -o short-monotonic --no-pager | grep -E "simpledrm|i915|nvidia-drm|Console: switching|fbcon" >> "$out" || true
+    chown "${SUDO_UID:-0}:${SUDO_GID:-0}" "$out"
+    echo "splash journal saved to $out ($(wc -l < "$out") lines)"
     rm -f -- "$MNT/$WANTS" "$MNT/$UNIT" "$MNT/$BIN"
     echo "removed $BIN, $UNIT, $WANTS" ;;
 *)

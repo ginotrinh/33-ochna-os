@@ -184,14 +184,35 @@ fn show_on(path: &Path) -> Result<Option<Display>, String> {
         }
     }
     let fb = card.add_framebuffer(&buffer, 24, 32).map_err(|e| format!("add framebuffer: {e}"))?;
+    // What the driver left on the CRTC before our frame: no mode means our set_crtc is a full modeset; no fb means
+    // the plane was already off when the device appeared (the kernel blanked the screen, not us).
+    let before = match card.get_crtc(crtc) {
+        Ok(c) => format!("mode {:?}, fb {:?}", c.mode().map(|m| m.size()), c.framebuffer()),
+        Err(e) => format!("unknown ({e})"),
+    };
     card.set_crtc(crtc, Some(fb), (0, 0), &[conn], Some(mode)).map_err(|e| format!("set crtc {crtc:?}: {e}"))?;
-    log!("{}: frame {w}x{h} on {conn:?} {crtc:?} fb {fb:?} in {:.0} ms", path.display(), (now() - t0) * 1000.0);
+    log!("{}: frame {w}x{h} on {conn:?} {crtc:?} fb {fb:?} in {:.0} ms; CRTC before: {before}", path.display(), (now() - t0) * 1000.0);
     // Give up DRM master but keep the fd and framebuffer, so the greeter's compositor can become master and replace
     // the frame with its own (plan step 2, as Plymouth does for GDM).
     if let Err(e) = card.release_master_lock() {
         log!("{}: drop master: {e}; the compositor may not get the screen until the splash exits", path.display());
     }
     Ok(Some(Display { path: path.to_path_buf(), card, crtc, fb, _buffer: buffer }))
+}
+
+/// Who allocated framebuffer `fb_id` on `card_path` (`/dev/dri/cardN`), from debugfs `dri/N/framebuffer`
+/// ("allocated by = <comm>"): tells fbcon from the greeter's compositor in the log. Best effort.
+fn fb_owner(card_path: &Path, fb_id: u32) -> String {
+    let minor = card_path.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_prefix("card")).unwrap_or("?");
+    let file = format!("/sys/kernel/debug/dri/{minor}/framebuffer");
+    let Ok(text) = std::fs::read_to_string(&file) else { return format!("owner unknown, {file} unreadable") };
+    let head = format!("framebuffer[{fb_id}]:");
+    text.split("framebuffer[")
+        .map(|b| format!("framebuffer[{b}"))
+        .find(|b| b.starts_with(&head))
+        .and_then(|b| b.lines().find_map(|l| l.trim().strip_prefix("allocated by = ").map(str::to_string)))
+        .map(|o| format!("allocated by {o}"))
+        .unwrap_or_else(|| "owner not listed".into())
 }
 
 fn cards() -> Vec<PathBuf> {
@@ -231,7 +252,8 @@ fn run(timeout: f64) {
             match d.card.get_crtc(d.crtc).map(|c| c.framebuffer()) {
                 Ok(Some(fb)) if fb == d.fb => true,
                 Ok(other) => {
-                    log!("{}: {:?} now shows fb {other:?}, splash handed over", d.path.display(), d.crtc);
+                    let owner = other.map(|fb| fb_owner(&d.path, u32::from(fb))).unwrap_or_else(|| "plane off".into());
+                    log!("{}: {:?} now shows fb {other:?} ({owner}), splash handed over", d.path.display(), d.crtc);
                     close_fb(d);
                     handed.insert(d.path.clone());
                     false

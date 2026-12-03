@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # OCHNA-D6: throwaway VM for splash tests (stage 6 round 2 step 2).
-# Usage: tools/ochna-splash/vm.sh start [disk.qcow2] | ssh <command> | shot <name> | stop
+# Usage: tools/ochna-splash/vm.sh start [disk image, qcow2 or raw] | ssh <command> | shot <name> | stop
 # start: overlay on the disk (default out/ochna-base.qcow2), virtio-vga, SSH on 127.0.0.1:2236, monitor socket.
 # shot: screendump to build/splash-<name>.png. Each start uses a fresh run directory, nothing is deleted.
 set -euo pipefail
@@ -16,7 +16,8 @@ start)
     dir=$V/run-$(date +%Y%m%d-%H%M%S)
     mkdir -p "$dir"
     ln -sfn "$dir" "$RUN"
-    qemu-img create -q -f qcow2 -F qcow2 -b "$disk" "$dir/disk.qcow2"
+    fmt=$(qemu-img info --output=json "$disk" | python3 -c 'import json, sys; print(json.load(sys.stdin)["format"])')
+    qemu-img create -q -f qcow2 -F "$fmt" -b "$disk" "$dir/disk.qcow2"
     cp /usr/share/OVMF/OVMF_VARS_4M.fd "$dir/vars.fd"
     qemu-system-x86_64 -enable-kvm -cpu host -m 4096 -smp 4 -machine q35 \
         -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
