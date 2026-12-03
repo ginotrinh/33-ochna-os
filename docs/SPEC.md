@@ -277,10 +277,10 @@ Done when:
 - [ ] 1. Từ khung cuối của vòng 1 (logo giữa màn) tới greeter, không khung nào có chữ log hay con trỏ; quay P50 120 khung/giây để kiểm. Log vẫn đọc được bằng `journalctl -b`.
 - [ ] 2. Màn chờ: nền `--page-bg` phủ toàn màn, logo hoa mai đúng vị trí và cỡ của khung cuối vòng 1 (không nhảy khi chuyển), thanh tiến trình dưới logo theo màu `--accent`.
 - [ ] 3. Thanh đi từ rỗng tới đầy theo tiến độ khởi động thật, không đứng yên quá 1 giây, đầy khi greeter sẵn sàng.
-- [ ] 4. Không khung đen nào từ Enter ở menu tới greeter; màn chờ mờ dần sang greeter. Đúng cả khi cài `ochna-p50-nvidia`.
-- [ ] 5. Xem log chữ khi cần: Esc trong màn chờ hiện log chữ; phím L ở menu vòng 1 vào OchnaOS với log chữ thay màn chờ (dòng phím của menu hiện L).
+- [ ] 4. Không khung đen nào từ Enter ở menu tới lúc greeter khởi động; màn chờ mờ dần về màu nền đầu tiên của compositor (`#27292a`). Từ lúc đó tới khung đăng nhập chỉ có màu nền đó, kể cả một lần panel tắt nguồn khi compositor đặt mode đầu tiên. Đúng cả khi cài `ochna-p50-nvidia`.
+- [ ] 5. Xem log chữ khi cần: Esc trong màn chờ hiện log của journal do màn chờ tự vẽ; phím L ở menu vòng 1 vào OchnaOS có console chữ và log thay màn chờ (bỏ `quiet`, bật lại fbdev; dòng phím của menu hiện L).
 - [ ] 6. Từ Enter tới khung đăng nhập không dài hơn số nền 11.35 giây quá 1 giây.
-- [ ] 7. Màn chờ hỏng (thiếu theme, GPU không nhận) thì máy vẫn vào greeter, hiện log chữ thay vì treo.
+- [ ] 7. Màn chờ hỏng (thiếu theme, GPU không nhận) thì máy vẫn vào greeter, không treo. Log đọc bằng phím L ở menu hoặc `journalctl -b -1` ở lần boot sau.
 - [ ] 8. Máy đã cài nhận màn chờ qua `apt upgrade`, không cần cài lại image.
 
 Ngoài phạm vi: giao diện greeter (vòng 3); màn tắt máy và khởi động lại.
@@ -293,10 +293,7 @@ Quyết định (anh, 2026-12-04):
 - Cmdline của OchnaOS có `drm_kms_helper.fbdev_emulation=0`: client fbdev của kernel không đặt mode lúc driver GPU lên, logo nằm yên tới khi greeter khởi động. Màn hình không còn console chữ.
 - Vá i915 để chuyển cấu hình firmware không tắt panel: backlog 20, mở khi cách trên gây sự cố.
 
-Đề xuất đổi tiêu chí 4, 5, 7 (chờ anh duyệt, 2026-12-04):
-- 4. Không khung đen nào từ Enter ở menu tới lúc greeter khởi động; màn chờ mờ dần về màu nền đầu tiên của compositor (`#27292a`). Từ lúc đó tới khung đăng nhập chỉ có màu nền đó, kể cả một lần panel tắt nguồn khi compositor đặt mode đầu tiên. Đúng cả khi cài `ochna-p50-nvidia`.
-- 5. Xem log chữ khi cần: Esc trong màn chờ hiện log của journal do màn chờ tự vẽ; phím L ở menu vòng 1 vào OchnaOS có console chữ và log thay màn chờ (bỏ `quiet`, bật lại fbdev; dòng phím của menu hiện L).
-- 7. Màn chờ hỏng (thiếu theme, GPU không nhận) thì máy vẫn vào greeter, không treo. Log đọc bằng phím L ở menu hoặc `journalctl -b -1` ở lần boot sau.
+Duyệt: tiêu chí 4, 5, 7 sửa theo quyết định tắt fbdev, ngày 2026-12-04.
 
 ### Vòng 3: màn đăng nhập
 
