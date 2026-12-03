@@ -1,6 +1,6 @@
 # SPEC OchnaOS
 
-Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`); giai đoạn 5 vòng 2, 2026-12-01; giai đoạn 6 vòng 1, 2026-12-01 (chữ 28 điểm logic, chuyển cảnh 400 ms; tiêu chí 6 đường dự phòng, tiêu chí 7 phím E ở vòng 1 và L ở vòng 2, rustup, crate `uefi`, `resvg`, ba font, cùng ngày; sửa cùng ngày: thêm tiêu chí 8, thanh chọn trượt và nổi kiểu 3D nhẹ, anh duyệt "cả 2, cứ làm, rồi đo sau"; sửa 2026-12-02: bỏ dòng lệnh của mục đang chọn dưới khung, giữ khi bấm E).
+Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`); giai đoạn 5 vòng 2, 2026-12-01; giai đoạn 6 vòng 1, 2026-12-01 (chữ 28 điểm logic, chuyển cảnh 400 ms; tiêu chí 6 đường dự phòng, tiêu chí 7 phím E ở vòng 1 và L ở vòng 2, rustup, crate `uefi`, `resvg`, ba font, cùng ngày; sửa cùng ngày: thêm tiêu chí 8, thanh chọn trượt và nổi kiểu 3D nhẹ, anh duyệt "cả 2, cứ làm, rồi đo sau"; sửa 2026-12-02: bỏ dòng lệnh của mục đang chọn dưới khung, giữ khi bấm E); giai đoạn 6 vòng 2, 2026-12-03 (màn chờ tự viết bằng Rust, thanh đứng yên tối đa 1 giây, chậm hơn số nền tối đa 1 giây; hai mức này anh có thể nới sau khi đo).
 
 ## Kiến trúc
 
@@ -273,7 +273,7 @@ Cái gì: từ lúc kernel nạp tới lúc greeter sẵn sàng, màn hình ch�
 
 Vì sao: số đo nền trên P50 (gói ochna25, `IMG_0025.MOV`, sai số khoảng 0.5 giây): từ Enter ở menu tới greeter khoảng 10.6 giây, gồm khoảng 1.4 giây chỉ có logo, 5 giây log chữ, 4 giây màn đen. Cmdline đang dùng không có `quiet`, image không có màn chờ.
 
-Done when (bản đề xuất, chờ duyệt):
+Done when:
 - [ ] 1. Từ khung cuối của vòng 1 (logo giữa màn) tới greeter, không khung nào có chữ log hay con trỏ; quay P50 120 khung/giây để kiểm. Log vẫn đọc được bằng `journalctl -b`.
 - [ ] 2. Màn chờ: nền `--page-bg` phủ toàn màn, logo hoa mai đúng vị trí và cỡ của khung cuối vòng 1 (không nhảy khi chuyển), thanh tiến trình dưới logo theo màu `--accent`.
 - [ ] 3. Thanh đi từ rỗng tới đầy theo tiến độ khởi động thật, không đứng yên quá 1 giây, đầy khi greeter sẵn sàng.
@@ -285,10 +285,9 @@ Done when (bản đề xuất, chờ duyệt):
 
 Ngoài phạm vi: giao diện greeter (vòng 3); màn tắt máy và khởi động lại.
 
-Câu hỏi cần anh chốt khi duyệt:
-1. Dựng màn chờ bằng Plymouth (gói có sẵn của Ubuntu, theme riêng gồm ảnh và script) hay tự viết bằng Rust (luật 11). Gaos nghiêng Plymouth: đã lo phần giữ hình khi kernel đổi chế độ màn hình và phần trao màn hình cho greeter; theme là ảnh và cấu hình, không phải mã driver (hai phần đó theo hiểu biết chung về Plymouth, chưa kiểm với cosmic-greeter). Tự viết bằng Rust phải tự làm hai phần đó.
-2. Mức đứng yên tối đa của thanh: đề xuất 1 giây (tiêu chí 3).
-3. Thời gian cho phép chậm hơn số nền: đề xuất 1 giây (tiêu chí 6).
+Quyết định (anh, 2026-12-03):
+- Màn chờ tự viết bằng Rust (luật 11), không dùng Plymouth, để tự bảo trì và ít phụ thuộc. Phần giữ hình khi kernel đổi chế độ màn hình và phần trao màn hình cho greeter thuộc phạm vi vòng này.
+- Thanh đứng yên tối đa 1 giây (tiêu chí 3) và chậm hơn số nền tối đa 1 giây (tiêu chí 6) là mức mặc định; anh nới sau khi đo nếu cần.
 
 ### Vòng 3: màn đăng nhập
 
