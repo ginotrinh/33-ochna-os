@@ -1,6 +1,6 @@
 # SPEC OchnaOS
 
-Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`); giai đoạn 5 vòng 2, 2026-12-01; giai đoạn 6 vòng 1, 2026-12-01 (chữ 28 điểm logic, chuyển cảnh 400 ms; tiêu chí 6 đường dự phòng, tiêu chí 7 phím E ở vòng 1 và L ở vòng 2, rustup, crate `uefi`, `resvg`, ba font, cùng ngày; sửa cùng ngày: thêm tiêu chí 8, thanh chọn trượt và nổi kiểu 3D nhẹ, anh duyệt "cả 2, cứ làm, rồi đo sau"; sửa 2026-12-02: bỏ dòng lệnh của mục đang chọn dưới khung, giữ khi bấm E); giai đoạn 6 vòng 2, 2026-12-03 (màn chờ tự viết bằng Rust, thanh đứng yên tối đa 1 giây, chậm hơn số nền tối đa 1 giây; hai mức này anh có thể nới sau khi đo).
+Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`); giai đoạn 5 vòng 2, 2026-12-01; giai đoạn 6 vòng 1, 2026-12-01 (chữ 28 điểm logic, chuyển cảnh 400 ms; tiêu chí 6 đường dự phòng, tiêu chí 7 phím E ở vòng 1 và L ở vòng 2, rustup, crate `uefi`, `resvg`, ba font, cùng ngày; sửa cùng ngày: thêm tiêu chí 8, thanh chọn trượt và nổi kiểu 3D nhẹ, anh duyệt "cả 2, cứ làm, rồi đo sau"; sửa 2026-12-02: bỏ dòng lệnh của mục đang chọn dưới khung, giữ khi bấm E); giai đoạn 6 vòng 2, 2026-12-03 (màn chờ tự viết bằng Rust, thanh đứng yên tối đa 1 giây, chậm hơn số nền tối đa 1 giây; hai mức này anh có thể nới sau khi đo; sửa cùng ngày, chờ anh duyệt lại: số nền của tiêu chí 6 từ 10.6 thành 11.35 giây sau khi đo lại clip ở 4 khung/giây).
 
 ## Kiến trúc
 
@@ -201,7 +201,7 @@ Done when:
 
 Ngoài phạm vi vòng 2: micro của tai nghe (profile HFP); hệ thống đã cài tự nhận gói mới thêm vào image qua `ochna-update` (hiện chỉ image mới có).
 
-## Giai đoạn 6: từ bật máy tới desktop (phác thảo, chưa duyệt)
+## Giai đoạn 6: từ bật máy tới desktop (vòng 1 và 2 đã duyệt; vòng 3 và 4 phác thảo)
 
 Cái gì: mỗi màn hình từ lúc thoát firmware Lenovo tới desktop mang giao diện OchnaOS, và mỗi lần chuyển cảnh giữa hai màn là một hiệu ứng mượt có chiều sâu (phóng, xoay, mờ dần kiểu 3D), không chớp đen, không lộ chữ log.
 
@@ -271,7 +271,7 @@ Bố cục (theo khung menu live của Kali, ảnh mẫu `~/Pictures/ochna-logo/
 
 Cái gì: từ lúc kernel nạp tới lúc greeter sẵn sàng, màn hình chỉ có logo hoa mai và một thanh tiến trình chạy mượt, không có chữ log, không có màn đen.
 
-Vì sao: số đo nền trên P50 (gói ochna25, `IMG_0025.MOV`, sai số khoảng 0.5 giây): từ Enter ở menu tới greeter khoảng 10.6 giây, gồm khoảng 1.4 giây chỉ có logo, 5 giây log chữ, 4 giây màn đen. Cmdline đang dùng không có `quiet`, image không có màn chờ.
+Vì sao: số đo nền trên P50 (gói ochna25, `IMG_0025.MOV` đo 4 khung/giây, sai số khoảng 0.25 giây): từ Enter ở menu tới khung đăng nhập 11.35 giây, gồm 1.5 giây chỉ có logo, 5.1 giây log chữ, 1.3 giây đen khi kernel đổi từ simpledrm sang i915, 1.9 giây đen cộng 0.5 giây xám từ lúc greeter khởi động tới khung đầu của cosmic-comp, 0.25 giây hình nền trước khung đăng nhập. Cmdline đang dùng không có `quiet`, image không có màn chờ.
 
 Done when:
 - [ ] 1. Từ khung cuối của vòng 1 (logo giữa màn) tới greeter, không khung nào có chữ log hay con trỏ; quay P50 120 khung/giây để kiểm. Log vẫn đọc được bằng `journalctl -b`.
@@ -279,7 +279,7 @@ Done when:
 - [ ] 3. Thanh đi từ rỗng tới đầy theo tiến độ khởi động thật, không đứng yên quá 1 giây, đầy khi greeter sẵn sàng.
 - [ ] 4. Không khung đen nào từ Enter ở menu tới greeter; màn chờ mờ dần sang greeter. Đúng cả khi cài `ochna-p50-nvidia`.
 - [ ] 5. Xem log chữ khi cần: Esc trong màn chờ hiện log chữ; phím L ở menu vòng 1 vào OchnaOS với log chữ thay màn chờ (dòng phím của menu hiện L).
-- [ ] 6. Từ Enter tới greeter không dài hơn số nền 10.6 giây quá 1 giây.
+- [ ] 6. Từ Enter tới khung đăng nhập không dài hơn số nền 11.35 giây quá 1 giây.
 - [ ] 7. Màn chờ hỏng (thiếu theme, GPU không nhận) thì máy vẫn vào greeter, hiện log chữ thay vì treo.
 - [ ] 8. Máy đã cài nhận màn chờ qua `apt upgrade`, không cần cài lại image.
 
