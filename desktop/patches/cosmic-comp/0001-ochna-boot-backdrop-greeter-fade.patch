@@ -1,8 +1,9 @@
 From: OchnaOS <noreply@ochna.invalid>
 Subject: [PATCH] OchnaOS boot backdrop under the greeter and greeter fade-in
 
-OCHNA-D6: draw /run/ochna/backdrop-WxH.ppm (the boot splash frame) as the bottom layer instead of
-CLEAR_COLOR, and fade the cosmic-greeter layer surface in over 400 ms. Inert without the file.
+OCHNA-D6: in the greeter's compositor (cosmic-comp cosmic-greeter), draw /run/ochna/backdrop-WxH.ppm
+(the boot splash frame) as the bottom layer instead of CLEAR_COLOR, also before the output has a
+workspace, and fade the cosmic-greeter layer surface in over 400 ms. Inert without the file.
 ---
 diff --git a/src/backend/render/element.rs b/src/backend/render/element.rs
 index cd2fb5c..3c65684 100644
@@ -160,7 +161,7 @@ index cd2fb5c..3c65684 100644
      }
  }
 diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
-index 9ad6158..e4d0b50 100644
+index 9ad6158..55d23ce 100644
 --- a/src/backend/render/mod.rs
 +++ b/src/backend/render/mod.rs
 @@ -90,6 +90,7 @@ use smithay_egui::EguiState;
@@ -171,7 +172,28 @@ index 9ad6158..e4d0b50 100644
  pub mod shadow;
  pub mod wayland;
  use self::element::{AsGlowRenderer, CosmicElement};
-@@ -691,7 +692,7 @@ where
+@@ -669,10 +670,18 @@ where
+ 
+     let shell_guard = shell.read();
+     let Some((previous_workspace, workspace)) = shell_guard.workspaces.active(output) else {
++        // OCHNA-D6: frames rendered before the output has a workspace (the very first commits after the
++        // compositor starts) also show the boot backdrop; returning nothing here left CLEAR_COLOR on screen
++        // for about 3.7 s until the greeter mapped (P50 run 8).
++        let backdrop = ochna::backdrop_element(renderer.glow_renderer_mut(), output)
++            .map(CosmicElement::Backdrop);
+         #[cfg(not(feature = "debug"))]
+-        return Ok(Vec::new());
++        return Ok(backdrop.into_iter().collect());
+         #[cfg(feature = "debug")]
+-        return Ok(debug_elements);
++        {
++            debug_elements.extend(backdrop);
++            return Ok(debug_elements);
++        }
+     };
+ 
+     let (previous_idx, idx) = shell_guard.workspaces.active_num(output);
+@@ -691,7 +700,7 @@ where
      let zoom_state = shell.read().zoom_state().cloned();
  
      #[allow(unused_mut)]
@@ -180,7 +202,7 @@ index 9ad6158..e4d0b50 100644
          _gpu,
          renderer,
          shell,
-@@ -704,6 +705,10 @@ where
+@@ -704,6 +713,10 @@ where
          element_filter,
          scanout_node,
      )?;
@@ -191,7 +213,7 @@ index 9ad6158..e4d0b50 100644
  
      #[cfg(feature = "debug")]
      {
-@@ -922,7 +927,8 @@ where
+@@ -922,7 +935,8 @@ where
                          .to_physical_precise_round(scale),
                      geometry.to_f64(),
                      Scale::from(scale),
@@ -203,10 +225,10 @@ index 9ad6158..e4d0b50 100644
                      padded.to_f64(),
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
 new file mode 100644
-index 0000000..4572316
+index 0000000..08ddf1b
 --- /dev/null
 +++ b/src/backend/render/ochna.rs
-@@ -0,0 +1,158 @@
+@@ -0,0 +1,172 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +// OCHNA-D6: boot-to-login continuity for OchnaOS (SPEC phase 6 round 3, criteria 1 and 2).
 +//
@@ -316,12 +338,23 @@ index 0000000..4572316
 +    Some(rgba)
 +}
 +
-+/// The boot splash frame as a full-output texture element for `output`, or None when there is no file for its
-+/// current mode (stock behaviour: CLEAR_COLOR shows). The file is read once per size and render thread.
++/// True for the compositor greetd starts for the greeter (`cosmic-greeter-start`: `cosmic-comp cosmic-greeter`).
++/// The backdrop belongs to boot only: in the user's session it would show the logo again after login.
++fn is_greeter_compositor() -> bool {
++    static GREETER: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *GREETER.get_or_init(|| std::env::args().skip(1).any(|a| a == GREETER_NAMESPACE))
++}
++
++/// The boot splash frame as a full-output texture element for `output`, or None when this is not the greeter's
++/// compositor or there is no file for the output's current mode (stock behaviour: CLEAR_COLOR shows). The file
++/// is read once per size and render thread.
 +pub fn backdrop_element(
 +    renderer: &mut GlowRenderer,
 +    output: &Output,
 +) -> Option<TextureRenderElement<GlesTexture>> {
++    if !is_greeter_compositor() {
++        return None;
++    }
 +    let mode = output.current_mode()?;
 +    let key = (mode.size.w, mode.size.h);
 +    let context = renderer.context_id();
@@ -359,7 +392,10 @@ index 0000000..4572316
 +        1,
 +        Transform::Normal,
 +        None,
-+        None,
++        // The whole texture as source (buffer scale 1, so logical = pixels). Without it smithay takes the source
++        // size from `size` (the output's logical size), which on a scale-2 output is only the top-left quarter
++        // of the image stretched over the screen (P50 run 8: logo seen in the bottom-right corner).
++        Some(Rectangle::from_size((key.0 as f64, key.1 as f64).into())),
 +        Some(logical),
 +        Some(vec![Rectangle::from_size(key.into())]),
 +        Kind::Unspecified,
