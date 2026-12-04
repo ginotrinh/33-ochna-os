@@ -35,6 +35,9 @@ done
 
 journalctl -D "$J" -b "$B" -k -o short-monotonic --no-pager > "$BUILD/p50-$NAME-kernel.log"
 journalctl -D "$J" -b "$B" -o short-monotonic --no-pager > "$BUILD/p50-$NAME-journal.log"
+# Trace of the patched cosmic-comp (render/ochna.rs dlog), all boots since p50-login.sh install cleared it.
+COMP="$MNT/var/lib/cosmic-greeter/ochna-comp.log"
+if [ -f "$COMP" ]; then cp "$COMP" "$BUILD/p50-$NAME-comp.log"; fi
 chown "${SUDO_UID:-0}:${SUDO_GID:-0}" "$BUILD"/p50-"$NAME"-*
 
 echo "boot $B: $(grep -F "$B" "$BUILD/p50-$NAME-boots.txt" | awk '{print $3, $4, $5}')"
@@ -44,3 +47,4 @@ echo "turn panel power off:    $(grep -c 'turn panel power off' "$BUILD/p50-$NAM
 echo "pipe state mismatch:     $(grep -c -E "pipe state doesn't match|mismatch in" "$BUILD/p50-$NAME-kernel.log" || true)"
 echo "WARNING lines:           $(grep -c 'WARNING:' "$BUILD/p50-$NAME-kernel.log" || true)"
 echo "logs: $BUILD/p50-$NAME-kernel.log, $BUILD/p50-$NAME-journal.log"
+if [ -f "$BUILD/p50-$NAME-comp.log" ]; then echo "cosmic-comp trace:"; cat "$BUILD/p50-$NAME-comp.log"; fi
