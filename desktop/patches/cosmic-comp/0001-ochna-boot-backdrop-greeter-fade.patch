@@ -1,11 +1,51 @@
 From: OchnaOS <noreply@ochna.invalid>
-Subject: [PATCH] OchnaOS boot backdrop under the greeter and greeter fade-in
+Subject: [PATCH] OchnaOS boot backdrop, greeter fade-in, session wallpaper backdrop
 
-OCHNA-D6: in the greeter's compositor (cosmic-comp cosmic-greeter), draw /run/ochna/backdrop-WxH.ppm
-(the boot splash frame) as the bottom layer instead of CLEAR_COLOR, also before the output has a
-workspace, keep redrawing until the greeter is shown, and fade the cosmic-greeter layer surface in
-over 400 ms. Inert without the file. Debug trace in $HOME/ochna-comp.log (greeter only).
+OCHNA-D6: greeter compositor (cosmic-comp cosmic-greeter): draw /run/ochna/backdrop-WxH.ppm (the boot
+splash frame) as the bottom layer instead of CLEAR_COLOR, from the first commit of a new output on, keep
+redrawing until the greeter is shown, and fade the cosmic-greeter layer surface in over 400 ms.
+User session: the user's PNG wallpaper as the bottom layer. Debug trace in $HOME/ochna-comp.log.
 ---
+diff --git a/src/backend/kms/mod.rs b/src/backend/kms/mod.rs
+index 4dcffc7..33c1829 100644
+--- a/src/backend/kms/mod.rs
++++ b/src/backend/kms/mod.rs
+@@ -67,7 +67,7 @@ use device::*;
+ pub(crate) use surface::Surface;
+ pub use surface::Timings;
+ 
+-use super::render::{CLEAR_COLOR, CursorMode, output_elements};
++use super::render::{CLEAR_COLOR, CursorMode, element::AsGlowRenderer, output_elements};
+ 
+ #[derive(Debug)]
+ pub struct KmsState {
+@@ -1111,6 +1111,26 @@ impl KmsGuard<'_> {
+ 
+                                 elements.add_output(crtc, CLEAR_COLOR, output_elements);
+                             }
++                            // OCHNA-D6: the output being initialised here is not active yet, so it is not in
++                            // output_map and its first commit was CLEAR_COLOR only: the dark frame between the
++                            // boot logo and the greeter (P50 run 10, first commit 8.91 s, backdrop 9.57 s).
++                            // Give that first commit the boot backdrop (greeter compositor only, else None).
++                            if !output_map.contains_key(crtc)
++                                && let Some(backdrop) = super::render::ochna::backdrop_element_sized(
++                                    renderer.glow_renderer_mut(),
++                                    &surface.output,
++                                    {
++                                        let (w, h) = mode.size();
++                                        (w as i32, h as i32)
++                                    },
++                                )
++                            {
++                                elements.add_output(
++                                    crtc,
++                                    CLEAR_COLOR,
++                                    vec![super::render::element::CosmicElement::Backdrop(backdrop)],
++                                );
++                            }
+ 
+                             let compositor = drm
+                                 .initialize_output(
 diff --git a/src/backend/render/element.rs b/src/backend/render/element.rs
 index cd2fb5c..3c65684 100644
 --- a/src/backend/render/element.rs
@@ -226,26 +266,30 @@ index 9ad6158..55d23ce 100644
                      padded.to_f64(),
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
 new file mode 100644
-index 0000000..3c6283c
+index 0000000..e934288
 --- /dev/null
 +++ b/src/backend/render/ochna.rs
-@@ -0,0 +1,250 @@
+@@ -0,0 +1,311 @@
 +// SPDX-License-Identifier: GPL-3.0-only
-+// OCHNA-D6: boot-to-login continuity for OchnaOS (SPEC phase 6 round 3, criteria 1 and 2).
++// OCHNA-D6: boot-to-desktop continuity for OchnaOS (SPEC phase 6 round 3).
 +//
-+// Two pieces, both inert unless their inputs exist, so a missing file never changes stock behaviour:
-+// - Backdrop: /run/ochna/backdrop-<W>x<H>.ppm (the boot splash frame, written by `ochna-splash --dump`
-+//   before the greeter starts) is drawn as the bottom layer of an output whose mode is W x H, in place of the
-+//   plain CLEAR_COLOR (#27292a). BUG it fixes: the first compositor frame after the boot logo was that dark
-+//   colour for about 3 s until the greeter mapped. WHY a file and not a built-in image: the splash renders the
-+//   same frame from one code path (tools/ochna-splash/src/art.rs), so the two cannot drift apart.
++// Pieces, all inert unless their inputs exist, so a missing file never changes stock behaviour:
++// - Greeter backdrop: in the greeter's compositor, /run/ochna/backdrop-<W>x<H>.ppm (the boot splash frame,
++//   written by `ochna-splash --dump` before the greeter starts) is drawn as the bottom layer of an output whose
++//   mode is W x H, in place of the plain CLEAR_COLOR (#27292a). BUG it fixes: the first compositor frames after
++//   the boot logo were that dark colour until the greeter mapped. WHY a file and not a built-in image: the
++//   splash renders the same frame from one code path (tools/ochna-splash/src/art.rs), so the two cannot drift.
++// - Session backdrop: in the user's compositor, the user's wallpaper (PNG, from the cosmic-bg setting, else the
++//   ochna-aero default) is the bottom layer. BUG it fixes: about 0.5 s of CLEAR_COLOR between the greeter and
++//   the desktop (P50 run 10) until cosmic-bg mapped the same wallpaper.
 +// - Greeter fade: the layer surface with namespace "cosmic-greeter" goes from transparent to opaque over FADE
-+//   on its first frames. Over the backdrop (same sky as the greeter wallpaper) this reads as the logo fading
-+//   out and the login box fading in. WHY in the compositor: one alpha on the whole surface, no change to the
-+//   greeter's widget tree, and the compositor already redraws while animations_going() is true.
++//   on its first frames. Over the greeter backdrop (same sky as the greeter wallpaper) this reads as the logo
++//   fading out and the login box fading in. WHY in the compositor: one alpha on the whole surface, no change to
++//   the greeter's widget tree, and the compositor already redraws while animations_going() is true.
 +
 +use std::{
 +    cell::RefCell,
++    path::PathBuf,
 +    sync::{
 +        Mutex, OnceLock,
 +        atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -265,16 +309,15 @@ index 0000000..3c6283c
 +    },
 +    desktop::LayerSurface,
 +    output::Output,
-+    utils::{Rectangle, Transform},
++    utils::{Logical, Rectangle, Size, Transform},
 +    wayland::compositor::with_states,
 +};
-+
-+use crate::utils::prelude::*;
 +
 +/// Duration of the greeter fade-in (SPEC phase 6 round 3, criterion 2: about 400 ms, opacity only).
 +pub const FADE: Duration = Duration::from_millis(400);
 +const GREETER_NAMESPACE: &str = "cosmic-greeter";
 +const BACKDROP_DIR: &str = "/run/ochna";
++const DEFAULT_WALLPAPER: &str = "/usr/share/backgrounds/ochna/ochna-aero.png";
 +
 +/// Latest end time of a running greeter fade; read by Shell::animations_going() to keep frames coming.
 +static FADE_END: Mutex<Option<Instant>> = Mutex::new(None);
@@ -323,7 +366,7 @@ index 0000000..3c6283c
 +/// BUG: P50 run 9 kept a dark frame for 3.8 s after the first commit; nothing damaged the output until the
 +/// greeter mapped, so a first frame without the backdrop stayed on screen.
 +/// FIX: keep redrawing during the boot phase, so the backdrop appears on the first frame that can draw it.
-+/// WHY not one forced redraw: the reason the first frame lacks the backdrop is not known yet (see dlog).
++/// WHY kept after the initialize_output fix (kms/mod.rs): a cheap guard if another first-frame path shows up.
 +pub fn fade_going() -> bool {
 +    let fading = FADE_END
 +        .lock()
@@ -337,33 +380,24 @@ index 0000000..3c6283c
 +
 +static DLOG_LINES: AtomicUsize = AtomicUsize::new(0);
 +
-+/// Debug trace for the boot-to-login hand-off: appends "<uptime s> <msg>" to $HOME/ochna-comp.log (the greeter
-+/// user's home survives the reboot to Ubuntu, unlike /run). Greeter compositor only, at most 200 lines, errors
-+/// ignored. The compositor's own log goes to /dev/null (cosmic-greeter-start), hence this file.
++/// Debug trace for the boot-to-desktop hand-off: appends "<uptime s> <greeter|session> <msg>" to
++/// $HOME/ochna-comp.log (the home directory survives the reboot to Ubuntu, unlike /run). At most 200 lines per
++/// process, errors ignored. The greeter compositor's own log goes to /dev/null (cosmic-greeter-start).
 +/// ponytail: debug aid for P50 runs; upgrade path: remove once the hand-off is settled, or switch to tracing.
 +fn dlog(msg: &str) {
-+    if !is_greeter_compositor() || DLOG_LINES.fetch_add(1, Ordering::Relaxed) >= 200 {
++    if DLOG_LINES.fetch_add(1, Ordering::Relaxed) >= 200 {
 +        return;
 +    }
 +    let uptime = std::fs::read_to_string("/proc/uptime").unwrap_or_default();
 +    let uptime = uptime.split_whitespace().next().unwrap_or("?");
++    let who = if is_greeter_compositor() { "greeter" } else { "session" };
 +    let Some(home) = std::env::var_os("HOME") else { return };
 +    let path = std::path::Path::new(&home).join("ochna-comp.log");
 +    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
 +        use std::io::Write;
-+        let _ = writeln!(f, "{uptime} {msg}");
++        let _ = writeln!(f, "{uptime} {who} {msg}");
 +    }
 +}
-+
-+struct Backdrop {
-+    key: (i32, i32),
-+    context: ContextId<GlesTexture>,
-+    texture: Option<GlesTexture>,
-+    tried: Instant,
-+}
-+
-+/// Wait before loading a backdrop again after a failure.
-+const RETRY: Duration = Duration::from_millis(500);
 +
 +thread_local! {
 +    static LAST_DLOG: RefCell<String> = const { RefCell::new(String::new()) };
@@ -380,6 +414,18 @@ index 0000000..3c6283c
 +    });
 +}
 +
++struct Backdrop {
++    /// Output mode the backdrop was loaded for.
++    key: (i32, i32),
++    context: ContextId<GlesTexture>,
++    /// Texture and its pixel size (the wallpaper need not match the output).
++    texture: Option<(GlesTexture, (i32, i32))>,
++    tried: Instant,
++}
++
++/// Wait before loading a backdrop again after a failure.
++const RETRY: Duration = Duration::from_millis(500);
++
 +thread_local! {
 +    // Render threads each own their EGL context, so the texture and the element id are cached per thread.
 +    static BACKDROP: RefCell<Option<Backdrop>> = const { RefCell::new(None) };
@@ -392,7 +438,6 @@ index 0000000..3c6283c
 +    let header = format!("P6\n{w} {h}\n255\n");
 +    let pixels = data.strip_prefix(header.as_bytes())?;
 +    if pixels.len() != (w as usize) * (h as usize) * 3 {
-+        tracing::warn!("ochna backdrop {path}: {} bytes of pixels, want {}", pixels.len(), w * h * 3);
 +        return None;
 +    }
 +    let mut rgba = Vec::with_capacity(pixels.len() / 3 * 4);
@@ -402,30 +447,71 @@ index 0000000..3c6283c
 +    Some(rgba)
 +}
 +
++/// The user's wallpaper: the first `Path("...png")` in cosmic-bg's `all` entry, else the ochna-aero default.
++/// A plain text search, not a RON parser: only a PNG path is needed and anything else falls back to the default.
++fn wallpaper_path() -> PathBuf {
++    let from_config = std::env::var_os("HOME").and_then(|home| {
++        let entry = PathBuf::from(home).join(".config/cosmic/com.system76.CosmicBackground/v1/all");
++        let text = std::fs::read_to_string(entry).ok()?;
++        let rest = &text[text.find("Path(\"")? + 6..];
++        let path = &rest[..rest.find('"')?];
++        path.ends_with(".png").then(|| PathBuf::from(path))
++    });
++    from_config
++        .filter(|p| p.is_file())
++        .unwrap_or_else(|| PathBuf::from(DEFAULT_WALLPAPER))
++}
++
++/// Decode a PNG to RGBA8 with its size; None for unreadable files or colour types other than (grey) RGB(A).
++fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
++    let file = std::io::BufReader::new(std::fs::File::open(path).ok()?);
++    let mut decoder = png::Decoder::new(file);
++    decoder.set_transformations(png::Transformations::normalize_to_color8());
++    let mut reader = decoder.read_info().ok()?;
++    let mut buf = vec![0; reader.output_buffer_size()?];
++    let info = reader.next_frame(&mut buf).ok()?;
++    let pixels = &buf[..info.buffer_size()];
++    let rgba = match info.color_type {
++        png::ColorType::Rgba => pixels.to_vec(),
++        png::ColorType::Rgb => pixels.chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 0xff]).collect(),
++        png::ColorType::GrayscaleAlpha => pixels.chunks_exact(2).flat_map(|p| [p[0], p[0], p[0], p[1]]).collect(),
++        png::ColorType::Grayscale => pixels.iter().flat_map(|&g| [g, g, g, 0xff]).collect(),
++        png::ColorType::Indexed => return None,
++    };
++    Some((rgba, (info.width as i32, info.height as i32)))
++}
++
 +/// True for the compositor greetd starts for the greeter (`cosmic-greeter-start`: `cosmic-comp cosmic-greeter`).
-+/// The backdrop belongs to boot only: in the user's session it would show the logo again after login.
++/// The greeter gets the splash frame (logo); the user's session gets the wallpaper, so the logo is not shown
++/// again after login.
 +fn is_greeter_compositor() -> bool {
-+    static GREETER: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    static GREETER: OnceLock<bool> = OnceLock::new();
 +    *GREETER.get_or_init(|| std::env::args().skip(1).any(|a| a == GREETER_NAMESPACE))
 +}
 +
-+/// The boot splash frame as a full-output texture element for `output`, or None when this is not the greeter's
-+/// compositor or there is no file for the output's current mode (stock behaviour: CLEAR_COLOR shows). The file
-+/// is read once per size and render thread.
++/// The backdrop as a full-output texture element for `output`, or None when there is nothing to load for the
++/// output's current mode (stock behaviour: CLEAR_COLOR shows). Loaded once per size and render thread.
 +pub fn backdrop_element(
 +    renderer: &mut GlowRenderer,
 +    output: &Output,
 +) -> Option<TextureRenderElement<GlesTexture>> {
-+    if !is_greeter_compositor() {
-+        return None;
-+    }
 +    let Some(mode) = output.current_mode() else {
 +        dlog_change(format!("backdrop: output {} has no mode yet", output.name()));
 +        return None;
 +    };
-+    let key = (mode.size.w, mode.size.h);
++    backdrop_element_sized(renderer, output, (mode.size.w, mode.size.h))
++}
++
++/// Same as backdrop_element() for a mode of `key` pixels, for the first commit of an output that is being
++/// initialised with that DRM mode and may not have a current mode yet (kms/mod.rs initialize_output).
++/// Greeter compositor: the splash frame for exactly that size. Session: the wallpaper, scaled to the output.
++pub fn backdrop_element_sized(
++    renderer: &mut GlowRenderer,
++    output: &Output,
++    key: (i32, i32),
++) -> Option<TextureRenderElement<GlesTexture>> {
 +    let context = renderer.context_id();
-+    let texture = BACKDROP.with(|cell| {
++    let (texture, tex_size) = BACKDROP.with(|cell| {
 +        let mut cache = cell.borrow_mut();
 +        // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
 +        // transient import error does not leave the dark colour for the whole boot.
@@ -436,19 +522,27 @@ index 0000000..3c6283c
 +        }) {
 +            return b.texture.clone();
 +        }
-+        let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
-+        let texture = match read_ppm(&path, key.0, key.1) {
++        let (source, image) = if is_greeter_compositor() {
++            let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
++            let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba, key));
++            (path, image)
++        } else {
++            let path = wallpaper_path();
++            let image = read_png(&path);
++            (path.display().to_string(), image)
++        };
++        let texture = match image {
 +            None => {
-+                dlog_change(format!("backdrop {path}: no readable file of that size"));
++                dlog_change(format!("backdrop {source}: nothing readable"));
 +                None
 +            }
-+            Some(rgba) => match renderer.import_memory(&rgba, Fourcc::Abgr8888, key.into(), false) {
++            Some((rgba, size)) => match renderer.import_memory(&rgba, Fourcc::Abgr8888, size.into(), false) {
 +                Ok(t) => {
-+                    dlog_change(format!("backdrop {path}: loaded in context {context:?}"));
-+                    Some(t)
++                    dlog_change(format!("backdrop {source} {}x{}: loaded in context {context:?}", size.0, size.1));
++                    Some((t, size))
 +                }
 +                Err(e) => {
-+                    dlog_change(format!("backdrop {path}: import failed: {e}"));
++                    dlog_change(format!("backdrop {source}: import failed: {e}"));
 +                    None
 +                }
 +            },
@@ -462,7 +556,14 @@ index 0000000..3c6283c
 +        texture
 +    })?;
 +    dlog_change(format!("backdrop drawn on {} {}x{}", output.name(), key.0, key.1));
-+    let logical = output.geometry().size.as_logical();
++    // Logical size from the mode size and the output scale, not output.geometry(): the output may not have a
++    // mode yet during initialize_output, and then its geometry is empty.
++    let scale = output.current_scale().fractional_scale();
++    let logical: Size<i32, Logical> = (
++        (key.0 as f64 / scale).round() as i32,
++        (key.1 as f64 / scale).round() as i32,
++    )
++        .into();
 +    Some(TextureRenderElement::from_static_texture(
 +        BACKDROP_ID.with(Id::clone),
 +        context,
@@ -474,9 +575,9 @@ index 0000000..3c6283c
 +        // The whole texture as source (buffer scale 1, so logical = pixels). Without it smithay takes the source
 +        // size from `size` (the output's logical size), which on a scale-2 output is only the top-left quarter
 +        // of the image stretched over the screen (P50 run 8: logo seen in the bottom-right corner).
-+        Some(Rectangle::from_size((key.0 as f64, key.1 as f64).into())),
++        Some(Rectangle::from_size((tex_size.0 as f64, tex_size.1 as f64).into())),
 +        Some(logical),
-+        Some(vec![Rectangle::from_size(key.into())]),
++        Some(vec![Rectangle::from_size(tex_size.into())]),
 +        Kind::Unspecified,
 +    ))
 +}
