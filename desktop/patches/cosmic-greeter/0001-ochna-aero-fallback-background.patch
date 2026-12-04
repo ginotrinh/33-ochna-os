@@ -1,0 +1,32 @@
+From: OchnaOS <noreply@ochna.invalid>
+Subject: [PATCH] OchnaOS: ochna-aero wallpaper as the greeter fallback background
+
+OCHNA-D6: until the user's wallpaper is read, show /usr/share/backgrounds/ochna/ochna-aero.png
+(same sky as the boot splash) instead of the bundled image; bundled image when the file is missing.
+---
+diff --git a/src/common.rs b/src/common.rs
+index 442a5a1..e4eabf2 100644
+--- a/src/common.rs
++++ b/src/common.rs
+@@ -120,9 +120,18 @@ impl<M: From<Message> + Send + 'static> Common<M> {
+             caps_lock: false,
+             core,
+             error_opt: None,
+-            fallback_background: widget::image::Handle::from_bytes(
+-                include_bytes!("../res/background.jpg").as_slice(),
+-            ),
++            // OCHNA-D6: the image shown until the user's wallpaper is read.
++            // BUG: the bundled res/background.jpg showed as a gray frame for about 1 s after the boot logo.
++            // FIX: use the ochna-aero default wallpaper when it is installed; it is the same sky as the boot
++            // splash, so the greeter fading in over the splash frame (cosmic-comp, render/ochna.rs) shows no
++            // jump; fall back to the bundled image elsewhere.
++            // WHY a fixed path: the wallpaper is rendered by the ochna-aero-theme package at that path.
++            fallback_background: match std::fs::read("/usr/share/backgrounds/ochna/ochna-aero.png") {
++                Ok(bytes) => widget::image::Handle::from_bytes(bytes),
++                Err(_) => widget::image::Handle::from_bytes(
++                    include_bytes!("../res/background.jpg").as_slice(),
++                ),
++            },
+             layouts_opt,
+             network_icon_opt: None,
+             on_output_event: None,
