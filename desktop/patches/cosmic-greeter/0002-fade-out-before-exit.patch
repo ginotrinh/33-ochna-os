@@ -1,0 +1,48 @@
+diff --git a/src/greeter.rs b/src/greeter.rs
+index 852e219..f6e95ad 100644
+--- a/src/greeter.rs
++++ b/src/greeter.rs
+@@ -19,7 +19,7 @@ use cosmic::iced::platform_specific::runtime::wayland::layer_surface::{
+     IcedMargin, IcedOutput, SctkLayerSurfaceSettings,
+ };
+ use cosmic::iced::platform_specific::shell::wayland::commands::layer_surface::{
+-    Anchor, KeyboardInteractivity, Layer, destroy_layer_surface,
++    Anchor, KeyboardInteractivity, Layer, destroy_layer_surface, set_keyboard_interactivity,
+ };
+ use cosmic::iced::platform_specific::shell::wayland::commands::subsurface::reposition_subsurface;
+ use cosmic::iced::runtime::core::window::Id as SurfaceId;
+@@ -390,6 +390,8 @@ pub enum Message {
+     DropdownToggle(Dropdown),
+     Error(String),
+     Exit,
++    // OCHNA-D6: destroy the surfaces and exit, after the fade-out started by Exit.
++    ExitNow,
+     // Sets channel used to communicate with the greetd IPC subscription.
+     GreetdChannel(tokio::sync::mpsc::Sender<Request>),
+     /// Refreshes display outputs.
+@@ -1700,7 +1702,25 @@ impl cosmic::Application for App {
+                 }
+                 None => {}
+             },
++            // OCHNA-D6: greetd has started the session. Drop keyboard interactivity first: the OchnaOS
++            // compositor fades a greeter surface without it out over the wallpaper (render/ochna.rs). Exit after
++            // EXIT_DELAY whether or not the compositor did, so an unpatched compositor only costs the delay.
+             Message::Exit => {
++                // 350 ms fade-out in the compositor plus room for the commit and the last frame.
++                const EXIT_DELAY: std::time::Duration = std::time::Duration::from_millis(500);
++                let mut commands: Vec<_> = self
++                    .common
++                    .surface_ids
++                    .values()
++                    .map(|&surface_id| set_keyboard_interactivity(surface_id, KeyboardInteractivity::None))
++                    .collect();
++                commands.push(cosmic::task::future(async {
++                    tokio::time::sleep(EXIT_DELAY).await;
++                    Message::ExitNow
++                }));
++                return Task::batch(commands);
++            }
++            Message::ExitNow => {
+                 let mut commands = Vec::new();
+                 for (_output, surface_id) in self.common.surface_ids.drain() {
+                     self.common.surface_images.remove(&surface_id);

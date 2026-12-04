@@ -309,17 +309,21 @@ Vì sao: clip P50 lần thử thứ 6 (`IMG_0044.MOV`, 2026-12-04): sau logo có
 
 Done when:
 - [ ] 1. Khung đầu tiên compositor đưa lên màn giống khung cuối màn chờ: nền `--page-bg`, logo cùng vị trí và cỡ; không khung tối hay xám nào trước nó (clip 120 khung/giây).
-- [ ] 2. Sau khung đó, logo mờ đi và khung đăng nhập hiện dần trong khoảng 400 ms, chỉ đổi độ trong suốt (không phóng, không xoay), nền đứng yên, không khung nhảy hay đứng.
+- [ ] 2. Sau khung đó, logo mờ đi và khung đăng nhập hiện dần trong 500 ms, đường cong chậm ở hai đầu, nền đứng yên. Log compositor: mỗi khung tăng không quá 0.1; khung bị chậm thì hiệu ứng chậm theo chứ không nhảy. Clip 120 khung/giây không có khung nhảy hay đứng.
 - [ ] 3. Từ Enter ở menu tới lúc gõ được mật khẩu không dài hơn số nền 11.35 giây.
-- [ ] 4. Bản vá compositor hay greeter hỏng (thiếu ảnh, lỗi vẽ) thì vẫn hiện màn đăng nhập thường, không treo.
+- [ ] 4. Bản vá compositor hay greeter hỏng (thiếu ảnh, lỗi vẽ, compositor không làm hiệu ứng) thì vẫn hiện màn đăng nhập thường và vẫn vào được desktop, không treo; greeter thoát chậm nhất 0.6 giây sau khi đăng nhập thành công.
 - [ ] 5. Máy đã cài nhận kernel, cosmic-comp, cosmic-greeter mới qua `apt upgrade`.
 - [ ] 6. Từ lúc đăng nhập tới desktop không có khung tối: compositor của phiên người dùng mở đầu bằng hình nền của người dùng (clip 120 khung/giây).
+- [ ] 7. Đăng nhập thành công thì khung đăng nhập mờ đi trong 350 ms, chậm dần về cuối, để lại đúng hình nền mà phiên người dùng vẽ ở khung đầu. Clip 120 khung/giây không có khung nào đổi đột ngột từ lúc bấm Enter tới khi panel hiện.
+- [ ] 8. Panel trượt xuống từ mép trên, dock trượt lên từ mép dưới, mỗi cái 350 ms, chậm dần về cuối, kèm hiện dần; chỉ ở lần hiện đầu tiên trong 30 giây đầu của phiên. Thông báo, OSD và cửa sổ không đổi.
 
 Duyệt: vòng 3 tiêu chí 1 tới 5, hiệu ứng chỉ mờ dần (anh chọn, "làm đơn giản, miễn mượt"), ngày 2026-12-05.
 
 Duyệt: thêm tiêu chí 6 (đoạn từ đăng nhập sang desktop), ngày 2026-12-05.
 
-Ngoài phạm vi vòng này: đổi bố cục khung đăng nhập (giữ giao diện ochna-aero hiện có); thanh tiến trình của màn chờ (vòng 2 tiêu chí 2, 3).
+Duyệt: tiêu chí 2 và 4 sửa, thêm 7 và 8, hiệu ứng kiểu macOS: mờ dần và trượt (anh chọn: "làm (1) đi em, hoặc đơn giản như mac cũng được, animation mượt là được, đừng chớp giựt"), ngày 2026-12-05. Thời lượng 500 ms, 350 ms, 350 ms là mặc định, anh đổi sau khi xem.
+
+Ngoài phạm vi vòng này: đổi bố cục khung đăng nhập (giữ giao diện ochna-aero hiện có); thanh tiến trình của màn chờ (vòng 2 tiêu chí 2, 3); chuyển cảnh menu sang logo (vòng 1 tiêu chí 5).
 
 ### Vòng 4: desktop
 

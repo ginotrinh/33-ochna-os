@@ -1,0 +1,384 @@
+diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
+index 55d23ce..7a26785 100644
+--- a/src/backend/render/mod.rs
++++ b/src/backend/render/mod.rs
+@@ -907,6 +907,11 @@ where
+                 location,
+                 workspace_idx,
+             } => {
++                // OCHNA-D6: greeter fade in and out, panel and dock slide-in (render/ochna.rs); (1.0, 0) for
++                // every other layer.
++                let (ochna_alpha, ochna_dy) = ochna::layer_motion(&layer);
++                let mut location = location;
++                location.y += ochna_dy;
+                 let mut geometry = layer.geometry().as_global();
+                 geometry.loc += location;
+                 let geometry = geometry.to_local(output).as_logical();
+@@ -935,8 +940,7 @@ where
+                         .to_physical_precise_round(scale),
+                     geometry.to_f64(),
+                     Scale::from(scale),
+-                    // OCHNA-D6: the greeter fades in over the boot backdrop; 1.0 for every other layer.
+-                    ochna::layer_alpha(&layer),
++                    ochna_alpha,
+                     false,
+                     radii,
+                     padded.to_f64(),
+diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
+index 546eb6d..e633b00 100644
+--- a/src/backend/render/ochna.rs
++++ b/src/backend/render/ochna.rs
+@@ -10,10 +10,13 @@
+ // - Session backdrop: in the user's compositor, the user's wallpaper (PNG, from the cosmic-bg setting, else the
+ //   ochna-aero default) is the bottom layer. BUG it fixes: about 0.5 s of CLEAR_COLOR between the greeter and
+ //   the desktop (P50 run 10) until cosmic-bg mapped the same wallpaper.
+-// - Greeter fade: the layer surface with namespace "cosmic-greeter" goes from transparent to opaque over FADE
++// - Greeter fade: the layer surface with namespace "cosmic-greeter" goes from transparent to opaque over FADE_IN
+ //   on its first frames. Over the greeter backdrop (same sky as the greeter wallpaper) this reads as the logo
+-//   fading out and the login box fading in. WHY in the compositor: one alpha on the whole surface, no change to
+-//   the greeter's widget tree, and the compositor already redraws while animations_going() is true.
++//   fading out and the login box fading in. After login it fades out over FADE_OUT on top of the wallpaper, which
++//   leaves the frame the user's compositor starts with. WHY in the compositor: one alpha on the whole surface, no
++//   change to the greeter's widget tree, and the compositor already redraws while animations_going() is true.
++// - Panel and dock: in the user's compositor, cosmic-panel's "Panel" and "Dock" slide in from their edge over
++//   SLIDE the first time they are drawn (layer_motion).
+ 
+ use std::{
+     cell::RefCell,
+@@ -38,92 +41,222 @@ use smithay::{
+     desktop::LayerSurface,
+     output::Output,
+     utils::{Logical, Rectangle, Size, Transform},
+-    wayland::compositor::with_states,
++    wayland::{
++        compositor::with_states,
++        shell::wlr_layer::{Anchor, KeyboardInteractivity},
++    },
+ };
+ 
+-/// Duration of the greeter fade-in (SPEC phase 6 round 3, criterion 2: about 400 ms, opacity only).
+-pub const FADE: Duration = Duration::from_millis(400);
++/// Greeter fade-in over the boot backdrop (SPEC phase 6 round 3, criterion 2).
++const FADE_IN: Duration = Duration::from_millis(500);
++/// Greeter fade-out after a successful login, over the wallpaper (criterion 7).
++const FADE_OUT: Duration = Duration::from_millis(350);
++/// Panel and dock slide-in at the start of the user's session (criterion 8).
++const SLIDE: Duration = Duration::from_millis(350);
++/// Panel and dock surfaces first shown later than this after the compositor started are not animated.
++const SLIDE_WINDOW: Duration = Duration::from_secs(30);
++/// Largest time step one frame may advance an animation by.
++/// BUG: P50 run 13 logged a 430 ms greeter fade (9.67 to 10.10 s) but the 120 fps clip showed about 150 ms of
++/// ramp: a wall-clock ramp started at the first render call jumps ahead when the first frames are slow.
++/// FIX: each frame advances by the real time since the previous frame, capped at MAX_STEP, so a stall slows the
++/// animation down instead of skipping part of it. 25 ms keeps every step of FADE_IN under 0.1 of alpha.
++const MAX_STEP: Duration = Duration::from_millis(25);
+ const GREETER_NAMESPACE: &str = "cosmic-greeter";
++/// Layer namespaces of cosmic-panel's containers (cosmic-panel-config container_config.rs: "Panel", "Dock").
++const SLIDE_NAMESPACES: [&str; 2] = ["Panel", "Dock"];
+ const BACKDROP_DIR: &str = "/run/ochna";
+ const DEFAULT_WALLPAPER: &str = "/usr/share/backgrounds/ochna/ochna-aero.png";
+ 
+-/// Latest end time of a running greeter fade; read by Shell::animations_going() to keep frames coming.
+-static FADE_END: Mutex<Option<Instant>> = Mutex::new(None);
++/// Until when the compositor must keep redrawing for a running animation; read by Shell::animations_going().
++static ACTIVE_UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
+ 
+-struct FadeStart(Instant);
++/// Progress 0..=1 of one animation on one surface, advanced per rendered frame (see MAX_STEP).
++struct Anim {
++    progress: f32,
++    last: Instant,
++}
+ 
+-/// Opacity for a layer surface: 1.0 for every surface except the greeter, which ramps 0 -> 1 over FADE from
+-/// the first frame it is rendered in. Records the fade end so the compositor keeps redrawing until then.
+-pub fn layer_alpha(layer: &LayerSurface) -> f32 {
+-    if layer.namespace() != GREETER_NAMESPACE {
+-        return 1.0;
++impl Anim {
++    fn new(progress: f32) -> Mutex<Anim> {
++        Mutex::new(Anim { progress, last: Instant::now() })
++    }
++}
++
++struct FadeIn(Mutex<Anim>);
++struct FadeOut(Mutex<Anim>);
++struct Slide(Mutex<Anim>);
++
++/// Advance `anim` by the time since its previous frame, capped at MAX_STEP when `capped`, and return the new
++/// progress. While it is below 1.0, asks the compositor to keep redrawing for a little longer than one frame.
++fn advance(anim: &Mutex<Anim>, duration: Duration, capped: bool) -> f32 {
++    let mut a = anim.lock().unwrap();
++    let now = Instant::now();
++    let elapsed = now.saturating_duration_since(a.last);
++    let step = if capped { elapsed.min(MAX_STEP) } else { elapsed };
++    a.last = now;
++    a.progress = (a.progress + step.as_secs_f32() / duration.as_secs_f32()).min(1.0);
++    if a.progress < 1.0 {
++        *ACTIVE_UNTIL.lock().unwrap() = Some(now + Duration::from_millis(100));
+     }
+-    let start = with_states(layer.wl_surface(), |states| {
++    a.progress
++}
++
++/// Slow at both ends (smoothstep).
++fn ease_in_out(t: f32) -> f32 {
++    t * t * (3.0 - 2.0 * t)
++}
++
++/// Fast start, slow end (cubic).
++fn ease_out(t: f32) -> f32 {
++    1.0 - (1.0 - t).powi(3)
++}
++
++/// How to draw a layer surface this frame: opacity and a vertical offset in logical pixels.
++/// - The greeter fades in over the boot backdrop on its first frames (FADE_IN). When it drops its keyboard
++///   interactivity to None, which the patched cosmic-greeter does once greetd has started the session, it fades
++///   out over the wallpaper (FADE_OUT) before it exits.
++/// - In the user's compositor, the Panel and Dock containers slide in from their edge on their first frames
++///   (SLIDE), if they show up within SLIDE_WINDOW of the compositor's start.
++/// - Every other surface: (1.0, 0), unchanged.
++pub fn layer_motion(layer: &LayerSurface) -> (f32, i32) {
++    let namespace = layer.namespace();
++    if namespace == GREETER_NAMESPACE {
++        return (greeter_alpha(layer), 0);
++    }
++    if is_greeter_compositor() || !SLIDE_NAMESPACES.contains(&namespace) {
++        return (1.0, 0);
++    }
++    let progress = with_states(layer.wl_surface(), |states| {
++        let late = STARTED.get_or_init(Instant::now).elapsed() > SLIDE_WINDOW;
+         states
+             .data_map
+-            .insert_if_missing_threadsafe(|| FadeStart(Instant::now()));
+-        states.data_map.get::<FadeStart>().map(|s| s.0)
++            .insert_if_missing_threadsafe(|| Slide(Anim::new(if late { 1.0 } else { 0.0 })));
++        states.data_map.get::<Slide>().map(|s| advance(&s.0, SLIDE, true))
+     });
+-    let Some(start) = start else { return 1.0 };
+-    let elapsed = start.elapsed();
+-    if elapsed >= FADE {
++    let Some(progress) = progress else { return (1.0, 0) };
++    if progress >= 1.0 {
++        return (1.0, 0);
++    }
++    let anchor = layer.cached_state().anchor;
++    let height = layer.geometry().size.h;
++    let distance = if anchor.contains(Anchor::TOP) && !anchor.contains(Anchor::BOTTOM) {
++        -height
++    } else if anchor.contains(Anchor::BOTTOM) && !anchor.contains(Anchor::TOP) {
++        height
++    } else {
++        0
++    };
++    let eased = ease_out(progress);
++    let offset = ((1.0 - eased) * distance as f32).round() as i32;
++    dlog_frame(&format!("slide {namespace}"), progress, &format!(" y={offset}"));
++    (eased, offset)
++}
++
++fn greeter_alpha(layer: &LayerSurface) -> f32 {
++    let leaving = layer.cached_state().keyboard_interactivity == KeyboardInteractivity::None;
++    let (fade_in, fade_out) = with_states(layer.wl_surface(), |states| {
++        states.data_map.insert_if_missing_threadsafe(|| FadeIn(Anim::new(0.0)));
++        let fade_in = states.data_map.get::<FadeIn>().map(|f| advance(&f.0, FADE_IN, true));
++        let fade_out = leaving.then(|| {
++            states.data_map.insert_if_missing_threadsafe(|| {
++                dlog("greeter fade-out start");
++                FadeOut(Anim::new(0.0))
++            });
++            // Not capped: the greeter exits a fixed time after it starts leaving, so the fade-out has to end on
++            // the wall clock. BUG it avoids: QEMU run 2 of 2026-12-05 had 50 ms frames, the capped fade reached
++            // only 0.5 before the greeter exited and the rest of the login box was cut.
++            states.data_map.get::<FadeOut>().map(|f| advance(&f.0, FADE_OUT, false))
++        });
++        (fade_in.unwrap_or(1.0), fade_out.flatten())
++    });
++    if let Some(out) = fade_out {
++        dlog_frame("greeter out", out, "");
++        return 1.0 - ease_out(out);
++    }
++    if fade_in >= 1.0 {
+         if !GREETER_SHOWN.swap(true, Ordering::Relaxed) {
+             dlog("greeter fade done");
+         }
+         return 1.0;
+     }
+-    let end = start + FADE;
+-    let mut guard = FADE_END.lock().unwrap();
+-    if guard.is_none_or(|e| e < end) {
+-        if guard.is_none() {
+-            dlog("greeter fade start");
+-        }
+-        *guard = Some(end);
+-    }
+-    elapsed.as_secs_f32() / FADE.as_secs_f32()
++    dlog_frame("greeter in", fade_in, "");
++    ease_in_out(fade_in)
+ }
+ 
+-/// Set once the greeter is fully shown; ends the boot phase below.
++/// Set once the greeter is fully shown; ends the boot phase below and switches the greeter compositor's
++/// backdrop from the splash frame to the wallpaper.
+ static GREETER_SHOWN: AtomicBool = AtomicBool::new(false);
+ static STARTED: OnceLock<Instant> = OnceLock::new();
+ /// Upper bound of the boot phase, in case the greeter never maps.
+ const BOOT_PHASE_MAX: Duration = Duration::from_secs(20);
+ 
+-/// True while a greeter fade started by layer_alpha() is still running, and, in the greeter's compositor, from
+-/// start until the greeter is shown (at most BOOT_PHASE_MAX).
++/// True while an animation from layer_motion() is running, and, in the greeter's compositor, from start until
++/// the greeter is shown (at most BOOT_PHASE_MAX).
+ /// BUG: P50 run 9 kept a dark frame for 3.8 s after the first commit; nothing damaged the output until the
+ /// greeter mapped, so a first frame without the backdrop stayed on screen.
+ /// FIX: keep redrawing during the boot phase, so the backdrop appears on the first frame that can draw it.
+ /// WHY kept after the initialize_output fix (kms/mod.rs): a cheap guard if another first-frame path shows up.
+ pub fn fade_going() -> bool {
+-    let fading = FADE_END
++    let animating = ACTIVE_UNTIL
+         .lock()
+         .unwrap()
+-        .is_some_and(|end| Instant::now() < end);
++        .is_some_and(|until| Instant::now() < until);
+     let boot_phase = is_greeter_compositor()
+         && !GREETER_SHOWN.load(Ordering::Relaxed)
+         && STARTED.get_or_init(Instant::now).elapsed() < BOOT_PHASE_MAX;
+-    fading || boot_phase
++    animating || boot_phase
+ }
+ 
+ static DLOG_LINES: AtomicUsize = AtomicUsize::new(0);
++/// Per animation: lines written and the progress last written.
++static DLOG_FRAMES: Mutex<Vec<(String, usize, f32)>> = Mutex::new(Vec::new());
++
++/// dlog() for animation steps: one line when `progress` moved by 0.01 or more since the last line of the same
++/// animation, at most 120 lines per animation, so one animation cannot crowd out the others or the hand-off lines.
++/// WHY dedupe: QEMU run of 2026-12-05 rendered the greeter several times per millisecond during the boot phase,
++/// and a shared 300-line cap was used up before the fade-out started.
++fn dlog_frame(animation: &str, progress: f32, detail: &str) {
++    let mut frames = DLOG_FRAMES.lock().unwrap();
++    let index = match frames.iter().position(|(name, ..)| name == animation) {
++        Some(i) => i,
++        None => {
++            frames.push((animation.to_string(), 0, -1.0));
++            frames.len() - 1
++        }
++    };
++    let (_, lines, last) = &mut frames[index];
++    // A step of at least 0.01 per line: still shows any single step near the 0.1 limit of SPEC criterion 2.
++    if *lines >= 120 || progress == *last || (progress - *last < 0.01 && progress < 1.0) {
++        return;
++    }
++    *lines += 1;
++    *last = progress;
++    drop(frames);
++    dlog_uncapped(&format!("{animation} p={progress:.3}{detail}"));
++}
+ 
+ /// Debug trace for the boot-to-desktop hand-off: appends "<uptime s> <greeter|session> <msg>" to
+ /// $HOME/ochna-comp.log (the home directory survives the reboot to Ubuntu, unlike /run). At most 200 lines per
+ /// process, errors ignored. The greeter compositor's own log goes to /dev/null (cosmic-greeter-start).
+ /// ponytail: debug aid for P50 runs; upgrade path: remove once the hand-off is settled, or switch to tracing.
+ fn dlog(msg: &str) {
+-    if DLOG_LINES.fetch_add(1, Ordering::Relaxed) >= 200 {
+-        return;
++    if DLOG_LINES.fetch_add(1, Ordering::Relaxed) < 200 {
++        dlog_uncapped(msg);
+     }
++}
++
++/// Write one dlog line: "<uptime s> <greeter|session> +<ms since compositor start> <msg>". /proc/uptime has
++/// 10 ms resolution, too coarse for frame steps, so the millisecond counter is added.
++fn dlog_uncapped(msg: &str) {
+     let uptime = std::fs::read_to_string("/proc/uptime").unwrap_or_default();
+     let uptime = uptime.split_whitespace().next().unwrap_or("?");
+     let who = if is_greeter_compositor() { "greeter" } else { "session" };
++    let ms = STARTED.get_or_init(Instant::now).elapsed().as_millis();
+     let Some(home) = std::env::var_os("HOME") else { return };
+     let path = std::path::Path::new(&home).join("ochna-comp.log");
+     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+         use std::io::Write;
+-        let _ = writeln!(f, "{uptime} {who} {msg}");
++        let _ = writeln!(f, "{uptime} {who} +{ms} {msg}");
+     }
+ }
+ 
+@@ -145,6 +278,8 @@ fn dlog_change(msg: String) {
+ struct Backdrop {
+     /// Output mode the backdrop was loaded for.
+     key: (i32, i32),
++    /// Greeter compositor: true once the backdrop is the preloaded wallpaper instead of the splash frame.
++    wallpaper: bool,
+     context: ContextId<GlesTexture>,
+     /// Texture and its pixel size (the wallpaper need not match the output).
+     texture: Option<(GlesTexture, (i32, i32))>,
+@@ -209,6 +344,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
+     Some((rgba, (info.width as i32, info.height as i32)))
+ }
+ 
++type Image = (String, Vec<u8>, (i32, i32));
++
++static WALLPAPER: OnceLock<Option<Image>> = OnceLock::new();
++static WALLPAPER_STARTED: AtomicBool = AtomicBool::new(false);
++
++/// Greeter compositor only: the wallpaper to draw under the greeter once it is fully shown, so that the greeter
++/// fading out after login uncovers the wallpaper, not the splash frame with the logo, and the frame kept on
++/// screen at exit (CLOSEFB) is the one the user's compositor starts with.
++/// The PNG (4K, about 0.6 s to decode on the P50) is decoded on a background thread started on the first call,
++/// so no frame waits for it. None in the user's compositor, before the greeter is shown, or while decoding.
++/// ponytail: the greeter compositor runs as cosmic-greeter, so this is the default ochna-aero wallpaper; a user
++/// with another wallpaper sees it cross-fade to the default, then cut to theirs. Upgrade path: read the logged-in
++/// user's cosmic-bg setting once greetd reports the user.
++fn greeter_wallpaper() -> Option<&'static Image> {
++    if !is_greeter_compositor() {
++        return None;
++    }
++    if !WALLPAPER_STARTED.swap(true, Ordering::Relaxed) {
++        std::thread::spawn(|| {
++            let path = wallpaper_path();
++            let image = read_png(&path).map(|(rgba, size)| (path.display().to_string(), rgba, size));
++            dlog(&format!("wallpaper preload {}: {}", path.display(), if image.is_some() { "ok" } else { "failed" }));
++            let _ = WALLPAPER.set(image);
++        });
++    }
++    if !GREETER_SHOWN.load(Ordering::Relaxed) {
++        return None;
++    }
++    WALLPAPER.get().and_then(Option::as_ref)
++}
++
+ #[repr(C)]
+ struct DrmModeCloseFb {
+     fb_id: u32,
+@@ -286,6 +452,7 @@ pub fn backdrop_element_sized(
+     key: (i32, i32),
+ ) -> Option<TextureRenderElement<GlesTexture>> {
+     let context = renderer.context_id();
++    let preloaded = greeter_wallpaper();
+     let (texture, tex_size) = BACKDROP.with(|cell| {
+         let mut cache = cell.borrow_mut();
+         // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
+@@ -293,11 +460,14 @@ pub fn backdrop_element_sized(
+         if let Some(b) = cache.as_ref().filter(|b| {
+             b.key == key
+                 && b.context == context
++                && b.wallpaper == preloaded.is_some()
+                 && (b.texture.is_some() || b.tried.elapsed() < RETRY)
+         }) {
+             return b.texture.clone();
+         }
+-        let (source, image) = if is_greeter_compositor() {
++        let (source, image) = if let Some((path, rgba, size)) = preloaded {
++            (path.clone(), Some((rgba.clone(), *size)))
++        } else if is_greeter_compositor() {
+             let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
+             let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba, key));
+             (path, image)
+@@ -324,6 +494,7 @@ pub fn backdrop_element_sized(
+         };
+         *cache = Some(Backdrop {
+             key,
++            wallpaper: preloaded.is_some(),
+             context: context.clone(),
+             texture: texture.clone(),
+             tried: Instant::now(),
