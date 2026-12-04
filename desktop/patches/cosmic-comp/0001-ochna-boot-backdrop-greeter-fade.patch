@@ -1,10 +1,11 @@
 From: OchnaOS <noreply@ochna.invalid>
-Subject: [PATCH] OchnaOS boot backdrop, greeter fade-in, session wallpaper backdrop
+Subject: [PATCH] OchnaOS boot backdrop, greeter fade-in, session wallpaper, frame kept on greeter exit
 
 OCHNA-D6: greeter compositor (cosmic-comp cosmic-greeter): draw /run/ochna/backdrop-WxH.ppm (the boot
 splash frame) as the bottom layer instead of CLEAR_COLOR, from the first commit of a new output on, keep
-redrawing until the greeter is shown, and fade the cosmic-greeter layer surface in over 400 ms.
-User session: the user's PNG wallpaper as the bottom layer. Debug trace in $HOME/ochna-comp.log.
+redrawing until the greeter is shown, fade the cosmic-greeter layer surface in over 400 ms, and on exit
+close the scanned-out framebuffer with DRM_IOCTL_MODE_CLOSEFB so it stays on screen. User session: the
+user's PNG wallpaper as the bottom layer. Debug trace in $HOME/ochna-comp.log.
 ---
 diff --git a/src/backend/kms/mod.rs b/src/backend/kms/mod.rs
 index 4dcffc7..33c1829 100644
@@ -266,10 +267,10 @@ index 9ad6158..55d23ce 100644
                      padded.to_f64(),
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
 new file mode 100644
-index 0000000..e934288
+index 0000000..546eb6d
 --- /dev/null
 +++ b/src/backend/render/ochna.rs
-@@ -0,0 +1,311 @@
+@@ -0,0 +1,358 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +// OCHNA-D6: boot-to-desktop continuity for OchnaOS (SPEC phase 6 round 3).
 +//
@@ -481,6 +482,53 @@ index 0000000..e934288
 +    Some((rgba, (info.width as i32, info.height as i32)))
 +}
 +
++#[repr(C)]
++struct DrmModeCloseFb {
++    fb_id: u32,
++    pad: u32,
++}
++
++/// DRM_IOCTL_MODE_CLOSEFB = DRM_IOWR(0xD0, struct drm_mode_closefb) (include/uapi/drm/drm.h, Linux 6.8+).
++const CLOSEFB: rustix::ioctl::Opcode = rustix::ioctl::opcode::read_write::<DrmModeCloseFb>(b'd', 0xD0);
++
++/// Greeter compositor only, right before it gives up the screen: close the framebuffer each CRTC is scanning
++/// out with DRM_IOCTL_MODE_CLOSEFB instead of letting it be removed.
++/// BUG: on exit the framebuffers were removed (RMFB when smithay drops them, and again when the fd closes), and
++/// the kernel disables a plane whose framebuffer is removed, so the screen went black from the greeter's exit
++/// to the user compositor's first frame (P50 run 12: 17.632 s to 19.151 s, "Disabling [PLANE:33:plane 1A]
++/// because [FB:138] is removed").
++/// FIX: CLOSEFB drops our handle but leaves the framebuffer on the plane until the next compositor replaces
++/// it; smithay's later RMFB of that id then fails harmlessly (ENOENT).
++/// WHY not skip the drops: closing the fd at process exit removes every framebuffer of the file just the same;
++/// CLOSEFB is the kernel interface made for handing the screen to the next process without a blank frame.
++/// Result: number of framebuffers closed; errors are logged and skipped (worst case: the old black gap).
++pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::os::fd::AsFd>(
++    device: &D,
++    crtcs: impl Iterator<Item = smithay::reexports::drm::control::crtc::Handle>,
++) -> usize {
++    if !is_greeter_compositor() {
++        return 0;
++    }
++    let mut closed = 0;
++    for crtc in crtcs {
++        let Some(fb) = device.get_crtc(crtc).ok().and_then(|info| info.framebuffer()) else {
++            continue;
++        };
++        let mut arg = DrmModeCloseFb { fb_id: u32::from(fb), pad: 0 };
++        // SAFETY: CLOSEFB reads and writes exactly one struct drm_mode_closefb, which `arg` is.
++        match unsafe {
++            rustix::ioctl::ioctl(device, rustix::ioctl::Updater::<CLOSEFB, DrmModeCloseFb>::new(&mut arg))
++        } {
++            Ok(()) => {
++                closed += 1;
++                dlog(&format!("exit: CLOSEFB fb {} on crtc {crtc:?}, frame kept on screen", arg.fb_id));
++            }
++            Err(e) => dlog(&format!("exit: CLOSEFB fb {} failed: {e}", arg.fb_id)),
++        }
++    }
++    closed
++}
++
 +/// True for the compositor greetd starts for the greeter (`cosmic-greeter-start`: `cosmic-comp cosmic-greeter`).
 +/// The greeter gets the splash frame (logo); the user's session gets the wallpaper, so the logo is not shown
 +/// again after login.
@@ -581,6 +629,25 @@ index 0000000..e934288
 +        Kind::Unspecified,
 +    ))
 +}
+diff --git a/src/lib.rs b/src/lib.rs
+index 98bfa2a..bfb06a9 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -255,6 +255,14 @@ pub fn run(hooks: crate::hooks::Hooks) -> Result<(), Box<dyn Error>> {
+     // because the event loop has stopped; an unconditional join in Surface::Drop
+     // would instead deadlock against apply_config_for_outputs.
+     if let BackendData::Kms(kms) = &mut state.backend {
++        // OCHNA-D6: in the greeter's compositor, keep the last frame on screen for the user's compositor
++        // (CLOSEFB before the framebuffers are dropped); no-op in every other compositor.
++        for device in kms.drm_devices.values() {
++            backend::render::ochna::keep_scanout_on_exit(
++                device.drm.device(),
++                device.inner.surfaces.keys().copied(),
++            );
++        }
+         // Release master first so the surface drop path skips its blocking commit.
+         for device in kms.drm_devices.values_mut() {
+             device.drm.pause();
 diff --git a/src/shell/mod.rs b/src/shell/mod.rs
 index 108307b..c02e387 100644
 --- a/src/shell/mod.rs
