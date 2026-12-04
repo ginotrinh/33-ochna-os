@@ -313,10 +313,13 @@ Done when:
 - [ ] 3. Từ Enter ở menu tới lúc gõ được mật khẩu không dài hơn số nền 11.35 giây.
 - [ ] 4. Bản vá compositor hay greeter hỏng (thiếu ảnh, lỗi vẽ) thì vẫn hiện màn đăng nhập thường, không treo.
 - [ ] 5. Máy đã cài nhận kernel, cosmic-comp, cosmic-greeter mới qua `apt upgrade`.
+- [ ] 6. Từ lúc đăng nhập tới desktop không có khung tối: compositor của phiên người dùng mở đầu bằng hình nền của người dùng (clip 120 khung/giây).
 
 Duyệt: vòng 3 tiêu chí 1 tới 5, hiệu ứng chỉ mờ dần (anh chọn, "làm đơn giản, miễn mượt"), ngày 2026-12-05.
 
-Ngoài phạm vi vòng này: đổi bố cục khung đăng nhập (giữ giao diện ochna-aero hiện có); đoạn từ đăng nhập sang desktop (vòng 4 hoặc vòng sau); thanh tiến trình của màn chờ (vòng 2 tiêu chí 2, 3).
+Duyệt: thêm tiêu chí 6 (đoạn từ đăng nhập sang desktop), ngày 2026-12-05.
+
+Ngoài phạm vi vòng này: đổi bố cục khung đăng nhập (giữ giao diện ochna-aero hiện có); thanh tiến trình của màn chờ (vòng 2 tiêu chí 2, 3).
 
 ### Vòng 4: desktop
 

@@ -59,7 +59,7 @@ install)
     install -m 0755 "$stage/ochna-splash" "$MNT/usr/local/bin/ochna-splash"
     rm -f -- "$stage"/cosmic-comp "$stage"/cosmic-greeter "$stage"/ochna-splash; rmdir "$stage"
     # Start the cosmic-comp trace (render/ochna.rs dlog) fresh for this test.
-    rm -f -- "$MNT/var/lib/cosmic-greeter/ochna-comp.log"
+    rm -f -- "$MNT/var/lib/cosmic-greeter/ochna-comp.log" "$MNT"/home/*/ochna-comp.log
     install -m 0755 "$H/ochna-backdrop" "$MNT/usr/local/bin/ochna-backdrop"
     install -D -m 0644 "$H/ochna-backdrop.conf" "$MNT/$DROPIN"
     ls -l "$MNT/usr/bin/cosmic-comp" "$MNT/usr/bin/cosmic-greeter" "$MNT/usr/local/bin/ochna-backdrop" "$MNT/$DROPIN"

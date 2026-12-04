@@ -36,8 +36,9 @@ done
 journalctl -D "$J" -b "$B" -k -o short-monotonic --no-pager > "$BUILD/p50-$NAME-kernel.log"
 journalctl -D "$J" -b "$B" -o short-monotonic --no-pager > "$BUILD/p50-$NAME-journal.log"
 # Trace of the patched cosmic-comp (render/ochna.rs dlog), all boots since p50-login.sh install cleared it.
-COMP="$MNT/var/lib/cosmic-greeter/ochna-comp.log"
-if [ -f "$COMP" ]; then cp "$COMP" "$BUILD/p50-$NAME-comp.log"; fi
+# Greeter compositor (home /var/lib/cosmic-greeter) and user sessions (/home/*), merged in uptime order.
+cat "$MNT/var/lib/cosmic-greeter/ochna-comp.log" "$MNT"/home/*/ochna-comp.log 2>/dev/null | sort -n > "$BUILD/p50-$NAME-comp.log" || true
+[ -s "$BUILD/p50-$NAME-comp.log" ] || rm -f "$BUILD/p50-$NAME-comp.log"
 chown "${SUDO_UID:-0}:${SUDO_GID:-0}" "$BUILD"/p50-"$NAME"-*
 
 echo "boot $B: $(grep -F "$B" "$BUILD/p50-$NAME-boots.txt" | awk '{print $3, $4, $5}')"
