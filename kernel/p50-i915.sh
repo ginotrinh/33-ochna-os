@@ -41,7 +41,10 @@ ORIG="$BUILD/i915-$KREL.orig.ko$EXT"
 case "${1:-}" in
 install)
     [ -f "$SRC" ] || { echo "$SRC not built" >&2; exit 1; }
-    strings "$SRC" | grep -q "$PROBE" || { echo "$SRC does not carry the patch" >&2; exit 1; }
+    # OCHNA-D6: grep -c with || true, not grep -q: under pipefail, grep -q stops at the first match, strings
+    # dies of SIGPIPE (exit 141) and the pipeline reads as "not found" on the very module that has the patch.
+    n=$(strings "$SRC" | grep -c "$PROBE" || true)
+    [ "$n" -gt 0 ] || { echo "$SRC does not carry the patch" >&2; exit 1; }
     want=$(modinfo -F vermagic "$SRC")
     have=$(modinfo -F vermagic "$DST")
     [ "$want" = "$have" ] || { echo "vermagic differs: built '$want', installed '$have'" >&2; exit 1; }

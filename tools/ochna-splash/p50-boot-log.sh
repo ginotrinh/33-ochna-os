@@ -25,7 +25,9 @@ journalctl -D "$J" --list-boots --no-pager > "$BUILD/p50-$NAME-boots.txt"
 B=""
 # Newest first: column 2 of --list-boots is the boot id.
 for id in $(awk 'NR > 1 {print $2}' "$BUILD/p50-$NAME-boots.txt" | tac); do
-    if journalctl -D "$J" -b "$id" -k --no-pager -g 'Command line:' 2>/dev/null | grep -q 'drm\.debug'; then
+    # grep -c with || true: grep -q under pipefail can kill journalctl with SIGPIPE and read as no match.
+    n=$(journalctl -D "$J" -b "$id" -k --no-pager -g 'Command line:' 2>/dev/null | grep -c 'drm\.debug' || true)
+    if [ "$n" -gt 0 ]; then
         B=$id; break
     fi
 done
