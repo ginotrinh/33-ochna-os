@@ -3,7 +3,8 @@ Subject: [PATCH] OchnaOS boot backdrop under the greeter and greeter fade-in
 
 OCHNA-D6: in the greeter's compositor (cosmic-comp cosmic-greeter), draw /run/ochna/backdrop-WxH.ppm
 (the boot splash frame) as the bottom layer instead of CLEAR_COLOR, also before the output has a
-workspace, and fade the cosmic-greeter layer surface in over 400 ms. Inert without the file.
+workspace, keep redrawing until the greeter is shown, and fade the cosmic-greeter layer surface in
+over 400 ms. Inert without the file. Debug trace in $HOME/ochna-comp.log (greeter only).
 ---
 diff --git a/src/backend/render/element.rs b/src/backend/render/element.rs
 index cd2fb5c..3c65684 100644
@@ -225,10 +226,10 @@ index 9ad6158..55d23ce 100644
                      padded.to_f64(),
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
 new file mode 100644
-index 0000000..08ddf1b
+index 0000000..3c6283c
 --- /dev/null
 +++ b/src/backend/render/ochna.rs
-@@ -0,0 +1,172 @@
+@@ -0,0 +1,250 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +// OCHNA-D6: boot-to-login continuity for OchnaOS (SPEC phase 6 round 3, criteria 1 and 2).
 +//
@@ -245,7 +246,10 @@ index 0000000..08ddf1b
 +
 +use std::{
 +    cell::RefCell,
-+    sync::Mutex,
++    sync::{
++        Mutex, OnceLock,
++        atomic::{AtomicBool, AtomicUsize, Ordering},
++    },
 +    time::{Duration, Instant},
 +};
 +
@@ -292,28 +296,88 @@ index 0000000..08ddf1b
 +    let Some(start) = start else { return 1.0 };
 +    let elapsed = start.elapsed();
 +    if elapsed >= FADE {
++        if !GREETER_SHOWN.swap(true, Ordering::Relaxed) {
++            dlog("greeter fade done");
++        }
 +        return 1.0;
 +    }
 +    let end = start + FADE;
 +    let mut guard = FADE_END.lock().unwrap();
 +    if guard.is_none_or(|e| e < end) {
++        if guard.is_none() {
++            dlog("greeter fade start");
++        }
 +        *guard = Some(end);
 +    }
 +    elapsed.as_secs_f32() / FADE.as_secs_f32()
 +}
 +
-+/// True while a greeter fade started by layer_alpha() is still running.
++/// Set once the greeter is fully shown; ends the boot phase below.
++static GREETER_SHOWN: AtomicBool = AtomicBool::new(false);
++static STARTED: OnceLock<Instant> = OnceLock::new();
++/// Upper bound of the boot phase, in case the greeter never maps.
++const BOOT_PHASE_MAX: Duration = Duration::from_secs(20);
++
++/// True while a greeter fade started by layer_alpha() is still running, and, in the greeter's compositor, from
++/// start until the greeter is shown (at most BOOT_PHASE_MAX).
++/// BUG: P50 run 9 kept a dark frame for 3.8 s after the first commit; nothing damaged the output until the
++/// greeter mapped, so a first frame without the backdrop stayed on screen.
++/// FIX: keep redrawing during the boot phase, so the backdrop appears on the first frame that can draw it.
++/// WHY not one forced redraw: the reason the first frame lacks the backdrop is not known yet (see dlog).
 +pub fn fade_going() -> bool {
-+    FADE_END
++    let fading = FADE_END
 +        .lock()
 +        .unwrap()
-+        .is_some_and(|end| Instant::now() < end)
++        .is_some_and(|end| Instant::now() < end);
++    let boot_phase = is_greeter_compositor()
++        && !GREETER_SHOWN.load(Ordering::Relaxed)
++        && STARTED.get_or_init(Instant::now).elapsed() < BOOT_PHASE_MAX;
++    fading || boot_phase
++}
++
++static DLOG_LINES: AtomicUsize = AtomicUsize::new(0);
++
++/// Debug trace for the boot-to-login hand-off: appends "<uptime s> <msg>" to $HOME/ochna-comp.log (the greeter
++/// user's home survives the reboot to Ubuntu, unlike /run). Greeter compositor only, at most 200 lines, errors
++/// ignored. The compositor's own log goes to /dev/null (cosmic-greeter-start), hence this file.
++/// ponytail: debug aid for P50 runs; upgrade path: remove once the hand-off is settled, or switch to tracing.
++fn dlog(msg: &str) {
++    if !is_greeter_compositor() || DLOG_LINES.fetch_add(1, Ordering::Relaxed) >= 200 {
++        return;
++    }
++    let uptime = std::fs::read_to_string("/proc/uptime").unwrap_or_default();
++    let uptime = uptime.split_whitespace().next().unwrap_or("?");
++    let Some(home) = std::env::var_os("HOME") else { return };
++    let path = std::path::Path::new(&home).join("ochna-comp.log");
++    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
++        use std::io::Write;
++        let _ = writeln!(f, "{uptime} {msg}");
++    }
 +}
 +
 +struct Backdrop {
 +    key: (i32, i32),
 +    context: ContextId<GlesTexture>,
 +    texture: Option<GlesTexture>,
++    tried: Instant,
++}
++
++/// Wait before loading a backdrop again after a failure.
++const RETRY: Duration = Duration::from_millis(500);
++
++thread_local! {
++    static LAST_DLOG: RefCell<String> = const { RefCell::new(String::new()) };
++}
++
++/// dlog() only when the message differs from the previous one on this thread (called on every frame).
++fn dlog_change(msg: String) {
++    LAST_DLOG.with(|last| {
++        let mut last = last.borrow_mut();
++        if *last != msg {
++            dlog(&msg);
++            *last = msg;
++        }
++    });
 +}
 +
 +thread_local! {
@@ -355,34 +419,49 @@ index 0000000..08ddf1b
 +    if !is_greeter_compositor() {
 +        return None;
 +    }
-+    let mode = output.current_mode()?;
++    let Some(mode) = output.current_mode() else {
++        dlog_change(format!("backdrop: output {} has no mode yet", output.name()));
++        return None;
++    };
 +    let key = (mode.size.w, mode.size.h);
 +    let context = renderer.context_id();
 +    let texture = BACKDROP.with(|cell| {
 +        let mut cache = cell.borrow_mut();
-+        if let Some(b) = cache.as_ref().filter(|b| b.key == key && b.context == context) {
++        // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
++        // transient import error does not leave the dark colour for the whole boot.
++        if let Some(b) = cache.as_ref().filter(|b| {
++            b.key == key
++                && b.context == context
++                && (b.texture.is_some() || b.tried.elapsed() < RETRY)
++        }) {
 +            return b.texture.clone();
 +        }
 +        let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
-+        let texture = read_ppm(&path, key.0, key.1).and_then(|rgba| {
-+            match renderer.import_memory(&rgba, Fourcc::Abgr8888, key.into(), false) {
++        let texture = match read_ppm(&path, key.0, key.1) {
++            None => {
++                dlog_change(format!("backdrop {path}: no readable file of that size"));
++                None
++            }
++            Some(rgba) => match renderer.import_memory(&rgba, Fourcc::Abgr8888, key.into(), false) {
 +                Ok(t) => {
-+                    tracing::info!("ochna backdrop {path} loaded");
++                    dlog_change(format!("backdrop {path}: loaded in context {context:?}"));
 +                    Some(t)
 +                }
 +                Err(e) => {
-+                    tracing::warn!("ochna backdrop {path}: import failed: {e}");
++                    dlog_change(format!("backdrop {path}: import failed: {e}"));
 +                    None
 +                }
-+            }
-+        });
++            },
++        };
 +        *cache = Some(Backdrop {
 +            key,
 +            context: context.clone(),
 +            texture: texture.clone(),
++            tried: Instant::now(),
 +        });
 +        texture
 +    })?;
++    dlog_change(format!("backdrop drawn on {} {}x{}", output.name(), key.0, key.1));
 +    let logical = output.geometry().size.as_logical();
 +    Some(TextureRenderElement::from_static_texture(
 +        BACKDROP_ID.with(Id::clone),
