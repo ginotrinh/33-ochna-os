@@ -201,7 +201,7 @@ Done when:
 
 Ngoài phạm vi vòng 2: micro của tai nghe (profile HFP); hệ thống đã cài tự nhận gói mới thêm vào image qua `ochna-update` (hiện chỉ image mới có).
 
-## Giai đoạn 6: từ bật máy tới desktop (vòng 1 và 2 đã duyệt; vòng 3 và 4 phác thảo)
+## Giai đoạn 6: từ bật máy tới desktop (vòng 1, 2, 3 đã duyệt; vòng 4 phác thảo)
 
 Cái gì: mỗi màn hình từ lúc thoát firmware Lenovo tới desktop mang giao diện OchnaOS, và mỗi lần chuyển cảnh giữa hai màn là một hiệu ứng mượt có chiều sâu (phóng, xoay, mờ dần kiểu 3D), không chớp đen, không lộ chữ log.
 
@@ -277,7 +277,7 @@ Done when:
 - [ ] 1. Từ khung cuối của vòng 1 (logo giữa màn) tới greeter, không khung nào có chữ log hay con trỏ; quay P50 120 khung/giây để kiểm. Log vẫn đọc được bằng `journalctl -b`.
 - [ ] 2. Màn chờ: nền `--page-bg` phủ toàn màn, logo hoa mai đúng vị trí và cỡ của khung cuối vòng 1 (không nhảy khi chuyển), thanh tiến trình dưới logo theo màu `--accent`.
 - [ ] 3. Thanh đi từ rỗng tới đầy theo tiến độ khởi động thật, không đứng yên quá 1 giây, đầy khi greeter sẵn sàng.
-- [ ] 4. Không khung đen nào từ Enter ở menu tới lúc greeter khởi động; màn chờ mờ dần về màu nền đầu tiên của compositor (`#27292a`). Từ lúc đó tới khung đăng nhập chỉ có màu nền đó, kể cả một lần panel tắt nguồn khi compositor đặt mode đầu tiên. Đúng cả khi cài `ochna-p50-nvidia`.
+- [ ] 4. Từ Enter ở menu tới khung đăng nhập, panel không tắt nguồn lần nào và không có khung đen hay xám: khung logo nằm yên tới khi compositor vẽ khung đầu (vòng 3 tiêu chí 1). Kiểm bằng clip 120 khung/giây và log `drm.debug=0x04` không có dòng `forcing full modeset` hay `turn panel power off` trên eDP trước khi đăng nhập. Đúng cả khi cài `ochna-p50-nvidia`.
 - [ ] 5. Xem log chữ khi cần: Esc trong màn chờ hiện log của journal do màn chờ tự vẽ; phím L ở menu vòng 1 vào OchnaOS có console chữ và log thay màn chờ (bỏ `quiet`, bật lại fbdev; dòng phím của menu hiện L).
 - [ ] 6. Từ Enter tới khung đăng nhập không dài hơn số nền 11.35 giây quá 1 giây.
 - [ ] 7. Màn chờ hỏng (thiếu theme, GPU không nhận) thì máy vẫn vào greeter, không treo. Log đọc bằng phím L ở menu hoặc `journalctl -b -1` ở lần boot sau.
@@ -291,12 +291,11 @@ Quyết định (anh, 2026-12-03):
 
 Quyết định (anh, 2026-12-04):
 - Cmdline của OchnaOS có `drm_kms_helper.fbdev_emulation=0`: client fbdev của kernel không đặt mode lúc driver GPU lên, logo nằm yên tới khi greeter khởi động. Màn hình không còn console chữ.
-- Vá i915 để chuyển cấu hình firmware không tắt panel: backlog 20, mở khi cách trên gây sự cố.
+- Vá i915 để chuyển cấu hình firmware không tắt panel: mở ngày 2026-12-05 (quyết định dưới).
 
 Duyệt: tiêu chí 4, 5, 7 sửa theo quyết định tắt fbdev, ngày 2026-12-04.
 
-Đề xuất sửa (2026-12-05, chờ anh duyệt): tiêu chí 4 thay bằng 4b dưới; tiêu chí 4 cũ chấp nhận một lần panel tắt nguồn và màn chờ mờ về màu tối, anh không chấp nhận nữa (muốn logo nối thẳng sang màn đăng nhập như macOS).
-- [ ] 4b. Từ Enter ở menu tới khung đăng nhập, panel không tắt nguồn lần nào và không có khung đen hay xám: khung logo nằm yên tới khi compositor vẽ khung đầu (vòng 3 tiêu chí 1). Kiểm bằng clip 120 khung/giây và log `drm.debug=0x04` không có dòng `forcing full modeset` hay `turn panel power off` trên eDP trước khi đăng nhập. Đúng cả khi cài `ochna-p50-nvidia`.
+Duyệt: tiêu chí 4 sửa (không tắt panel, không khung đen hay xám tới khung đăng nhập), ngày 2026-12-05.
 
 Quyết định (anh, 2026-12-05):
 - Làm xong đoạn từ menu tới màn đăng nhập cho mượt rồi mới làm việc khác; thứ tự: vá i915 trước (tiêu chí 4b), rồi vòng 3.
@@ -308,12 +307,14 @@ Cái gì: từ khung đầu của compositor tới khung đăng nhập là một
 
 Vì sao: clip P50 lần thử thứ 6 (`IMG_0044.MOV`, 2026-12-04): sau logo có nháy đen khoảng 40 ms (panel tắt nguồn), nền tối 4.35 giây, màn xám khoảng 1.15 giây, rồi khung đăng nhập bật lên không hiệu ứng.
 
-Done when (đề xuất 2026-12-05, chờ anh duyệt):
+Done when:
 - [ ] 1. Khung đầu tiên compositor đưa lên màn giống khung cuối màn chờ: nền `--page-bg`, logo cùng vị trí và cỡ; không khung tối hay xám nào trước nó (clip 120 khung/giây).
-- [ ] 2. Sau khung đó, logo mờ đi và khung đăng nhập hiện dần trong khoảng 400 ms, nền đứng yên, không khung nhảy hay đứng.
+- [ ] 2. Sau khung đó, logo mờ đi và khung đăng nhập hiện dần trong khoảng 400 ms, chỉ đổi độ trong suốt (không phóng, không xoay), nền đứng yên, không khung nhảy hay đứng.
 - [ ] 3. Từ Enter ở menu tới lúc gõ được mật khẩu không dài hơn số nền 11.35 giây.
 - [ ] 4. Bản vá compositor hay greeter hỏng (thiếu ảnh, lỗi vẽ) thì vẫn hiện màn đăng nhập thường, không treo.
 - [ ] 5. Máy đã cài nhận kernel, cosmic-comp, cosmic-greeter mới qua `apt upgrade`.
+
+Duyệt: vòng 3 tiêu chí 1 tới 5, hiệu ứng chỉ mờ dần (anh chọn, "làm đơn giản, miễn mượt"), ngày 2026-12-05.
 
 Ngoài phạm vi vòng này: đổi bố cục khung đăng nhập (giữ giao diện ochna-aero hiện có); đoạn từ đăng nhập sang desktop (vòng 4 hoặc vòng sau); thanh tiến trình của màn chờ (vòng 2 tiêu chí 2, 3).
 

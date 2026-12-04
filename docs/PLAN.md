@@ -110,3 +110,14 @@ Dựa trên: `docs/SPEC.md`, duyệt giai đoạn 2, 2026-11-28.
 7. Máy ảo QEMU + OVMF (`virtio-gpu`): kiểm màn chờ hiện, `journalctl -b` đủ log, Esc hiện log, ba ca lỗi của tiêu chí 7 (thiếu ảnh, tiến trình chết, không có DRM); chạy lại `vm-test.sh`, `install-test.sh`, `update-test.sh`.
 8. P50: anh cài qua `apt upgrade`, quay 120 khung/giây từ Enter tới khung đăng nhập; đo tiêu chí 1, 2, 3, 4, 6 (số nền 11.35 giây, cho chậm thêm tối đa 1 giây), thử với `ochna-p50-nvidia`.
 9. Đối chiếu SPEC.
+
+## Giai đoạn 6 vòng 2 tiêu chí 4 và vòng 3 (dựa trên SPEC duyệt 2026-12-05)
+
+Điểm xuất phát (`logs/notes.2026.12.md`, 2026-12-05): commit đầu của cosmic-comp tắt panel vì i915 Skylake không giữ SSC và M/N của firmware; sau đó cosmic-comp tô nền tối khoảng 4.35 giây rồi xám khoảng 1.15 giây trước khi khung đăng nhập bật lên. Cmdline đã có `drm_kms_helper.fbdev_emulation=0 quiet loglevel=3 vt.global_cursor_default=0` (`tools/ochna-splash/kernel-cmdline.conf`, `esp-sync` đọc `/etc/kernel/cmdline.d`).
+
+1. Bản vá i915 `kernel/patches/0001-drm-i915-skl-keep-firmware-edp-ssc-link.patch`: trước so sánh fastset, khi trạng thái đang chạy có SSC và link trùng (tốc độ, lane, bpp, timing), chép ctrl1, M/N, `crtc_clock` của nó sang trạng thái mới. `kernel/build.sh` áp `kernel/patches/*.patch` theo tên, bản vá không áp được thì dừng build.
+2. Thử trên P50 không cần build cả kernel: build riêng module (`make M=drivers/gpu/drm/i915 modules` trong `build/linux-6.18.65` đã vá), `sudo kernel/p50-i915.sh install` từ Ubuntu (giữ bản gốc, gỡ bằng `remove`), boot với `drm.debug=0x04`, quay clip 120 khung/giây; đạt khi log có `kept firmware eDP link`, không có `forcing full modeset` hay `turn panel power off` trên eDP trước khi đăng nhập (tiêu chí 4).
+3. Đưa vào kho: tăng revision gói kernel (`KDEB_PKGVERSION` hiện cố định `-1ochna`, HANDOFF backlog 6) để `apt` thấy bản vá cùng version 6.18.65; chạy workflow `kernel` rồi `apt`.
+4. Vòng 3 tiêu chí 1: khung đầu của cosmic-comp là ảnh màn chờ (nền và logo cùng vị trí, cỡ) thay cho nền tối và xám; đọc mã cosmic-comp chỗ tô nền khi chưa có client và chỗ hiện output đầu tiên trước khi chọn cách vá (`desktop/patches/cosmic-comp/`).
+5. Vòng 3 tiêu chí 2: cosmic-greeter mở đầu bằng cùng nền và logo, rồi logo mờ đi và khung đăng nhập hiện dần trong khoảng 400 ms, chỉ đổi độ trong suốt; đo khung trên P50 4K.
+6. Tiêu chí 3, 4, 5 vòng 3: đo Enter tới gõ được mật khẩu so với 11.35 giây; thiếu ảnh hay lỗi vẽ thì greeter về giao diện thường; gói qua kho `apt`.
