@@ -1,0 +1,75 @@
+From: OchnaOS <noreply@ochna.invalid>
+Subject: [PATCH] drm/i915/skl: keep the firmware eDP SSC link for fastset
+
+OCHNA-D6: firmware enables SSC on DPLL0 for eDP and programs link M/N for the
+down-spread link. i915 never sets DPLL_CTRL1_SSC on display version 9, so the
+first compositor commit fails the fastset check and powers the panel off and on.
+Copy the running ctrl1, M/N and crtc_clock when the link is otherwise the same.
+---
+--- a/drivers/gpu/drm/i915/display/intel_display.c	2026-11-23 14:36:46.000000000 +0700
++++ b/drivers/gpu/drm/i915/display/intel_display.c	2026-12-05 00:10:02.144193041 +0700
+@@ -5730,12 +5730,64 @@
+ 		old_adjusted_mode->crtc_vtotal != new_adjusted_mode->crtc_vtotal;
+ }
+ 
++/*
++ * OCHNA-D6: keep the eDP link the firmware set up on display version 9 (Skylake to Comet Lake),
++ * so the first compositor commit of the same mode is a fastset, not a full modeset that powers
++ * the panel off and on (a visible black flash between the boot splash and the greeter).
++ * BUG: firmware enables spread spectrum (DPLL_CTRL1_SSC) on DPLL0 for eDP and programs the link
++ * M/N for the down-spread link; skl_ddi_dp_set_dpll_hw_state() never sets SSC and computes M/N
++ * for the nominal link, so dpll_hw_state, dp_m_n and crtc_clock differ from the running state.
++ * FIX: when the running state has SSC and the link is otherwise the same (rate, lanes, bpp, PLL
++ * config words, mode timings), copy its ctrl1, M/N and crtc_clock into the new state before
++ * the fastset comparison. The copied values then carry over to every later commit.
++ * WHY: the running values are what the panel is locked to now; recomputing SSC M/N here would
++ * need SSC parsing from VBT or DPCD that i915 has no code for on this platform.
++ * Result: no change unless all conditions hold; logs one debug line when it copies.
++ */
++static void skl_edp_keep_firmware_link(const struct intel_crtc_state *old_crtc_state,
++				       struct intel_crtc_state *new_crtc_state)
++{
++	struct intel_display *display = to_intel_display(new_crtc_state);
++	struct intel_crtc *crtc = to_intel_crtc(new_crtc_state->uapi.crtc);
++	const struct skl_dpll_hw_state *old_pll = &old_crtc_state->dpll_hw_state.skl;
++	struct skl_dpll_hw_state *new_pll = &new_crtc_state->dpll_hw_state.skl;
++	const u32 ssc = DPLL_CTRL1_SSC(0);
++
++	if (DISPLAY_VER(display) != 9 || !old_crtc_state->hw.active ||
++	    !intel_crtc_has_type(old_crtc_state, INTEL_OUTPUT_EDP) ||
++	    !intel_crtc_has_type(new_crtc_state, INTEL_OUTPUT_EDP))
++		return;
++
++	if (!(old_pll->ctrl1 & ssc) || (new_pll->ctrl1 | ssc) != old_pll->ctrl1 ||
++	    old_pll->cfgcr1 != new_pll->cfgcr1 || old_pll->cfgcr2 != new_pll->cfgcr2)
++		return;
++
++	if (old_crtc_state->port_clock != new_crtc_state->port_clock ||
++	    old_crtc_state->lane_count != new_crtc_state->lane_count ||
++	    old_crtc_state->pipe_bpp != new_crtc_state->pipe_bpp ||
++	    !drm_mode_match(&old_crtc_state->hw.adjusted_mode,
++			    &new_crtc_state->hw.adjusted_mode, DRM_MODE_MATCH_TIMINGS))
++		return;
++
++	new_pll->ctrl1 = old_pll->ctrl1;
++	new_crtc_state->dp_m_n = old_crtc_state->dp_m_n;
++	new_crtc_state->hw.pipe_mode.crtc_clock = old_crtc_state->hw.pipe_mode.crtc_clock;
++	new_crtc_state->hw.adjusted_mode.crtc_clock = old_crtc_state->hw.adjusted_mode.crtc_clock;
++
++	drm_dbg_kms(display->drm,
++		    "[CRTC:%d:%s] ochna: kept firmware eDP link (SSC, M/N, clock %d) for fastset\n",
++		    crtc->base.base.id, crtc->base.name,
++		    new_crtc_state->hw.adjusted_mode.crtc_clock);
++}
++
+ static void intel_crtc_check_fastset(const struct intel_crtc_state *old_crtc_state,
+ 				     struct intel_crtc_state *new_crtc_state)
+ {
+ 	struct intel_display *display = to_intel_display(new_crtc_state);
+ 	struct intel_crtc *crtc = to_intel_crtc(new_crtc_state->uapi.crtc);
+ 
++	skl_edp_keep_firmware_link(old_crtc_state, new_crtc_state);
++
+ 	/* only allow LRR when the timings stay within the VRR range */
+ 	if (old_crtc_state->vrr.in_range != new_crtc_state->vrr.in_range)
+ 		new_crtc_state->update_lrr = false;

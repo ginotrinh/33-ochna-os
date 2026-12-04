@@ -14,7 +14,7 @@ WANT="${1:-auto}"
 
 die() { echo "build.sh: $1" >&2; exit "${2:-1}"; }
 
-for t in curl xz make gcc bc bison flex dpkg-buildpackage rsync cpio python3 rustc bindgen; do
+for t in curl xz make gcc bc bison flex dpkg-buildpackage rsync cpio python3 rustc bindgen patch; do
     command -v "$t" >/dev/null || die "missing tool: $t" 2
 done
 
@@ -45,6 +45,13 @@ grep -E "  $TARBALL\$" sha256sums.asc | sha256sum -c - || die "sha256 mismatch: 
 rm -rf "linux-$VERSION"
 tar xJf "$TARBALL"
 cd "linux-$VERSION"
+# OCHNA-D6: apply kernel/patches/*.patch in name order; a patch that does not apply stops the build,
+# so a kernel update that conflicts with a patch is seen here, not on a booted machine.
+for p in "$HERE"/patches/*.patch; do
+    [ -e "$p" ] || continue
+    patch -p1 --forward --batch < "$p" >/dev/null || die "patch does not apply to $VERSION: $(basename "$p")"
+    echo "build.sh: applied $(basename "$p")"
+done
 cp "$HERE/config/ubuntu-26.04.config" .config
 ./scripts/kconfig/merge_config.sh -m .config "$HERE/config/ochna.fragment" >/dev/null
 make olddefconfig >/dev/null
