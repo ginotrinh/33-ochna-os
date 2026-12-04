@@ -70,7 +70,15 @@ done
 # OCHNA-K6: skip the linux-image-*-dbg package
 export DEB_BUILD_PROFILES=pkg.linux-upstream.nokerneldbg
 export KBUILD_BUILD_USER=ochna KBUILD_BUILD_HOST=ochna-os DEBFULLNAME=OchnaOS DEBEMAIL=noreply@ochna.invalid
-make -j"$(nproc)" bindeb-pkg KDEB_PKGVERSION="$VERSION-1ochna" >/dev/null
+# OCHNA-D6: package revision from kernel/revision ("<version>=<n>" lines), default 1.
+# BUG: a rebuild of the same upstream version (new patch in kernel/patches) kept 6.18.65-1ochna, so apt never
+# offered it to installed machines (HANDOFF backlog 6).
+# FIX: a line for that version raises the revision; a new upstream version has no line and starts again at 1.
+# WHY: keyed by version, so nobody has to remember to reset a counter when kernel.org ships the next release.
+REV="$(sed -n "s/^${VERSION//./\\.}=\\([0-9][0-9]*\\)\$/\\1/p" "$HERE/revision" 2>/dev/null | tail -1)"
+REV="${REV:-1}"
+echo "build.sh: package version $VERSION-${REV}ochna"
+make -j"$(nproc)" bindeb-pkg KDEB_PKGVERSION="$VERSION-${REV}ochna" >/dev/null
 cd "$BUILD"
 rm -f "$OUT"/*.deb "$OUT"/SHA256SUMS
 cp linux-image-"$VERSION"-ochna_*.deb linux-headers-"$VERSION"-ochna_*.deb "$OUT"/ \
