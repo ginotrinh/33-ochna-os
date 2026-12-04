@@ -1,0 +1,381 @@
+From: OchnaOS <noreply@ochna.invalid>
+Subject: [PATCH] OchnaOS boot backdrop under the greeter and greeter fade-in
+
+OCHNA-D6: draw /run/ochna/backdrop-WxH.ppm (the boot splash frame) as the bottom layer instead of
+CLEAR_COLOR, and fade the cosmic-greeter layer surface in over 400 ms. Inert without the file.
+---
+diff --git a/src/backend/render/element.rs b/src/backend/render/element.rs
+index cd2fb5c..3c65684 100644
+--- a/src/backend/render/element.rs
++++ b/src/backend/render/element.rs
+@@ -7,7 +7,7 @@ use crate::{
+     utils::iced::IcedRenderElement,
+ };
+ 
+-#[cfg(feature = "debug")]
++// OCHNA-D6: also used by CosmicElement::Backdrop, so no longer behind the debug feature.
+ use smithay::backend::renderer::element::texture::TextureRenderElement;
+ use smithay::{
+     backend::{
+@@ -53,6 +53,8 @@ where
+     Damage(DamageElement),
+     #[cfg(feature = "debug")]
+     Egui(TextureRenderElement<GlesTexture>),
++    // OCHNA-D6: boot splash frame under all other elements (render/ochna.rs)
++    Backdrop(TextureRenderElement<GlesTexture>),
+ }
+ 
+ impl<R> Element for CosmicElement<R>
+@@ -72,6 +74,7 @@ where
+             CosmicElement::Damage(elem) => elem.id(),
+             #[cfg(feature = "debug")]
+             CosmicElement::Egui(elem) => elem.id(),
++            CosmicElement::Backdrop(elem) => elem.id(),
+         }
+     }
+ 
+@@ -86,6 +89,7 @@ where
+             CosmicElement::Damage(elem) => elem.current_commit(),
+             #[cfg(feature = "debug")]
+             CosmicElement::Egui(elem) => elem.current_commit(),
++            CosmicElement::Backdrop(elem) => elem.current_commit(),
+         }
+     }
+ 
+@@ -100,6 +104,7 @@ where
+             CosmicElement::Damage(elem) => elem.src(),
+             #[cfg(feature = "debug")]
+             CosmicElement::Egui(elem) => elem.src(),
++            CosmicElement::Backdrop(elem) => elem.src(),
+         }
+     }
+ 
+@@ -114,6 +119,7 @@ where
+             CosmicElement::Damage(elem) => elem.geometry(scale),
+             #[cfg(feature = "debug")]
+             CosmicElement::Egui(elem) => elem.geometry(scale),
++            CosmicElement::Backdrop(elem) => elem.geometry(scale),
+         }
+     }
+ 
+@@ -128,6 +134,7 @@ where
+             CosmicElement::Damage(elem) => elem.location(scale),
+             #[cfg(feature = "debug")]
+             CosmicElement::Egui(elem) => elem.location(scale),
++            CosmicElement::Backdrop(elem) => elem.location(scale),
+         }
+     }
+ 
+@@ -142,6 +149,7 @@ where
+             CosmicElement::Damage(elem) => elem.transform(),
+             #[cfg(feature = "debug")]
+             CosmicElement::Egui(elem) => elem.transform(),
++            CosmicElement::Backdrop(elem) => elem.transform(),
+         }
+     }
+ 
+@@ -160,6 +168,7 @@ where
+             CosmicElement::Damage(elem) => elem.damage_since(scale, commit),
+             #[cfg(feature = "debug")]
+             CosmicElement::Egui(elem) => elem.damage_since(scale, commit),
++            CosmicElement::Backdrop(elem) => elem.damage_since(scale, commit),
+         }
+     }
+ 
+@@ -174,6 +183,7 @@ where
+             CosmicElement::Damage(elem) => elem.opaque_regions(scale),
+             #[cfg(feature = "debug")]
+             CosmicElement::Egui(elem) => elem.opaque_regions(scale),
++            CosmicElement::Backdrop(elem) => elem.opaque_regions(scale),
+         }
+     }
+ 
+@@ -188,6 +198,7 @@ where
+             CosmicElement::Damage(elem) => elem.alpha(),
+             #[cfg(feature = "debug")]
+             CosmicElement::Egui(elem) => elem.alpha(),
++            CosmicElement::Backdrop(elem) => elem.alpha(),
+         }
+     }
+ 
+@@ -202,6 +213,7 @@ where
+             CosmicElement::Damage(elem) => elem.kind(),
+             #[cfg(feature = "debug")]
+             CosmicElement::Egui(elem) => elem.kind(),
++            CosmicElement::Backdrop(elem) => elem.kind(),
+         }
+     }
+ 
+@@ -216,6 +228,7 @@ where
+             CosmicElement::Damage(elem) => elem.is_framebuffer_effect(),
+             #[cfg(feature = "debug")]
+             CosmicElement::Egui(elem) => elem.is_framebuffer_effect(),
++            CosmicElement::Backdrop(elem) => elem.is_framebuffer_effect(),
+         }
+     }
+ }
+@@ -277,6 +290,19 @@ where
+                 )
+                 .map_err(R::from_gles_error)
+             }
++            CosmicElement::Backdrop(elem) => {
++                let glow_frame = R::glow_frame_mut(frame);
++                RenderElement::<GlowRenderer>::draw(
++                    elem,
++                    glow_frame,
++                    src,
++                    dst,
++                    damage,
++                    opaque_regions,
++                    cache,
++                )
++                .map_err(R::from_gles_error)
++            }
+         }
+     }
+ 
+@@ -297,6 +323,10 @@ where
+                 let glow_renderer = renderer.glow_renderer_mut();
+                 elem.underlying_storage(glow_renderer)
+             }
++            CosmicElement::Backdrop(elem) => {
++                let glow_renderer = renderer.glow_renderer_mut();
++                elem.underlying_storage(glow_renderer)
++            }
+         }
+     }
+ 
+@@ -331,6 +361,13 @@ where
+                 )
+                 .map_err(R::from_gles_error)
+             }
++            CosmicElement::Backdrop(elem) => {
++                let glow_frame = R::glow_frame_mut(frame);
++                RenderElement::<GlowRenderer>::capture_framebuffer(
++                    elem, glow_frame, src, dst, cache,
++                )
++                .map_err(R::from_gles_error)
++            }
+         }
+     }
+ }
+diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
+index 9ad6158..e4d0b50 100644
+--- a/src/backend/render/mod.rs
++++ b/src/backend/render/mod.rs
+@@ -90,6 +90,7 @@ use smithay_egui::EguiState;
+ pub mod animations;
+ pub mod cursor;
+ pub mod element;
++pub mod ochna;
+ pub mod shadow;
+ pub mod wayland;
+ use self::element::{AsGlowRenderer, CosmicElement};
+@@ -691,7 +692,7 @@ where
+     let zoom_state = shell.read().zoom_state().cloned();
+ 
+     #[allow(unused_mut)]
+-    let workspace_elements = workspace_elements(
++    let mut workspace_elements = workspace_elements(
+         _gpu,
+         renderer,
+         shell,
+@@ -704,6 +705,10 @@ where
+         element_filter,
+         scanout_node,
+     )?;
++    // OCHNA-D6: the boot splash frame under everything, when /run/ochna has one for this mode.
++    if let Some(backdrop) = ochna::backdrop_element(renderer.glow_renderer_mut(), output) {
++        workspace_elements.push(CosmicElement::Backdrop(backdrop));
++    }
+ 
+     #[cfg(feature = "debug")]
+     {
+@@ -922,7 +927,8 @@ where
+                         .to_physical_precise_round(scale),
+                     geometry.to_f64(),
+                     Scale::from(scale),
+-                    1.0,
++                    // OCHNA-D6: the greeter fades in over the boot backdrop; 1.0 for every other layer.
++                    ochna::layer_alpha(&layer),
+                     false,
+                     radii,
+                     padded.to_f64(),
+diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
+new file mode 100644
+index 0000000..4572316
+--- /dev/null
++++ b/src/backend/render/ochna.rs
+@@ -0,0 +1,158 @@
++// SPDX-License-Identifier: GPL-3.0-only
++// OCHNA-D6: boot-to-login continuity for OchnaOS (SPEC phase 6 round 3, criteria 1 and 2).
++//
++// Two pieces, both inert unless their inputs exist, so a missing file never changes stock behaviour:
++// - Backdrop: /run/ochna/backdrop-<W>x<H>.ppm (the boot splash frame, written by `ochna-splash --dump`
++//   before the greeter starts) is drawn as the bottom layer of an output whose mode is W x H, in place of the
++//   plain CLEAR_COLOR (#27292a). BUG it fixes: the first compositor frame after the boot logo was that dark
++//   colour for about 3 s until the greeter mapped. WHY a file and not a built-in image: the splash renders the
++//   same frame from one code path (tools/ochna-splash/src/art.rs), so the two cannot drift apart.
++// - Greeter fade: the layer surface with namespace "cosmic-greeter" goes from transparent to opaque over FADE
++//   on its first frames. Over the backdrop (same sky as the greeter wallpaper) this reads as the logo fading
++//   out and the login box fading in. WHY in the compositor: one alpha on the whole surface, no change to the
++//   greeter's widget tree, and the compositor already redraws while animations_going() is true.
++
++use std::{
++    cell::RefCell,
++    sync::Mutex,
++    time::{Duration, Instant},
++};
++
++use smithay::{
++    backend::{
++        allocator::Fourcc,
++        renderer::{
++            ContextId, ImportMem, Renderer,
++            element::{Id, Kind, texture::TextureRenderElement},
++            gles::GlesTexture,
++            glow::GlowRenderer,
++        },
++    },
++    desktop::LayerSurface,
++    output::Output,
++    utils::{Rectangle, Transform},
++    wayland::compositor::with_states,
++};
++
++use crate::utils::prelude::*;
++
++/// Duration of the greeter fade-in (SPEC phase 6 round 3, criterion 2: about 400 ms, opacity only).
++pub const FADE: Duration = Duration::from_millis(400);
++const GREETER_NAMESPACE: &str = "cosmic-greeter";
++const BACKDROP_DIR: &str = "/run/ochna";
++
++/// Latest end time of a running greeter fade; read by Shell::animations_going() to keep frames coming.
++static FADE_END: Mutex<Option<Instant>> = Mutex::new(None);
++
++struct FadeStart(Instant);
++
++/// Opacity for a layer surface: 1.0 for every surface except the greeter, which ramps 0 -> 1 over FADE from
++/// the first frame it is rendered in. Records the fade end so the compositor keeps redrawing until then.
++pub fn layer_alpha(layer: &LayerSurface) -> f32 {
++    if layer.namespace() != GREETER_NAMESPACE {
++        return 1.0;
++    }
++    let start = with_states(layer.wl_surface(), |states| {
++        states
++            .data_map
++            .insert_if_missing_threadsafe(|| FadeStart(Instant::now()));
++        states.data_map.get::<FadeStart>().map(|s| s.0)
++    });
++    let Some(start) = start else { return 1.0 };
++    let elapsed = start.elapsed();
++    if elapsed >= FADE {
++        return 1.0;
++    }
++    let end = start + FADE;
++    let mut guard = FADE_END.lock().unwrap();
++    if guard.is_none_or(|e| e < end) {
++        *guard = Some(end);
++    }
++    elapsed.as_secs_f32() / FADE.as_secs_f32()
++}
++
++/// True while a greeter fade started by layer_alpha() is still running.
++pub fn fade_going() -> bool {
++    FADE_END
++        .lock()
++        .unwrap()
++        .is_some_and(|end| Instant::now() < end)
++}
++
++struct Backdrop {
++    key: (i32, i32),
++    context: ContextId<GlesTexture>,
++    texture: Option<GlesTexture>,
++}
++
++thread_local! {
++    // Render threads each own their EGL context, so the texture and the element id are cached per thread.
++    static BACKDROP: RefCell<Option<Backdrop>> = const { RefCell::new(None) };
++    static BACKDROP_ID: Id = Id::new();
++}
++
++/// Read a binary PPM (P6, maxval 255) of exactly w x h and return RGBA bytes; None on any mismatch.
++fn read_ppm(path: &str, w: i32, h: i32) -> Option<Vec<u8>> {
++    let data = std::fs::read(path).ok()?;
++    let header = format!("P6\n{w} {h}\n255\n");
++    let pixels = data.strip_prefix(header.as_bytes())?;
++    if pixels.len() != (w as usize) * (h as usize) * 3 {
++        tracing::warn!("ochna backdrop {path}: {} bytes of pixels, want {}", pixels.len(), w * h * 3);
++        return None;
++    }
++    let mut rgba = Vec::with_capacity(pixels.len() / 3 * 4);
++    for px in pixels.chunks_exact(3) {
++        rgba.extend_from_slice(&[px[0], px[1], px[2], 0xff]);
++    }
++    Some(rgba)
++}
++
++/// The boot splash frame as a full-output texture element for `output`, or None when there is no file for its
++/// current mode (stock behaviour: CLEAR_COLOR shows). The file is read once per size and render thread.
++pub fn backdrop_element(
++    renderer: &mut GlowRenderer,
++    output: &Output,
++) -> Option<TextureRenderElement<GlesTexture>> {
++    let mode = output.current_mode()?;
++    let key = (mode.size.w, mode.size.h);
++    let context = renderer.context_id();
++    let texture = BACKDROP.with(|cell| {
++        let mut cache = cell.borrow_mut();
++        if let Some(b) = cache.as_ref().filter(|b| b.key == key && b.context == context) {
++            return b.texture.clone();
++        }
++        let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
++        let texture = read_ppm(&path, key.0, key.1).and_then(|rgba| {
++            match renderer.import_memory(&rgba, Fourcc::Abgr8888, key.into(), false) {
++                Ok(t) => {
++                    tracing::info!("ochna backdrop {path} loaded");
++                    Some(t)
++                }
++                Err(e) => {
++                    tracing::warn!("ochna backdrop {path}: import failed: {e}");
++                    None
++                }
++            }
++        });
++        *cache = Some(Backdrop {
++            key,
++            context: context.clone(),
++            texture: texture.clone(),
++        });
++        texture
++    })?;
++    let logical = output.geometry().size.as_logical();
++    Some(TextureRenderElement::from_static_texture(
++        BACKDROP_ID.with(Id::clone),
++        context,
++        (0., 0.),
++        texture,
++        1,
++        Transform::Normal,
++        None,
++        None,
++        Some(logical),
++        Some(vec![Rectangle::from_size(key.into())]),
++        Kind::Unspecified,
++    ))
++}
+diff --git a/src/shell/mod.rs b/src/shell/mod.rs
+index 108307b..c02e387 100644
+--- a/src/shell/mod.rs
++++ b/src/shell/mod.rs
+@@ -2434,7 +2434,8 @@ impl Shell {
+     }
+ 
+     pub fn animations_going(&self) -> bool {
+-        self.workspaces.sets.values().any(|set| {
++        // OCHNA-D6: greeter fade-in (backend/render/ochna.rs)
++        crate::backend::render::ochna::fade_going() || self.workspaces.sets.values().any(|set| {
+             set.previously_active
+                 .as_ref()
+                 .is_some_and(|(_, delta)| delta.is_animating())

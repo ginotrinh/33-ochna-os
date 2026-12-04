@@ -1,0 +1,31 @@
+#!/bin/sh
+# OCHNA-D6: write the boot splash frame for every connected output to /run/ochna/backdrop-<W>x<H>.ppm, which
+# cosmic-comp (desktop/patches/cosmic-comp, render/ochna.rs) draws under the greeter instead of a dark colour.
+# Run as ExecStartPre of cosmic-greeter.service (ochna-backdrop.conf). Size = the connector's preferred mode
+# (first line of /sys/class/drm/cardN-*/modes), the mode cosmic-comp picks on first start.
+# Never fails the greeter: every error is logged and skipped (exit 0), cosmic-comp then keeps its own colour.
+SPLASH=${OCHNA_SPLASH:-/usr/local/bin/ochna-splash}
+OUT=${OCHNA_BACKDROP_DIR:-/run/ochna}
+mkdir -p "$OUT" && chmod 0755 "$OUT" || { echo "ochna-backdrop: cannot create $OUT"; exit 0; }
+for s in /sys/class/drm/card*-*/status; do
+    # With fbdev off nothing has probed the connectors yet when the greeter starts (runs 5 and 6: eDP reported
+    # connected only once cosmic-comp probed), so ask for a probe first; writing "detect" needs root.
+    [ -w "$s" ] && echo detect > "$s" 2>/dev/null
+    [ -r "$s" ] && [ "$(cat "$s")" = connected ] || continue
+    m=$(head -n 1 "$(dirname "$s")/modes" 2>/dev/null)
+    case "$m" in
+        [0-9]*x[0-9]*) ;;
+        *) echo "ochna-backdrop: $(dirname "$s"): no mode"; continue ;;
+    esac
+    m=${m%%[!0-9x]*}
+    f="$OUT/backdrop-$m.ppm"
+    [ -s "$f" ] && continue
+    if "$SPLASH" --dump "${m%x*}" "${m#*x}" "$f.tmp" && mv "$f.tmp" "$f"; then
+        chmod 0644 "$f"
+        echo "ochna-backdrop: $f"
+    else
+        rm -f "$f.tmp"
+        echo "ochna-backdrop: $SPLASH --dump $m failed"
+    fi
+done
+exit 0
