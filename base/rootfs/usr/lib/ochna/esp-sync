@@ -9,6 +9,17 @@ set -euo pipefail
 ESP="${ESP:-/boot/efi}"
 KEEP="${KEEP:-3}"
 CMDLINE="$(cat /etc/kernel/cmdline)"
+# OCHNA-D6: parameters from drop-ins in /etc/kernel/cmdline.d/*.conf (name order; '#' comments and blank lines
+# ignored) go after the machine's own /etc/kernel/cmdline.
+# BUG: the splash needs drm_kms_helper.fbdev_emulation=0 and quiet on every boot, but /etc/kernel/cmdline is
+# rewritten per machine by ochna-install (PARTUUID), so a package cannot own or edit it safely.
+# FIX: a package (later ochna-splash) owns one drop-in; deleting it and running esp-sync takes its parameters off.
+# WHY: a drop-in per package is added and removed whole, no sed edit of a file another tool also rewrites.
+for f in /etc/kernel/cmdline.d/*.conf; do
+    [ -e "$f" ] || continue
+    extra="$(sed -e 's/#.*//' "$f" | tr -s ' \t\n' ' ' | sed -e 's/^ //' -e 's/ $//')"
+    if [ -n "$extra" ]; then CMDLINE="$CMDLINE $extra"; fi
+done
 
 log() { echo "ochna-esp-sync: $*"; }
 
