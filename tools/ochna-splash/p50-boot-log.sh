@@ -47,5 +47,9 @@ echo "forcing full modeset:    $(grep -c 'forcing full modeset' "$BUILD/p50-$NAM
 echo "turn panel power off:    $(grep -c 'turn panel power off' "$BUILD/p50-$NAME-kernel.log" || true)"
 echo "pipe state mismatch:     $(grep -c -E "pipe state doesn't match|mismatch in" "$BUILD/p50-$NAME-kernel.log" || true)"
 echo "WARNING lines:           $(grep -c 'WARNING:' "$BUILD/p50-$NAME-kernel.log" || true)"
+# kernel/patches/0002: the firmware FB must be kept and the primary plane left on at i915 probe.
+echo "initial FB discarded:    $(grep -c 'exceeds half of stolen, discarding' "$BUILD/p50-$NAME-kernel.log" || true)"
+echo "initial FB not prealloc: $(grep -c 'Failed to preallocate initial FB' "$BUILD/p50-$NAME-kernel.log" || true)"
+echo "plane 1A disabled:       $(grep -c 'Disabling \[PLANE:33' "$BUILD/p50-$NAME-kernel.log" || true)"
 echo "logs: $BUILD/p50-$NAME-kernel.log, $BUILD/p50-$NAME-journal.log"
 if [ -f "$BUILD/p50-$NAME-comp.log" ]; then echo "cosmic-comp trace:"; cat "$BUILD/p50-$NAME-comp.log"; fi

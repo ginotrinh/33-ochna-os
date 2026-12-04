@@ -1,0 +1,36 @@
+From: OchnaOS <noreply@ochna.invalid>
+Subject: [PATCH] drm/i915: keep a firmware framebuffer larger than half of stolen
+
+OCHNA-D6: a 3840x2160 firmware FB exceeds half of 64 MiB stolen memory; upstream drops it and
+disables the primary plane at probe, so the boot logo went black until the compositor's first
+commit. Keep the FB; the cost is stolen memory FBC could have used.
+---
+--- a/drivers/gpu/drm/i915/display/intel_plane_initial.c	2026-11-23 14:36:46.000000000 +0700
++++ b/drivers/gpu/drm/i915/display/intel_plane_initial.c	2026-12-05 03:14:53.683468679 +0700
+@@ -149,16 +149,17 @@
+ 	size -= base;
+ 
+ 	/*
+-	 * If the FB is too big, just don't use it since fbdev is not very
+-	 * important and we should probably use that space with FBC or other
+-	 * features.
++	 * OCHNA-D6: keep the firmware framebuffer however big it is.
++	 * BUG: upstream drops an initial FB larger than half of stolen memory (a 3840x2160 FB on a
++	 * Skylake laptop with 64 MiB stolen) and then disables the primary plane, so the boot menu's
++	 * last frame turned black at i915 probe, about 3.5 s before the compositor's first commit.
++	 * FIX: the size check is removed; the FB is taken over and the plane keeps scanning it out.
++	 * WHY: on OchnaOS the boot logo must stay on screen until the compositor draws (SPEC phase 6
++	 * round 2 criterion 4); the cost is stolen memory that FBC could have used (known debt,
++	 * measured on the P50 separately). Upstream comment kept for the trade-off it describes:
++	 * "If the FB is too big, just don't use it since fbdev is not very important and we should
++	 * probably use that space with FBC or other features."
+ 	 */
+-	if (IS_ENABLED(CONFIG_FRAMEBUFFER_CONSOLE) &&
+-	    mem == i915->mm.stolen_region &&
+-	    size * 2 > i915->dsm.usable_size) {
+-		drm_dbg_kms(display->drm, "Initial FB size exceeds half of stolen, discarding\n");
+-		return NULL;
+-	}
+ 
+ 	obj = i915_gem_object_create_region_at(mem, phys_base, size,
+ 					       I915_BO_ALLOC_USER |

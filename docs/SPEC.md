@@ -290,7 +290,7 @@ Quyết định (anh, 2026-12-03):
 - Thanh đứng yên tối đa 1 giây (tiêu chí 3) và chậm hơn số nền tối đa 1 giây (tiêu chí 6) là mức mặc định; anh nới sau khi đo nếu cần.
 
 Quyết định (anh, 2026-12-04):
-- Cmdline của OchnaOS có `drm_kms_helper.fbdev_emulation=0`: client fbdev của kernel không đặt mode lúc driver GPU lên, logo nằm yên tới khi greeter khởi động. Màn hình không còn console chữ.
+- Cmdline của OchnaOS có `drm_kms_helper.fbdev_emulation=0`: client fbdev của kernel không đặt mode lúc driver GPU lên. Màn hình không còn console chữ. Tắt fbdev một mình chưa giữ được logo: i915 còn bỏ framebuffer firmware lớn hơn nửa vùng nhớ dành riêng và tắt plane chính lúc probe, nên cần thêm bản vá `kernel/patches/0002`.
 - Vá i915 để chuyển cấu hình firmware không tắt panel: mở ngày 2026-12-05 (quyết định dưới).
 
 Duyệt: tiêu chí 4, 5, 7 sửa theo quyết định tắt fbdev, ngày 2026-12-04.
