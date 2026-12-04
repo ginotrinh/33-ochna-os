@@ -20,7 +20,8 @@ ROOT_PARTUUID=010f6b19-4387-4627-b4c6-e2ae25fd29dc
 DEV=/dev/disk/by-partuuid/$ROOT_PARTUUID
 MNT=/mnt/ochna
 KREL=6.18.65-ochna
-SRC="$BUILD/linux-${KREL%-ochna}/drivers/gpu/drm/i915/i915.ko"
+TREE="$BUILD/linux-${KREL%-ochna}"
+SRC="$TREE/drivers/gpu/drm/i915/i915.ko"
 PROBE="kept firmware eDP link"
 
 [ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
@@ -44,9 +45,14 @@ install)
     want=$(modinfo -F vermagic "$SRC")
     have=$(modinfo -F vermagic "$DST")
     [ "$want" = "$have" ] || { echo "vermagic differs: built '$want', installed '$have'" >&2; exit 1; }
+    # vermagic does not prove the same struct layouts (no MODVERSIONS, BTF stripped): require the same .config.
+    cmp "$TREE/.config" "$MNT/boot/config-$KREL" \
+        || { echo ".config of the build tree differs from $MNT/boot/config-$KREL" >&2; exit 1; }
     for i in "$MNT"/boot/initrd.img-"$KREL"; do
         [ -f "$i" ] || continue
-        if lsinitramfs "$i" | grep -q '/i915\.ko'; then echo "$i holds i915; rebuild of the initrd not handled" >&2; exit 1; fi
+        # grep -c with || true: grep -q under pipefail can end lsinitramfs with SIGPIPE and fail the test on a match.
+        n=$(lsinitramfs "$i" | grep -c '/i915\.ko' || true)
+        if [ "$n" -gt 0 ]; then echo "$i holds i915; rebuild of the initrd not handled" >&2; exit 1; fi
     done
     [ -e "$ORIG" ] || { cp "$DST" "$ORIG"; chown "${SUDO_UID:-0}:${SUDO_GID:-0}" "$ORIG"; echo "original kept: $ORIG"; }
     tmp=$(mktemp -d)

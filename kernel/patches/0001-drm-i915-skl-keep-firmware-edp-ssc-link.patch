@@ -7,8 +7,8 @@ first compositor commit fails the fastset check and powers the panel off and on.
 Copy the running ctrl1, M/N and crtc_clock when the link is otherwise the same.
 ---
 --- a/drivers/gpu/drm/i915/display/intel_display.c	2026-11-23 14:36:46.000000000 +0700
-+++ b/drivers/gpu/drm/i915/display/intel_display.c	2026-12-05 00:10:02.144193041 +0700
-@@ -5730,12 +5730,64 @@
++++ b/drivers/gpu/drm/i915/display/intel_display.c	2026-12-05 00:17:44.085172928 +0700
+@@ -5730,12 +5730,83 @@
  		old_adjusted_mode->crtc_vtotal != new_adjusted_mode->crtc_vtotal;
  }
  
@@ -20,8 +20,9 @@ Copy the running ctrl1, M/N and crtc_clock when the link is otherwise the same.
 + * M/N for the down-spread link; skl_ddi_dp_set_dpll_hw_state() never sets SSC and computes M/N
 + * for the nominal link, so dpll_hw_state, dp_m_n and crtc_clock differ from the running state.
 + * FIX: when the running state has SSC and the link is otherwise the same (rate, lanes, bpp, PLL
-+ * config words, mode timings), copy its ctrl1, M/N and crtc_clock into the new state before
-+ * the fastset comparison. The copied values then carry over to every later commit.
++ * config words, crtc timings), copy its ctrl1, M/N and crtc_clock into the new state before
++ * the fastset comparison, and derive pixel_rate again. The copied values then carry over to
++ * every later commit of the same mode.
 + * WHY: the running values are what the panel is locked to now; recomputing SSC M/N here would
 + * need SSC parsing from VBT or DPCD that i915 has no code for on this platform.
 + * Result: no change unless all conditions hold; logs one debug line when it copies.
@@ -33,6 +34,8 @@ Copy the running ctrl1, M/N and crtc_clock when the link is otherwise the same.
 +	struct intel_crtc *crtc = to_intel_crtc(new_crtc_state->uapi.crtc);
 +	const struct skl_dpll_hw_state *old_pll = &old_crtc_state->dpll_hw_state.skl;
 +	struct skl_dpll_hw_state *new_pll = &new_crtc_state->dpll_hw_state.skl;
++	const struct drm_display_mode *old_a = &old_crtc_state->hw.adjusted_mode;
++	const struct drm_display_mode *new_a = &new_crtc_state->hw.adjusted_mode;
 +	const u32 ssc = DPLL_CTRL1_SSC(0);
 +
 +	if (DISPLAY_VER(display) != 9 || !old_crtc_state->hw.active ||
@@ -46,15 +49,31 @@ Copy the running ctrl1, M/N and crtc_clock when the link is otherwise the same.
 +
 +	if (old_crtc_state->port_clock != new_crtc_state->port_clock ||
 +	    old_crtc_state->lane_count != new_crtc_state->lane_count ||
-+	    old_crtc_state->pipe_bpp != new_crtc_state->pipe_bpp ||
-+	    !drm_mode_match(&old_crtc_state->hw.adjusted_mode,
-+			    &new_crtc_state->hw.adjusted_mode, DRM_MODE_MATCH_TIMINGS))
++	    old_crtc_state->pipe_bpp != new_crtc_state->pipe_bpp)
++		return;
++
++	/*
++	 * Same crtc_* timings as PIPE_CONF_CHECK_TIMINGS compares: a different mode must not get the
++	 * firmware M/N, it would be wrong for that mode if the commit then takes the full modeset path.
++	 */
++	if (old_a->crtc_hdisplay != new_a->crtc_hdisplay || old_a->crtc_htotal != new_a->crtc_htotal ||
++	    old_a->crtc_hsync_start != new_a->crtc_hsync_start ||
++	    old_a->crtc_hsync_end != new_a->crtc_hsync_end ||
++	    old_a->crtc_vdisplay != new_a->crtc_vdisplay || old_a->crtc_vtotal != new_a->crtc_vtotal ||
++	    old_a->crtc_vsync_start != new_a->crtc_vsync_start ||
++	    old_a->crtc_vsync_end != new_a->crtc_vsync_end)
 +		return;
 +
 +	new_pll->ctrl1 = old_pll->ctrl1;
 +	new_crtc_state->dp_m_n = old_crtc_state->dp_m_n;
 +	new_crtc_state->hw.pipe_mode.crtc_clock = old_crtc_state->hw.pipe_mode.crtc_clock;
 +	new_crtc_state->hw.adjusted_mode.crtc_clock = old_crtc_state->hw.adjusted_mode.crtc_clock;
++	/*
++	 * pixel_rate was derived from the computed crtc_clock earlier in the check; the post-commit
++	 * state verifier compares it with the readout (derived from the running clock), so derive it
++	 * again. linetime, cdclk and watermarks are computed after this point from the copied clock.
++	 */
++	intel_crtc_compute_pixel_rate(new_crtc_state);
 +
 +	drm_dbg_kms(display->drm,
 +		    "[CRTC:%d:%s] ochna: kept firmware eDP link (SSC, M/N, clock %d) for fastset\n",
