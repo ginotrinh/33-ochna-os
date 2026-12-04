@@ -295,13 +295,27 @@ Quyết định (anh, 2026-12-04):
 
 Duyệt: tiêu chí 4, 5, 7 sửa theo quyết định tắt fbdev, ngày 2026-12-04.
 
+Đề xuất sửa (2026-12-05, chờ anh duyệt): tiêu chí 4 thay bằng 4b dưới; tiêu chí 4 cũ chấp nhận một lần panel tắt nguồn và màn chờ mờ về màu tối, anh không chấp nhận nữa (muốn logo nối thẳng sang màn đăng nhập như macOS).
+- [ ] 4b. Từ Enter ở menu tới khung đăng nhập, panel không tắt nguồn lần nào và không có khung đen hay xám: khung logo nằm yên tới khi compositor vẽ khung đầu (vòng 3 tiêu chí 1). Kiểm bằng clip 120 khung/giây và log `drm.debug=0x04` không có dòng `forcing full modeset` hay `turn panel power off` trên eDP trước khi đăng nhập. Đúng cả khi cài `ochna-p50-nvidia`.
+
+Quyết định (anh, 2026-12-05):
+- Làm xong đoạn từ menu tới màn đăng nhập cho mượt rồi mới làm việc khác; thứ tự: vá i915 trước (tiêu chí 4b), rồi vòng 3.
+- Mở backlog 20: vá kernel OchnaOS để i915 giữ cấu hình đường hình firmware đã đặt khi compositor xin đúng mode đó. Nguyên nhân đo trên P50 (`logs/notes.2026.12.md`, 2026-12-05): firmware bật SSC cho PLL của eDP (`DPLL_CTRL1` 0x11) và đặt M/N theo xung nhịp đã trải phổ; i915 Skylake không bao giờ bật SSC (0x1; upstream master đọc 2026-12-05 cũng vậy), nên so sánh fastset trượt ở `dpll_hw_state`, `dp_m_n`, `crtc_clock` và i915 tắt panel để đặt lại.
+
 ### Vòng 3: màn đăng nhập
 
-Cái gì: cosmic-greeter mang giao diện riêng của OchnaOS, nối liền với màn chờ của vòng 2 và với desktop của vòng 4.
+Cái gì: từ khung đầu của compositor tới khung đăng nhập là một cảnh liền: compositor mở đầu bằng đúng khung logo của màn chờ, rồi logo mờ đi và khung đăng nhập hiện dần trên cùng nền.
 
-Done when (phác thảo):
-- [ ] 1. Giao diện greeter theo thiết kế anh duyệt khi duyệt vòng này.
-- [ ] 2. Đăng nhập xong sang desktop theo ràng buộc chung.
+Vì sao: clip P50 lần thử thứ 6 (`IMG_0044.MOV`, 2026-12-04): sau logo có nháy đen khoảng 40 ms (panel tắt nguồn), nền tối 4.35 giây, màn xám khoảng 1.15 giây, rồi khung đăng nhập bật lên không hiệu ứng.
+
+Done when (đề xuất 2026-12-05, chờ anh duyệt):
+- [ ] 1. Khung đầu tiên compositor đưa lên màn giống khung cuối màn chờ: nền `--page-bg`, logo cùng vị trí và cỡ; không khung tối hay xám nào trước nó (clip 120 khung/giây).
+- [ ] 2. Sau khung đó, logo mờ đi và khung đăng nhập hiện dần trong khoảng 400 ms, nền đứng yên, không khung nhảy hay đứng.
+- [ ] 3. Từ Enter ở menu tới lúc gõ được mật khẩu không dài hơn số nền 11.35 giây.
+- [ ] 4. Bản vá compositor hay greeter hỏng (thiếu ảnh, lỗi vẽ) thì vẫn hiện màn đăng nhập thường, không treo.
+- [ ] 5. Máy đã cài nhận kernel, cosmic-comp, cosmic-greeter mới qua `apt upgrade`.
+
+Ngoài phạm vi vòng này: đổi bố cục khung đăng nhập (giữ giao diện ochna-aero hiện có); đoạn từ đăng nhập sang desktop (vòng 4 hoặc vòng sau); thanh tiến trình của màn chờ (vòng 2 tiêu chí 2, 3).
 
 ### Vòng 4: desktop
 
