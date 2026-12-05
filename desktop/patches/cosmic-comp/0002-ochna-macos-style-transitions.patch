@@ -25,7 +25,7 @@ index 55d23ce..7a26785 100644
                      radii,
                      padded.to_f64(),
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 546eb6d..e633b00 100644
+index 546eb6d..58bfa00 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -10,10 +10,13 @@
@@ -45,7 +45,15 @@ index 546eb6d..e633b00 100644
  
  use std::{
      cell::RefCell,
-@@ -38,92 +41,222 @@ use smithay::{
+@@ -31,6 +34,7 @@ use smithay::{
+         renderer::{
+             ContextId, ImportMem, Renderer,
+             element::{Id, Kind, texture::TextureRenderElement},
++            utils::{CommitCounter, with_renderer_surface_state},
+             gles::GlesTexture,
+             glow::GlowRenderer,
+         },
+@@ -38,92 +42,313 @@ use smithay::{
      desktop::LayerSurface,
      output::Output,
      utils::{Logical, Rectangle, Size, Transform},
@@ -61,7 +69,7 @@ index 546eb6d..e633b00 100644
 +/// Greeter fade-in over the boot backdrop (SPEC phase 6 round 3, criterion 2).
 +const FADE_IN: Duration = Duration::from_millis(500);
 +/// Greeter fade-out after a successful login, over the wallpaper (criterion 7).
-+const FADE_OUT: Duration = Duration::from_millis(350);
++const FADE_OUT: Duration = Duration::from_millis(450);
 +/// Panel and dock slide-in at the start of the user's session (criterion 8).
 +const SLIDE: Duration = Duration::from_millis(350);
 +/// Panel and dock surfaces first shown later than this after the compositor started are not animated.
@@ -116,8 +124,7 @@ index 546eb6d..e633b00 100644
 +    a.progress = (a.progress + step.as_secs_f32() / duration.as_secs_f32()).min(1.0);
 +    if a.progress < 1.0 {
 +        *ACTIVE_UNTIL.lock().unwrap() = Some(now + Duration::from_millis(100));
-     }
--    let start = with_states(layer.wl_surface(), |states| {
++    }
 +    a.progress
 +}
 +
@@ -146,18 +153,18 @@ index 546eb6d..e633b00 100644
 +    if is_greeter_compositor() || !SLIDE_NAMESPACES.contains(&namespace) {
 +        return (1.0, 0);
 +    }
++    let late = STARTED.get_or_init(Instant::now).elapsed() > SLIDE_WINDOW;
++    // Hidden until the container's content is drawn, then slide (SettleState::update).
++    if !late && !content_ready(layer, namespace, PANEL_MIN_COMMITS) {
++        return (0.0, 0);
+     }
+-    let start = with_states(layer.wl_surface(), |states| {
 +    let progress = with_states(layer.wl_surface(), |states| {
-+        let late = STARTED.get_or_init(Instant::now).elapsed() > SLIDE_WINDOW;
-         states
-             .data_map
--            .insert_if_missing_threadsafe(|| FadeStart(Instant::now()));
--        states.data_map.get::<FadeStart>().map(|s| s.0)
++        states
++            .data_map
 +            .insert_if_missing_threadsafe(|| Slide(Anim::new(if late { 1.0 } else { 0.0 })));
 +        states.data_map.get::<Slide>().map(|s| advance(&s.0, SLIDE, true))
-     });
--    let Some(start) = start else { return 1.0 };
--    let elapsed = start.elapsed();
--    if elapsed >= FADE {
++    });
 +    let Some(progress) = progress else { return (1.0, 0) };
 +    if progress >= 1.0 {
 +        return (1.0, 0);
@@ -177,8 +184,95 @@ index 546eb6d..e633b00 100644
 +    (eased, offset)
 +}
 +
++/// Greeter commits seen so far, to start the fade-in only once the greeter has drawn its content.
++struct Settle(Mutex<SettleState>);
++
++struct SettleState {
++    first: Instant,
++    last_commit: Option<CommitCounter>,
++    last_change: Instant,
++    commits: u32,
++    ready: bool,
++}
++
++/// Commits the greeter makes before its content is on the surface: its first buffer is transparent.
++const GREETER_MIN_COMMITS: u32 = 2;
++/// Panel and Dock: the first commit may already hold content; the applets fill in over the next commits.
++const PANEL_MIN_COMMITS: u32 = 1;
++/// The content counts as drawn once no new commit came for this long.
++const SETTLE_QUIET: Duration = Duration::from_millis(150);
++/// Start the animation at the latest this long after the surface was first drawn.
++const SETTLE_MAX: Duration = Duration::from_secs(2);
++
++impl SettleState {
++    /// Record `commit` and return whether the animation may start. Sticky once true.
++    /// BUG: P50 run 14 started each animation at the surface's first frame, before its content was there. The
++    /// greeter's first buffer was transparent; its login box and wallpaper arrived at +945 ms with alpha already
++    /// 0.59, so the box popped in. The dock's icons appeared in place when its slide was about 90 % done.
++    /// FIX: hold the surface hidden until it has made `min_commits` commits and then none for SETTLE_QUIET, or
++    /// SETTLE_MAX has passed.
++    /// WHY quiet time and not a fixed commit index: the number of commits before the content is complete is
++    /// not known for every boot; the text cursor blinks at about 500 ms, well over SETTLE_QUIET.
++    fn update(&mut self, label: &str, min_commits: u32, commit: Option<CommitCounter>) -> bool {
++        if self.ready {
++            return true;
++        }
++        let now = Instant::now();
++        if commit.is_some() && commit != self.last_commit {
++            self.commits += 1;
++            self.last_commit = commit;
++            self.last_change = now;
++            dlog(&format!("{label} commit {}", self.commits));
++        }
++        let settled = self.commits >= min_commits && now.duration_since(self.last_change) >= SETTLE_QUIET;
++        let timed_out = now.duration_since(self.first) >= SETTLE_MAX;
++        if settled || timed_out {
++            self.ready = true;
++            dlog(&format!(
++                "{label} content ready after {} commits{}",
++                self.commits,
++                if settled { "" } else { " (timeout)" }
++            ));
++        }
++        self.ready
++    }
++}
++
++/// Whether `layer` has drawn its content (see SettleState::update); keeps frames coming while it has not, so
++/// the quiet time is noticed without a new commit.
++fn content_ready(layer: &LayerSurface, label: &str, min_commits: u32) -> bool {
++    // Read before with_states below: with_renderer_surface_state takes the same surface state lock.
++    let commit = with_renderer_surface_state(layer.wl_surface(), |s| s.current_commit());
++    let ready = with_states(layer.wl_surface(), |states| {
++        states.data_map.insert_if_missing_threadsafe(|| {
++            let now = Instant::now();
++            Settle(Mutex::new(SettleState {
++                first: now,
++                last_commit: None,
++                last_change: now,
++                commits: 0,
++                ready: false,
++            }))
++        });
+         states
+             .data_map
+-            .insert_if_missing_threadsafe(|| FadeStart(Instant::now()));
+-        states.data_map.get::<FadeStart>().map(|s| s.0)
++            .get::<Settle>()
++            .is_none_or(|s| s.0.lock().unwrap().update(label, min_commits, commit))
++    });
++    if !ready {
++        *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + Duration::from_millis(100));
++    }
++    ready
++}
++
 +fn greeter_alpha(layer: &LayerSurface) -> f32 {
 +    let leaving = layer.cached_state().keyboard_interactivity == KeyboardInteractivity::None;
++    let ready = content_ready(layer, "greeter", GREETER_MIN_COMMITS);
++    if !ready && !leaving {
++        return 0.0;
++    }
 +    let (fade_in, fade_out) = with_states(layer.wl_surface(), |states| {
 +        states.data_map.insert_if_missing_threadsafe(|| FadeIn(Anim::new(0.0)));
 +        let fade_in = states.data_map.get::<FadeIn>().map(|f| advance(&f.0, FADE_IN, true));
@@ -193,10 +287,15 @@ index 546eb6d..e633b00 100644
 +            states.data_map.get::<FadeOut>().map(|f| advance(&f.0, FADE_OUT, false))
 +        });
 +        (fade_in.unwrap_or(1.0), fade_out.flatten())
-+    });
+     });
+-    let Some(start) = start else { return 1.0 };
+-    let elapsed = start.elapsed();
+-    if elapsed >= FADE {
 +    if let Some(out) = fade_out {
 +        dlog_frame("greeter out", out, "");
-+        return 1.0 - ease_out(out);
++        // Slow at both ends. P50 run 14 used ease_out over 350 ms: most of the change fell in the first 150 ms
++        // and the fade read as a cut on the clip.
++        return 1.0 - ease_in_out(out);
 +    }
 +    if fade_in >= 1.0 {
          if !GREETER_SHOWN.swap(true, Ordering::Relaxed) {
@@ -303,7 +402,7 @@ index 546eb6d..e633b00 100644
      }
  }
  
-@@ -145,6 +278,8 @@ fn dlog_change(msg: String) {
+@@ -145,6 +370,8 @@ fn dlog_change(msg: String) {
  struct Backdrop {
      /// Output mode the backdrop was loaded for.
      key: (i32, i32),
@@ -312,7 +411,7 @@ index 546eb6d..e633b00 100644
      context: ContextId<GlesTexture>,
      /// Texture and its pixel size (the wallpaper need not match the output).
      texture: Option<(GlesTexture, (i32, i32))>,
-@@ -209,6 +344,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
+@@ -209,6 +436,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
      Some((rgba, (info.width as i32, info.height as i32)))
  }
  
@@ -350,7 +449,7 @@ index 546eb6d..e633b00 100644
  #[repr(C)]
  struct DrmModeCloseFb {
      fb_id: u32,
-@@ -286,6 +452,7 @@ pub fn backdrop_element_sized(
+@@ -286,6 +544,7 @@ pub fn backdrop_element_sized(
      key: (i32, i32),
  ) -> Option<TextureRenderElement<GlesTexture>> {
      let context = renderer.context_id();
@@ -358,7 +457,7 @@ index 546eb6d..e633b00 100644
      let (texture, tex_size) = BACKDROP.with(|cell| {
          let mut cache = cell.borrow_mut();
          // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
-@@ -293,11 +460,14 @@ pub fn backdrop_element_sized(
+@@ -293,11 +552,14 @@ pub fn backdrop_element_sized(
          if let Some(b) = cache.as_ref().filter(|b| {
              b.key == key
                  && b.context == context
@@ -374,7 +473,7 @@ index 546eb6d..e633b00 100644
              let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
              let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba, key));
              (path, image)
-@@ -324,6 +494,7 @@ pub fn backdrop_element_sized(
+@@ -324,6 +586,7 @@ pub fn backdrop_element_sized(
          };
          *cache = Some(Backdrop {
              key,

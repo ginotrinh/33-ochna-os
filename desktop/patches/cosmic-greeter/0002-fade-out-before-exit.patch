@@ -1,5 +1,5 @@
 diff --git a/src/greeter.rs b/src/greeter.rs
-index 852e219..f6e95ad 100644
+index 852e219..1111a76 100644
 --- a/src/greeter.rs
 +++ b/src/greeter.rs
 @@ -19,7 +19,7 @@ use cosmic::iced::platform_specific::runtime::wayland::layer_surface::{
@@ -28,8 +28,8 @@ index 852e219..f6e95ad 100644
 +            // compositor fades a greeter surface without it out over the wallpaper (render/ochna.rs). Exit after
 +            // EXIT_DELAY whether or not the compositor did, so an unpatched compositor only costs the delay.
              Message::Exit => {
-+                // 350 ms fade-out in the compositor plus room for the commit and the last frame.
-+                const EXIT_DELAY: std::time::Duration = std::time::Duration::from_millis(500);
++                // 450 ms fade-out in the compositor plus room for the commit and the last frame.
++                const EXIT_DELAY: std::time::Duration = std::time::Duration::from_millis(600);
 +                let mut commands: Vec<_> = self
 +                    .common
 +                    .surface_ids
