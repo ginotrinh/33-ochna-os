@@ -2,25 +2,36 @@
 # OCHNA-D6: replay the login transitions on OchnaOS without a reboot, then summarise the compositor trace.
 # Usage (in a terminal on OchnaOS):  ochna-replay        restart the greeter: the session fades to black, the
 #                                                      greeter fades in; log in, wait for the panel and dock
-#                                    ochna-replay show   print the summary and the checks of that replay
+#                                    ochna-replay show   print the summary and the checks of the last replay
 # Settings: /etc/ochna/transitions.conf (read when a compositor starts, so each replay picks up an edit).
+# Each replay appends a marker line to the traces instead of emptying them, so earlier replays stay in the logs
+# for p50-boot-log.sh (P50 run 23 lost its first replay when the second one emptied the files); `show` reads
+# only what follows the last marker.
 set -eu
+MARK="### ochna-replay"
 LOGS="/var/lib/cosmic-greeter/ochna-comp.log /home/*/ochna-comp.log"
 case "${1:-run}" in
 run)
     [ "$(id -u)" = 0 ] || exec sudo "$0" run
-    # Fresh trace for this replay; the session's own log is truncated, not removed, as it is open.
-    for f in $LOGS; do if [ -f "$f" ]; then : > "$f"; fi; done
+    for f in $LOGS; do if [ -f "$f" ]; then echo "$MARK $(date '+%F %T')" >> "$f"; fi; done
     echo "ochna-replay: restarting the greeter (this session ends); log in again, then: ochna-replay show"
     sleep 1
     systemctl restart cosmic-greeter ;;
 show)
     # The greeter log lives in cosmic-greeter's home, which a normal user may not read.
     [ "$(id -u)" = 0 ] || exec sudo "$0" show
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    for f in $LOGS; do
+        [ -f "$f" ] || continue
+        # Name the copies greeter and session: the checks of ochna-anim-summary go by the file name.
+        case "$f" in /var/lib/cosmic-greeter/*) out="$tmp/greeter.log" ;; *) out="$tmp/session-$(basename "$(dirname "$f")").log" ;; esac
+        awk -v m="$MARK" 'index($0, m) == 1 { n = NR } { line[NR] = $0 } END { for (i = n + 1; i <= NR; i++) print line[i] }' "$f" > "$out"
+    done
     # shellcheck disable=SC2086
-    python3 /usr/local/bin/ochna-anim-summary $LOGS | grep -v '^  '
+    python3 /usr/local/bin/ochna-anim-summary "$tmp"/*.log | grep -v '^  '
     # shellcheck disable=SC2086
-    python3 /usr/local/bin/ochna-anim-summary --check --expect-close $LOGS || true ;;
+    python3 /usr/local/bin/ochna-anim-summary --check --expect-close "$tmp"/*.log || true ;;
 *)
     echo "usage: ochna-replay [run|show]" >&2; exit 2 ;;
 esac
