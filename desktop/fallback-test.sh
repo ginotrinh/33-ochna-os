@@ -7,6 +7,7 @@
 #         stock-comp    the image's own cosmic-comp (no transitions patch), patched greeter and session
 #         stock-greeter patched cosmic-comp and session, the image's own cosmic-greeter
 #         bad-conf      /etc/ochna/transitions.conf full of wrong keys and values
+# Every case also checks that no ochna-comp.log was written (no case sets `trace = on`).
 # Prints one PASS or FAIL line per case; exit 1 when a case fails. The VM start and login follow
 # desktop/anim-test.sh (second copy of that block; merge into a shared file if a third script needs it).
 set -uo pipefail
@@ -70,6 +71,11 @@ run_case() {
     "${SSH[@]}" 'pkill -TERM -x -u ochna cosmic-session'
     sleep 15
     "${SCP[@]}" root@127.0.0.1:/tmp/watch.log "$R/build/fallback-$case.log" || { echo "$case: FAIL (no watch log)"; return 1; }
+    # No case turns `trace = on`, so a patched compositor must not have written its frame trace (criterion 5:
+    # a packaged install leaves no ochna-comp.log in the user's home). The stock compositor never writes it.
+    local traces
+    traces=$("${SSH[@]}" 'ls /home/ochna/ochna-comp.log /var/lib/cosmic-greeter/ochna-comp.log 2>/dev/null')
+    [ -z "$traces" ] || { echo "$case: FAIL (trace written without trace = on: $traces)"; return 1; }
     python3 - "$R/build/fallback-$case.log" "$case" <<'EOF'
 import sys
 rows = [(float(t), f) for t, *rest in (l.split() for l in open(sys.argv[1]) if l.strip()) for f in [rest[0] if rest else ""]]

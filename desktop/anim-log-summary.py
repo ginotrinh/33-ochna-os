@@ -100,6 +100,7 @@ def check(path: str, expect_close: bool) -> list[str]:
     for line in lines:
         if m := SLIDE_Y.search(line):
             ys.setdefault(m.group(1), []).append(int(m.group(2)))
+    fails += check_flips(name, lines)
     if "session" in name:
         for bar in ("Panel", "Dock"):
             y = ys.get(bar, [])
@@ -109,6 +110,39 @@ def check(path: str, expect_close: bool) -> list[str]:
                 fails.append(f"{name}: {bar} slide starts at y=0, it does not move")
             elif abs(y[-1]) > 3:
                 fails.append(f"{name}: {bar} slide ends at y={y[-1]}, not at its place")
+    return fails
+
+
+def check_flips(name: str, lines: list[str]) -> list[str]:
+    """SPEC phase 6 round 3 criterion 9: per effect, at least 85 % of the flips one vblank after the previous one
+    and none more than 2 vblanks after it. Not counted: "before <effect>" (the first flip of an effect counts the
+    idle time before it), "backdrop load" (a texture upload while the picture is still), and the fade to black of
+    an ochna-replay, which systemd starts while it stops every app of the session at once (not a user path:
+    criterion 10 covers Log Out, Restart and Power Off). Effects with fewer than 5 flips are skipped."""
+    marker = -1e9
+    replay_close = black = False
+    flips: dict[str, list[int]] = {}
+    for line in lines:
+        uptime = float(line.split()[0]) if line[:1].isdigit() else None
+        if "ochna-replay ###" in line and uptime is not None:
+            marker = uptime
+        elif re.search(r"(SIGTERM|SIGHUP), fade to black$", line) and uptime is not None:
+            replay_close, black = uptime - marker < 3.0, False
+        elif "close p=1.000" in line:
+            # The screen is black and still from here until the compositor stops; later flips are not the fade.
+            black = True
+        elif m := FLIP.search(line):
+            tag, n = m.group(1), int(m.group(2))
+            if tag.startswith("before ") or tag == "backdrop load" or (tag == "close" and (replay_close or black)):
+                continue
+            flips.setdefault(tag, []).append(n)
+    fails = []
+    for tag, ns in flips.items():
+        if len(ns) < 5:
+            continue
+        on_time = sum(1 for n in ns if n == 1) / len(ns)
+        if on_time < 0.85 or max(ns) > 2:
+            fails.append(f"{name}: {tag} on time {on_time:.0%} of {len(ns)} flips, longest +{max(ns)} (criterion 9: 85 %, +2)")
     return fails
 
 

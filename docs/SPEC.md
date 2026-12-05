@@ -319,7 +319,7 @@ Done when:
 - [x] 10. Log Out, Restart, Power Off: màn hình tối dần từ khung đang hiện tới đen trong 400 ms, đường cong chậm ở hai đầu, rồi mới thoát phiên hoặc tắt máy; clip 120 khung/giây không có khung đen bật lên đột ngột. — bằng chứng: lần thử 25 Log Out 25 bước trong 400 ms, kịp vblank 26/26, Restart 25 bước trong 416 ms, 25/26; lần thử 27 Power Off 25 bước trong 414 ms, 25/26; clip 63 tối dần khoảng 350 ms ở 82.2 s (Log Out) và 139.9 s (Restart).
 - [x] 11. Panel và dock trượt vào vượt quá chỗ đứng một chút rồi về đúng chỗ (nảy nhẹ; mặc định vượt 22% quãng trượt, tức panel 9 px, dock 17 px); độ hiện dần không vượt; vẫn 350 ms. — bằng chứng: lần thử 27 (`build/p50-run27-comp.log`, lượt cuối ở mức 22%) panel -40 tới +9 rồi 0, dock 76 tới -17 rồi 0, 21 bước trong 340 ms, kịp vblank 23/24; lần thử 26 clip `IMG_0064.MOV` hàng icon dock lên quá chỗ rồi đứng yên (`build/dock-track.py`); anh xem clip `IMG_0066.MOV` và chốt mức 22 (2026-12-06).
 - [x] 12. Đăng nhập thành công thì khung đăng nhập vừa mờ đi vừa co từ 100% về 94% quanh tâm màn hình trong cùng 450 ms của tiêu chí 7; hình nền đứng yên. — bằng chứng: lần thử 27 lượt cuối log `greeter out scale 0.94`, `greeter out` 27 bước trong 450 ms, kịp vblank 27/28; anh xem clip `IMG_0066.MOV` và chốt mức 94 (2026-12-06).
-- [ ] 9. Mượt: trong các hiệu ứng ở tiêu chí 2, 7, 8, 10, 11, 12, mỗi khung vẽ xong trong 16 ms và hai khung liền nhau cách nhau không quá 20 ms (khoảng 30 khung cho 500 ms), đo bằng log `ochna-comp.log` trên P50.
+- [ ] 9. Mượt: trong mỗi hiệu ứng ở tiêu chí 2, 7, 8, 10, 11, 12, ít nhất 85% khung lên màn đúng vblank kế tiếp và không có khoảng nào giữa hai khung dài quá 2 vblank (34 ms ở 60 Hz), đo bằng log `ochna-comp.log` trên P50 (`flip <hiệu ứng> +N`). Không tính flip đầu của mỗi hiệu ứng (nó đếm khoảng nghỉ trước hiệu ứng, nhãn `before`) và khung nạp texture lúc hình đứng yên (nhãn `backdrop load`).
 
 Duyệt: vòng 3 tiêu chí 1 tới 5, hiệu ứng chỉ mờ dần (anh chọn, "làm đơn giản, miễn mượt"), ngày 2026-12-05.
 
@@ -332,6 +332,8 @@ Duyệt: tiêu chí 2 và 4 sửa, thêm 7 và 8, hiệu ứng kiểu macOS: m�
 Duyệt: thêm tiêu chí 9 (độ mượt đo được: mỗi khung 16 ms, cách nhau tối đa 20 ms), theo lần thử 16 (anh: "chuyển động chưa được mượt mà như macos"), ngày 2026-12-05.
 
 Duyệt: thêm tiêu chí 10 (tối dần khi Log Out, Restart, Power Off; anh: "vẫn xác nhận thêm hiệu ứng, anh review rồi chỉnh sửa nó sau"), ngày 2026-12-05. 400 ms là mặc định.
+
+Duyệt: tiêu chí 9 sửa: ít nhất 85% khung kịp vblank, không khoảng nào quá 2 vblank, không tính flip đầu và khung nạp texture lúc hình đứng yên, thay cho "mỗi khung 16 ms, cách nhau tối đa 20 ms" (một vblank lỡ đã là 33 ms; lần thử 27 greeter hiện dần 25/28, các hiệu ứng khác 27/28 tới 25/25). Anh chọn phương án 1 ("làm 1 nhé"), ngày 2026-12-06; cùng lần anh duyệt phát hành kernel 6.18.65-2 và gói desktop qua kho apt cho tiêu chí 5.
 
 Duyệt: thêm tiêu chí 11 và 12, chuyển động kiểu Liquid Glass (anh chọn gộp hướng nảy nhẹ và hướng co khung đăng nhập, bỏ viền khúc xạ vì tốn GPU: "gộp 1 và 2 đi em"), ngày 2026-12-06. Mức vượt 10% và mức co 96% là mặc định, anh chỉnh ở `/etc/ochna/transitions.conf` sau khi xem.
 
