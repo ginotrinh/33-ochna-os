@@ -67,7 +67,15 @@ for path in sys.argv[1:]:
     for name, ps in runs.items():
         steps = [b - a for a, b in zip(ps, ps[1:])]
         print(f"{path.rsplit('/', 1)[-1]}: {name}: {len(ps)} frames, max step {max(steps, default=0):.3f}")
+    # Time spent rendering each frame during an animation (log_render_time in render/ochna.rs).
+    times = {}
     for line in lines:
-        if not re.search(r" p=", line):
+        m = re.search(r" render (.+) ([0-9.]+) ms$", line)
+        if m:
+            times.setdefault(m.group(1), []).append(float(m.group(2)))
+    for name, ts in times.items():
+        print(f"{path.rsplit('/', 1)[-1]}: render {name}: {len(ts)} frames, mean {sum(ts) / len(ts):.1f} ms, max {max(ts):.1f} ms")
+    for line in lines:
+        if not re.search(r" p=| render ", line):
             print("  " + line)
 PY

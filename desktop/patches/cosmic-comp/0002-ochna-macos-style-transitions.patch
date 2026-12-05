@@ -1,5 +1,22 @@
+diff --git a/src/backend/kms/surface/mod.rs b/src/backend/kms/surface/mod.rs
+index cbc8938..a7eda5c 100644
+--- a/src/backend/kms/surface/mod.rs
++++ b/src/backend/kms/surface/mod.rs
+@@ -952,7 +952,11 @@ impl SurfaceThreadState {
+         let token = self
+             .loop_handle
+             .insert_source(timer, move |_time, _, state| {
+-                if let Err(err) = state.redraw(estimated_presentation) {
++                // OCHNA-D6: time each frame while an OchnaOS animation runs (render/ochna.rs).
++                let started = std::time::Instant::now();
++                let result = state.redraw(estimated_presentation);
++                crate::backend::render::ochna::log_render_time(started.elapsed());
++                if let Err(err) = result {
+                     let name = state.output.name();
+                     warn!(?name, "Failed to submit rendering: {:?}", err);
+                     state.queue_redraw(true);
 diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
-index 55d23ce..7a26785 100644
+index 55d23ce..43b37ea 100644
 --- a/src/backend/render/mod.rs
 +++ b/src/backend/render/mod.rs
 @@ -907,6 +907,11 @@ where
@@ -14,7 +31,7 @@ index 55d23ce..7a26785 100644
                  let mut geometry = layer.geometry().as_global();
                  geometry.loc += location;
                  let geometry = geometry.to_local(output).as_logical();
-@@ -935,8 +940,7 @@ where
+@@ -935,12 +940,12 @@ where
                          .to_physical_precise_round(scale),
                      geometry.to_f64(),
                      Scale::from(scale),
@@ -24,8 +41,14 @@ index 55d23ce..7a26785 100644
                      false,
                      radii,
                      padded.to_f64(),
+-                    blur_strength,
++                    // OCHNA-D6: run 17 A/B, no blur on the greeter while it fades out (render/ochna.rs).
++                    ochna::layer_blur_strength(&layer, blur_strength),
+                     FRAME_TIME_FILTER,
+                     &mut |elem| {
+                         elements.extend(
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 546eb6d..160bcb0 100644
+index 546eb6d..c6181ca 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -10,10 +10,13 @@
@@ -53,7 +76,7 @@ index 546eb6d..160bcb0 100644
              gles::GlesTexture,
              glow::GlowRenderer,
          },
-@@ -38,92 +42,313 @@ use smithay::{
+@@ -38,92 +42,354 @@ use smithay::{
      desktop::LayerSurface,
      output::Output,
      utils::{Logical, Rectangle, Size, Transform},
@@ -149,7 +172,8 @@ index 546eb6d..160bcb0 100644
 +    let namespace = layer.namespace();
 +    if namespace == GREETER_NAMESPACE {
 +        return (greeter_alpha(layer), 0);
-+    }
+     }
+-    let start = with_states(layer.wl_surface(), |states| {
 +    if is_greeter_compositor() || !SLIDE_NAMESPACES.contains(&namespace) {
 +        return (1.0, 0);
 +    }
@@ -157,11 +181,12 @@ index 546eb6d..160bcb0 100644
 +    // Hidden until the container's content is drawn, then slide (SettleState::update).
 +    if !late && !content_ready(layer, namespace, PANEL_MIN_COMMITS) {
 +        return (0.0, 0);
-     }
--    let start = with_states(layer.wl_surface(), |states| {
++    }
 +    let progress = with_states(layer.wl_surface(), |states| {
-+        states
-+            .data_map
+         states
+             .data_map
+-            .insert_if_missing_threadsafe(|| FadeStart(Instant::now()));
+-        states.data_map.get::<FadeStart>().map(|s| s.0)
 +            .insert_if_missing_threadsafe(|| Slide(Anim::new(if late { 1.0 } else { 0.0 })));
 +        states.data_map.get::<Slide>().map(|s| advance(&s.0, SLIDE, true))
 +    });
@@ -254,10 +279,8 @@ index 546eb6d..160bcb0 100644
 +                ready: false,
 +            }))
 +        });
-         states
-             .data_map
--            .insert_if_missing_threadsafe(|| FadeStart(Instant::now()));
--        states.data_map.get::<FadeStart>().map(|s| s.0)
++        states
++            .data_map
 +            .get::<Settle>()
 +            .is_none_or(|s| s.0.lock().unwrap().update(label, min_commits, commit))
 +    });
@@ -344,6 +367,46 @@ index 546eb6d..160bcb0 100644
          && STARTED.get_or_init(Instant::now).elapsed() < BOOT_PHASE_MAX;
 -    fading || boot_phase
 +    animating || boot_phase
++}
++
++/// Name of the animation that logged a step most recently, to tag render times with.
++static LAST_ANIMATION: Mutex<String> = Mutex::new(String::new());
++static RENDER_LINES: AtomicUsize = AtomicUsize::new(0);
++
++/// Log how long one frame took to render and submit (KmsSurface::redraw), while an animation runs: at most 300
++/// lines. Measures the frame itself, not the gap between two frames, to tell a slow frame from a late one.
++/// ponytail: debug aid for the P50 runs, like dlog(); upgrade path: remove once the transitions are settled.
++pub fn log_render_time(took: Duration) {
++    let animating = ACTIVE_UNTIL
++        .lock()
++        .unwrap()
++        .is_some_and(|until| Instant::now() < until);
++    // Skip redraws that rendered nothing (QEMU: hundreds of 0.1 ms calls in the greeter's boot phase used up
++    // the cap) and frames before any animation step was logged.
++    let animation = LAST_ANIMATION.lock().unwrap().clone();
++    if !animating || animation.is_empty() || took < Duration::from_micros(500) {
++        return;
++    }
++    if RENDER_LINES.fetch_add(1, Ordering::Relaxed) >= 300 {
++        return;
++    }
++    dlog_uncapped(&format!("render {animation} {:.1} ms", took.as_secs_f64() * 1000.0));
++}
++
++/// Blur strength for a layer surface: 0 (no blur) for the greeter until its fade-in is done and again while it
++/// fades out; `strength` for every other surface and for the greeter at rest.
++/// BUG: P50 run 16 rendered the greeter fades at about 52 ms per frame (19 frames/s). The login box has a blur
++/// region; while the greeter's alpha changes, what lies under the glass changes every frame, so the 4K blur is
++/// recomputed every frame. Run 14 showed 16 to 17 ms frames before the greeter sent its blur region.
++/// FIX: no blur while the greeter fades; the blur comes back once it is fully shown.
++/// WHY not a cached snapshot of the greeter: much more code; this first checks on the P50 that blur is the
++/// cost (QEMU 2026-12-05: fade-out without blur 44 frames in about 600 ms, fade-in with blur 20 frames in 1 s).
++pub fn layer_blur_strength(layer: &LayerSurface, strength: usize) -> usize {
++    if layer.namespace() != GREETER_NAMESPACE {
++        return strength;
++    }
++    let leaving = layer.cached_state().keyboard_interactivity == KeyboardInteractivity::None;
++    if leaving || !GREETER_SHOWN.load(Ordering::Relaxed) { 0 } else { strength }
  }
  
  static DLOG_LINES: AtomicUsize = AtomicUsize::new(0);
@@ -371,6 +434,7 @@ index 546eb6d..160bcb0 100644
 +    *lines += 1;
 +    *last = progress;
 +    drop(frames);
++    animation.clone_into(&mut LAST_ANIMATION.lock().unwrap());
 +    dlog_uncapped(&format!("{animation} p={progress:.3}{detail}"));
 +}
  
@@ -402,7 +466,7 @@ index 546eb6d..160bcb0 100644
      }
  }
  
-@@ -145,6 +370,8 @@ fn dlog_change(msg: String) {
+@@ -145,6 +411,8 @@ fn dlog_change(msg: String) {
  struct Backdrop {
      /// Output mode the backdrop was loaded for.
      key: (i32, i32),
@@ -411,7 +475,7 @@ index 546eb6d..160bcb0 100644
      context: ContextId<GlesTexture>,
      /// Texture and its pixel size (the wallpaper need not match the output).
      texture: Option<(GlesTexture, (i32, i32))>,
-@@ -209,6 +436,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
+@@ -209,6 +477,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
      Some((rgba, (info.width as i32, info.height as i32)))
  }
  
@@ -449,7 +513,7 @@ index 546eb6d..160bcb0 100644
  #[repr(C)]
  struct DrmModeCloseFb {
      fb_id: u32,
-@@ -218,8 +476,9 @@ struct DrmModeCloseFb {
+@@ -218,8 +517,9 @@ struct DrmModeCloseFb {
  /// DRM_IOCTL_MODE_CLOSEFB = DRM_IOWR(0xD0, struct drm_mode_closefb) (include/uapi/drm/drm.h, Linux 6.8+).
  const CLOSEFB: rustix::ioctl::Opcode = rustix::ioctl::opcode::read_write::<DrmModeCloseFb>(b'd', 0xD0);
  
@@ -461,7 +525,7 @@ index 546eb6d..160bcb0 100644
  /// BUG: on exit the framebuffers were removed (RMFB when smithay drops them, and again when the fd closes), and
  /// the kernel disables a plane whose framebuffer is removed, so the screen went black from the greeter's exit
  /// to the user compositor's first frame (P50 run 12: 17.632 s to 19.151 s, "Disabling [PLANE:33:plane 1A]
-@@ -236,6 +495,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
+@@ -236,6 +536,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
      if !is_greeter_compositor() {
          return 0;
      }
@@ -473,7 +537,7 @@ index 546eb6d..160bcb0 100644
      let mut closed = 0;
      for crtc in crtcs {
          let Some(fb) = device.get_crtc(crtc).ok().and_then(|info| info.framebuffer()) else {
-@@ -286,6 +550,7 @@ pub fn backdrop_element_sized(
+@@ -286,6 +591,7 @@ pub fn backdrop_element_sized(
      key: (i32, i32),
  ) -> Option<TextureRenderElement<GlesTexture>> {
      let context = renderer.context_id();
@@ -481,7 +545,7 @@ index 546eb6d..160bcb0 100644
      let (texture, tex_size) = BACKDROP.with(|cell| {
          let mut cache = cell.borrow_mut();
          // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
-@@ -293,11 +558,14 @@ pub fn backdrop_element_sized(
+@@ -293,11 +599,14 @@ pub fn backdrop_element_sized(
          if let Some(b) = cache.as_ref().filter(|b| {
              b.key == key
                  && b.context == context
@@ -497,7 +561,7 @@ index 546eb6d..160bcb0 100644
              let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
              let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba, key));
              (path, image)
-@@ -324,6 +592,7 @@ pub fn backdrop_element_sized(
+@@ -324,6 +633,7 @@ pub fn backdrop_element_sized(
          };
          *cache = Some(Backdrop {
              key,
