@@ -189,7 +189,7 @@ index 55d23ce..faec052 100644
                      &mut |elem| {
                          elements.extend(
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 546eb6d..eedc7f7 100644
+index 546eb6d..5290f93 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -10,10 +10,13 @@
@@ -468,9 +468,9 @@ index 546eb6d..eedc7f7 100644
 +const DEFAULT_PANEL_SLIDE: i32 = 40;
 +const DEFAULT_DOCK_SLIDE: i32 = 72;
 +/// How far past its place a bar goes before settling, in percent of the slide distance (criterion 11).
-+const DEFAULT_SLIDE_OVERSHOOT_PCT: f32 = 10.0;
++const DEFAULT_SLIDE_OVERSHOOT_PCT: f32 = 22.0;
 +/// Size of the greeter at the end of its fade-out, as a fraction of its size (criterion 12).
-+const DEFAULT_GREETER_OUT_SCALE: f32 = 0.96;
++const DEFAULT_GREETER_OUT_SCALE: f32 = 0.94;
 +/// Marks a Panel or Dock surface whose sizes were logged.
 +struct SlideLogged;
 +/// When a Panel or Dock surface's content was first ready (slide_wait_ms).

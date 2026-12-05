@@ -317,8 +317,8 @@ Done when:
 - [ ] 7. Đăng nhập thành công thì khung đăng nhập mờ đi trong 450 ms, đường cong chậm ở hai đầu, để lại đúng hình nền mà phiên người dùng vẽ ở khung đầu. Clip 120 khung/giây không có khung nào đổi đột ngột từ lúc bấm Enter tới khi panel hiện.
 - [ ] 8. Panel trượt xuống từ mép trên, dock trượt lên từ mép dưới, mỗi cái 350 ms, chậm dần về cuối, kèm hiện dần; chỉ ở lần hiện đầu tiên trong 30 giây đầu của phiên. Thông báo, OSD và cửa sổ không đổi.
 - [ ] 10. Log Out, Restart, Power Off: màn hình tối dần từ khung đang hiện tới đen trong 400 ms, đường cong chậm ở hai đầu, rồi mới thoát phiên hoặc tắt máy; clip 120 khung/giây không có khung đen bật lên đột ngột.
-- [ ] 11. Panel và dock trượt vào vượt quá chỗ đứng một chút rồi về đúng chỗ (nảy nhẹ; mặc định vượt khoảng 10% quãng trượt, tức panel 4 px, dock 7 px); độ hiện dần không vượt; vẫn 350 ms.
-- [ ] 12. Đăng nhập thành công thì khung đăng nhập vừa mờ đi vừa co từ 100% về 96% quanh tâm màn hình trong cùng 450 ms của tiêu chí 7; hình nền đứng yên.
+- [x] 11. Panel và dock trượt vào vượt quá chỗ đứng một chút rồi về đúng chỗ (nảy nhẹ; mặc định vượt 22% quãng trượt, tức panel 9 px, dock 17 px); độ hiện dần không vượt; vẫn 350 ms. — bằng chứng: lần thử 27 (`build/p50-run27-comp.log`, lượt cuối ở mức 22%) panel -40 tới +9 rồi 0, dock 76 tới -17 rồi 0, 21 bước trong 340 ms, kịp vblank 23/24; lần thử 26 clip `IMG_0064.MOV` hàng icon dock lên quá chỗ rồi đứng yên (`build/dock-track.py`); anh xem clip `IMG_0066.MOV` và chốt mức 22 (2026-12-06).
+- [x] 12. Đăng nhập thành công thì khung đăng nhập vừa mờ đi vừa co từ 100% về 94% quanh tâm màn hình trong cùng 450 ms của tiêu chí 7; hình nền đứng yên. — bằng chứng: lần thử 27 lượt cuối log `greeter out scale 0.94`, `greeter out` 27 bước trong 450 ms, kịp vblank 27/28; anh xem clip `IMG_0066.MOV` và chốt mức 94 (2026-12-06).
 - [ ] 9. Mượt: trong các hiệu ứng ở tiêu chí 2, 7, 8, 10, 11, 12, mỗi khung vẽ xong trong 16 ms và hai khung liền nhau cách nhau không quá 20 ms (khoảng 30 khung cho 500 ms), đo bằng log `ochna-comp.log` trên P50.
 
 Duyệt: vòng 3 tiêu chí 1 tới 5, hiệu ứng chỉ mờ dần (anh chọn, "làm đơn giản, miễn mượt"), ngày 2026-12-05.
@@ -335,11 +335,13 @@ Duyệt: thêm tiêu chí 10 (tối dần khi Log Out, Restart, Power Off; anh: 
 
 Duyệt: thêm tiêu chí 11 và 12, chuyển động kiểu Liquid Glass (anh chọn gộp hướng nảy nhẹ và hướng co khung đăng nhập, bỏ viền khúc xạ vì tốn GPU: "gộp 1 và 2 đi em"), ngày 2026-12-06. Mức vượt 10% và mức co 96% là mặc định, anh chỉnh ở `/etc/ochna/transitions.conf` sau khi xem.
 
+Đổi theo lần thử 27 (anh chỉnh trên P50 rồi chốt: "anh set 22 và 94 tương ứng như clip. em làm theo vậy là đủ, còn lại đạt"), ngày 2026-12-06: tiêu chí 11 mặc định vượt 22% (panel 9 px, dock 17 px), tiêu chí 12 mặc định co về 94%.
+
 Ngoài phạm vi vòng này: đổi bố cục khung đăng nhập (giữ giao diện ochna-aero hiện có); thanh tiến trình của màn chờ (vòng 2 tiêu chí 2, 3); chuyển cảnh menu sang logo (vòng 1 tiêu chí 5).
 
-### Đối chiếu SPEC giai đoạn 6 vòng 3 (tạm, sau lần thử 25)
+### Đối chiếu SPEC giai đoạn 6 vòng 3 (sau lần thử 27)
 
-- Done when, chưa tick ô nào vì mỗi tiêu chí còn thiếu một phần bằng chứng:
+- Anh xem clip lần thử 27 và chấp nhận phần chuyển cảnh ("còn lại đạt", 2026-12-06). Tiêu chí 11 và 12 đã tick ở trên. Các tiêu chí dưới chưa tick vì còn thiếu một phần bằng chứng; phần thiếu nằm ở HANDOFF:
   - 1 đạt theo clip, chưa tick vì chưa có ảnh so khung đầu compositor với khung cuối màn chờ: lần thử 25 (`IMG_0063.MOV`, 20 khung/giây) logo đứng liền từ 55.5 tới 66.3 s, mức sáng 119-122 suốt đoạn, không khung tối hay xám nào.
   - 2 đạt theo log: lần thử 24 mỗi lượt `greeter in` 29-30 bước trong 500-534 ms, giới hạn 25 ms mỗi khung nên mỗi bước không quá 0.05. Clip không kiểm được vì camera tự chỉnh phơi sáng; khung đầu của mỗi lượt vẽ mất 66-74 ms (tiêu chí 9).
   - 3 sát mức, chưa chốt: lần thử 25 Enter ở 55.15 s, khung đăng nhập bắt đầu hiện ở khoảng 66.45 s (11.3 s, ngang số nền 11.35 s, mốc số nền cũng là lúc khung hiện) và hiện đủ ở 66.95 s (11.8 s). Lần này có `drm.debug=0x04` làm kernel ghi log nhiều hơn; cần một lần boot không có cờ đó để chốt.
