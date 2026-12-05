@@ -22,16 +22,17 @@ trap 'umount "$MNT"' EXIT
 J="$MNT/var/log/journal"
 
 journalctl -D "$J" --list-boots --no-pager > "$BUILD/p50-$NAME-boots.txt"
-B=""
-# Newest first: column 2 of --list-boots is the boot id.
-for id in $(awk 'NR > 1 {print $2}' "$BUILD/p50-$NAME-boots.txt" | tac); do
-    # grep -c with || true: grep -q under pipefail can kill journalctl with SIGPIPE and read as no match.
-    n=$(journalctl -D "$J" -b "$id" -k --no-pager -g 'Command line:' 2>/dev/null | grep -c 'drm\.debug' || true)
-    if [ "$n" -gt 0 ]; then
-        B=$id; break
-    fi
-done
-[ -n "$B" ] || { echo "no boot with drm.debug on its command line in $J" >&2; exit 1; }
+# OCHNA-D6: the newest boot, with or without drm.debug.
+# BUG: this picked the newest boot that had drm.debug on its command line, so a run booted without it (no E at
+# the menu) got the kernel log and journal of an older run: runs 26, 27 and 28 had byte-identical kernel logs.
+# FIX: take the last boot of --list-boots and only report whether it had drm.debug.
+# WHY not keep the drm.debug search: the boot to read is the one just tested; drm.debug is optional (SPEC phase
+# 6 round 3 criterion 3 is timed without it).
+B=$(awk 'NR > 1 {id = $2} END {print id}' "$BUILD/p50-$NAME-boots.txt")
+[ -n "$B" ] || { echo "no boot in $J" >&2; exit 1; }
+# grep -c with || true: grep -q under pipefail can kill journalctl with SIGPIPE and read as no match.
+n=$(journalctl -D "$J" -b "$B" -k --no-pager -g 'Command line:' 2>/dev/null | grep -c 'drm\.debug' || true)
+echo "boot $B: $([ "$n" -gt 0 ] && echo "drm.debug on" || echo "no drm.debug (no modeset trace in the kernel log)")"
 
 journalctl -D "$J" -b "$B" -k -o short-monotonic --no-pager > "$BUILD/p50-$NAME-kernel.log"
 journalctl -D "$J" -b "$B" -o short-monotonic --no-pager > "$BUILD/p50-$NAME-journal.log"
