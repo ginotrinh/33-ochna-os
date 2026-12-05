@@ -62,7 +62,7 @@ index 33c1829..e23db12 100644
                              }
  
 diff --git a/src/backend/kms/surface/mod.rs b/src/backend/kms/surface/mod.rs
-index cbc8938..babf524 100644
+index cbc8938..4ae27b7 100644
 --- a/src/backend/kms/surface/mod.rs
 +++ b/src/backend/kms/surface/mod.rs
 @@ -778,6 +778,8 @@ impl SurfaceThreadState {
@@ -87,6 +87,58 @@ index cbc8938..babf524 100644
                      let name = state.output.name();
                      warn!(?name, "Failed to submit rendering: {:?}", err);
                      state.queue_redraw(true);
+@@ -1061,20 +1067,37 @@ impl SurfaceThreadState {
+             vrr = has_active_fullscreen;
+         }
+ 
+-        let mut elements = output_elements(
+-            Some(&render_node),
+-            &mut renderer,
+-            &self.shell,
+-            self.clock.now(),
+-            self.mirroring.as_ref().unwrap_or(&self.output),
+-            CursorMode::All,
+-            #[cfg(not(feature = "debug"))]
+-            None,
+-            #[cfg(feature = "debug")]
+-            Some((&self.egui, &self.timings)),
+-            Some(self.target_node),
+-        )
+-        .map_err(|err| {
++        // OCHNA-D6: while the compositor is stopping, the fade to black runs over a still picture of the output
++        // (render/mod.rs closing_snapshot_elements); only without mirroring, screen filter or output transform,
++        // the case of the P50's panel, so the other paths below stay as they were.
++        let closing_snapshot = crate::backend::render::ochna::close_from_snapshot()
++            && self.mirroring.is_none()
++            && self.screen_filter.is_noop()
++            && self.output.current_transform() == Transform::Normal;
++        let elements = if closing_snapshot {
++            crate::backend::render::closing_snapshot_elements(
++                Some(&render_node),
++                &mut renderer,
++                &self.shell,
++                self.clock.now(),
++                &self.output,
++            )
++        } else {
++            output_elements(
++                Some(&render_node),
++                &mut renderer,
++                &self.shell,
++                self.clock.now(),
++                self.mirroring.as_ref().unwrap_or(&self.output),
++                CursorMode::All,
++                #[cfg(not(feature = "debug"))]
++                None,
++                #[cfg(feature = "debug")]
++                Some((&self.egui, &self.timings)),
++                Some(self.target_node),
++            )
++        };
++        let mut elements = elements.map_err(|err| {
+             anyhow::format_err!("Failed to accumulate elements for rendering: {:?}", err)
+         })?;
+ 
 diff --git a/src/backend/kms/surface/timings.rs b/src/backend/kms/surface/timings.rs
 index d2bc5ef..2effdda 100644
 --- a/src/backend/kms/surface/timings.rs
@@ -105,7 +157,7 @@ index d2bc5ef..2effdda 100644
          let baseline = MIN_MARGIN.max(Duration::from_nanos(refresh_interval.get() / 2));
  
 diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
-index 55d23ce..faec052 100644
+index 55d23ce..ee3ae07 100644
 --- a/src/backend/render/mod.rs
 +++ b/src/backend/render/mod.rs
 @@ -675,8 +675,13 @@ where
@@ -188,8 +240,82 @@ index 55d23ce..faec052 100644
                      FRAME_TIME_FILTER,
                      &mut |elem| {
                          elements.extend(
+@@ -1253,6 +1277,73 @@ pub struct ScreenFilterStorage {
+     pub state: Option<PostprocessState>,
+ }
+ 
++thread_local! {
++    // OCHNA-D6: still picture of each output for the fade to black, per render thread (its own EGL context).
++    static CLOSE_SNAPSHOT: std::cell::RefCell<HashMap<String, PostprocessState>> =
++        std::cell::RefCell::new(HashMap::new());
++}
++
++/// OCHNA-D6: the elements of one frame of the fade to black, drawn over a still picture of the output
++/// (render/ochna.rs close_from_snapshot). The first call renders the output's elements, without the overlay,
++/// into a texture kept for this output; every call returns the overlay over that texture, so the frame no
++/// longer redraws the scene (blur included). Used by the KMS backend in place of output_elements while the
++/// compositor is stopping. Errors of the snapshot render are returned, and the next frame tries again.
++pub fn closing_snapshot_elements<R>(
++    gpu: Option<&DrmNode>,
++    renderer: &mut R,
++    shell: &Arc<parking_lot::RwLock<Shell>>,
++    now: Time<Monotonic>,
++    output: &Output,
++) -> Result<Vec<CosmicElement<R>>, RenderError<R::Error>>
++where
++    R: AsGlowRenderer,
++    R::TextureId: Send + Clone + 'static,
++    CosmicElement<R>: RenderElement<R>,
++    CosmicMappedRenderElement<R>: RenderElement<R>,
++    WorkspaceRenderElement<R>: RenderElement<R>,
++{
++    CLOSE_SNAPSHOT.with(|cell| {
++        let mut snapshots = cell.borrow_mut();
++        let name = output.name();
++        if !snapshots.contains_key(&name) {
++            let started = std::time::Instant::now();
++            let mut state = PostprocessState::new_with_renderer(
++                renderer,
++                Fourcc::Abgr8888,
++                PostprocessOutputConfig::for_output_untransformed(output),
++            )
++            .map_err(RenderError::Rendering)?;
++            ochna::snapshotting(true, None);
++            let scene = output_elements(gpu, renderer, shell, now, output, CursorMode::All, None, None);
++            ochna::snapshotting(false, None);
++            let scene = scene?;
++            state.texture.render().draw::<_, RenderError<R::Error>>(|tex| {
++                let size = tex.size();
++                let mut fb = renderer.bind(tex).map_err(RenderError::Rendering)?;
++                let res = state.damage_tracker.render_output(renderer, &mut fb, 1, &scene, CLEAR_COLOR)?;
++                renderer.wait(&res.sync).map_err(RenderError::Rendering)?;
++                Ok(vec![Rectangle::from_size(size)])
++            })?;
++            ochna::snapshotting(false, Some(started.elapsed()));
++            snapshots.insert(name.clone(), state);
++        }
++        let state = snapshots.get(&name).expect("inserted above");
++        let picture = TextureRenderElement::from_texture_render_buffer(
++            (0., 0.),
++            &state.texture,
++            Some(1.0),
++            None,
++            Some(output.geometry().size.as_logical()),
++            Kind::Unspecified,
++        );
++        Ok(ochna::closing_overlay(renderer.glow_renderer_mut(), output)
++            .into_iter()
++            .chain(std::iter::once(picture))
++            .map(CosmicElement::Backdrop)
++            .collect())
++    })
++}
++
+ #[profiling::function]
+ pub fn render_output<'d, R>(
+     gpu: Option<&DrmNode>,
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 546eb6d..7103e06 100644
+index 546eb6d..610caea 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -10,17 +10,20 @@
@@ -225,7 +351,7 @@ index 546eb6d..7103e06 100644
              gles::GlesTexture,
              glow::GlowRenderer,
          },
-@@ -38,92 +42,879 @@ use smithay::{
+@@ -38,92 +42,905 @@ use smithay::{
      desktop::LayerSurface,
      output::Output,
      utils::{Logical, Rectangle, Size, Transform},
@@ -422,8 +548,34 @@ index 546eb6d..7103e06 100644
 +    Some(1.0 - ease_in_out(progress))
 +}
 +
++/// OCHNA-D6: true while render_output (render/mod.rs) draws the still picture the fade to black runs over; the
++/// overlay is left out of that picture and drawn on top of it each frame.
++static SNAPSHOTTING: AtomicBool = AtomicBool::new(false);
++
++/// Whether render_output should draw the fade to black over a still picture of the screen (SPEC phase 6 round 3
++/// criterion 9). BUG: P50 run 28, the fade on Log Out ran at 30 frames/s (every flip +2) with 3 ms of CPU per
++/// frame while a Terminal window and the frosted log-out dialog were on screen; Power Off in the same run, 25 of
++/// 25 on time. The overlay changes every frame, so every frame damaged the whole output and redrew the scene,
++/// blur included. FIX: render the scene once into a texture at the first frame of the fade, then draw only that
++/// texture and the overlay. WHY a still picture and not "no blur while closing": dropping the blur would show as
++/// a jump in the dialog's background at the start of the fade, while the screen is still bright.
++pub fn close_from_snapshot() -> bool {
++    CLOSING.get().is_some()
++}
++
++/// Mark the start and end of the snapshot render (close_from_snapshot), and log how long it took.
++pub fn snapshotting(on: bool, took: Option<Duration>) {
++    SNAPSHOTTING.store(on, Ordering::Relaxed);
++    if let Some(took) = took {
++        dlog(&format!("close: still picture rendered in {:.1} ms", took.as_secs_f64() * 1000.0));
++    }
++}
++
 +/// The black overlay for `output` (closing or opening, see overlay_alpha), over the whole output.
 +pub fn closing_overlay(renderer: &mut GlowRenderer, output: &Output) -> Option<TextureRenderElement<GlesTexture>> {
++    if SNAPSHOTTING.load(Ordering::Relaxed) {
++        return None;
++    }
 +    let mode = output.current_mode()?;
 +    overlay_element_sized(renderer, (mode.size.w, mode.size.h), output.current_scale().fractional_scale())
 +}
@@ -641,20 +793,25 @@ index 546eb6d..7103e06 100644
 +fn ease_out(t: f32) -> f32 {
 +    1.0 - (1.0 - t).powi(3)
 +}
-+
+ 
+-struct FadeStart(Instant);
 +/// Fast start, goes past 1.0 then settles on 1.0 (criterion 11, the "bounce" of macOS bars). `c` is the usual
 +/// back-easing constant; c = 0 is exactly ease_out, c = 1.70158 goes about 10 % past.
 +fn ease_out_back(t: f32, c: f32) -> f32 {
 +    let u = t - 1.0;
 +    1.0 + (c + 1.0) * u.powi(3) + c * u.powi(2)
 +}
-+
+ 
+-/// Opacity for a layer surface: 1.0 for every surface except the greeter, which ramps 0 -> 1 over FADE from
+-/// the first frame it is rendered in. Records the fade end so the compositor keeps redrawing until then.
+-pub fn layer_alpha(layer: &LayerSurface) -> f32 {
+-    if layer.namespace() != GREETER_NAMESPACE {
+-        return 1.0;
 +/// Largest amount ease_out_back(_, c) goes past 1.0, in percent (sampled; enough for a pixel offset).
 +fn overshoot_pct(c: f32) -> f32 {
 +    (0..=200).map(|i| ease_out_back(i as f32 / 200.0, c)).fold(1.0, f32::max) * 100.0 - 100.0
 +}
- 
--struct FadeStart(Instant);
++
 +/// The ease_out_back constant that goes `pct` percent past 1.0 (bisection on overshoot_pct, which grows with c).
 +/// WHY a percentage in transitions.conf and not the constant: "10 % of the slide" can be checked on a clip, the
 +/// constant cannot.
@@ -673,12 +830,7 @@ index 546eb6d..7103e06 100644
 +    }
 +    (lo + hi) / 2.0
 +}
- 
--/// Opacity for a layer surface: 1.0 for every surface except the greeter, which ramps 0 -> 1 over FADE from
--/// the first frame it is rendered in. Records the fade end so the compositor keeps redrawing until then.
--pub fn layer_alpha(layer: &LayerSurface) -> f32 {
--    if layer.namespace() != GREETER_NAMESPACE {
--        return 1.0;
++
 +/// How to draw a layer surface this frame: opacity, a vertical offset in logical pixels, and a scale about the
 +/// surface's centre.
 +/// - The greeter fades in over the boot backdrop on its first frames (Tunables::fade_in). When it drops its keyboard
@@ -693,8 +845,7 @@ index 546eb6d..7103e06 100644
 +    if namespace == GREETER_NAMESPACE {
 +        let (alpha, scale) = greeter_motion(layer);
 +        return (alpha, 0, scale);
-     }
--    let start = with_states(layer.wl_surface(), |states| {
++    }
 +    if is_greeter_compositor() || !SLIDE_NAMESPACES.contains(&namespace) {
 +        return (1.0, 0, 1.0);
 +    }
@@ -702,7 +853,8 @@ index 546eb6d..7103e06 100644
 +    // Hidden until the container's content is drawn, then slide (SettleState::update).
 +    if !late && !content_ready(layer, namespace, PANEL_MIN_COMMITS) {
 +        return (0.0, 0, 1.0);
-+    }
+     }
+-    let start = with_states(layer.wl_surface(), |states| {
 +    // Wait slide_wait (default DEFAULT_SLIDE_WAIT) after the content is ready before sliding.
 +    // BUG: P50 run 22 started the slide as soon as the bars were drawn: on time in 8 of 17 vblanks, frames of 10 to
 +    // 34 ms. P50 run 23 with a 1 s wait: 22 of 24 on time, a step every 16.7 ms, frames of 5 to 10 ms, and no
@@ -831,8 +983,7 @@ index 546eb6d..7103e06 100644
 +            self.last_commit = commit;
 +            self.last_change = now;
 +            dlog(&format!("{label} commit {}", self.commits));
-         }
--        *guard = Some(end);
++        }
 +        let settled = self.commits >= min_commits && now.duration_since(self.last_change) >= SETTLE_QUIET;
 +        let timed_out = now.duration_since(self.first) >= SETTLE_MAX;
 +        if settled || timed_out {
@@ -842,11 +993,14 @@ index 546eb6d..7103e06 100644
 +                self.commits,
 +                if settled { "" } else { " (timeout)" }
 +            ));
-+        }
+         }
+-        *guard = Some(end);
 +        self.ready
-+    }
-+}
-+
+     }
+-    elapsed.as_secs_f32() / FADE.as_secs_f32()
+ }
+ 
+-/// Set once the greeter is fully shown; ends the boot phase below.
 +/// Whether `layer` has drawn its content (see SettleState::update); keeps frames coming while it has not, so
 +/// the quiet time is noticed without a new commit.
 +fn content_ready(layer: &LayerSurface, label: &str, min_commits: u32) -> bool {
@@ -910,13 +1064,11 @@ index 546eb6d..7103e06 100644
 +            effect_done("greeter in");
 +        }
 +        return (1.0, 1.0);
-     }
--    elapsed.as_secs_f32() / FADE.as_secs_f32()
++    }
 +    dlog_frame("greeter in", fade_in, "");
 +    (ease_in_out(fade_in), 1.0)
- }
- 
--/// Set once the greeter is fully shown; ends the boot phase below.
++}
++
 +/// Set once the greeter is fully shown; ends the boot phase below and switches the greeter compositor's
 +/// backdrop from the splash frame to the wallpaper.
  static GREETER_SHOWN: AtomicBool = AtomicBool::new(false);
@@ -1140,7 +1292,7 @@ index 546eb6d..7103e06 100644
      }
  }
  
-@@ -145,6 +936,8 @@ fn dlog_change(msg: String) {
+@@ -145,6 +962,8 @@ fn dlog_change(msg: String) {
  struct Backdrop {
      /// Output mode the backdrop was loaded for.
      key: (i32, i32),
@@ -1149,7 +1301,7 @@ index 546eb6d..7103e06 100644
      context: ContextId<GlesTexture>,
      /// Texture and its pixel size (the wallpaper need not match the output).
      texture: Option<(GlesTexture, (i32, i32))>,
-@@ -209,6 +1002,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
+@@ -209,6 +1028,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
      Some((rgba, (info.width as i32, info.height as i32)))
  }
  
@@ -1187,7 +1339,7 @@ index 546eb6d..7103e06 100644
  #[repr(C)]
  struct DrmModeCloseFb {
      fb_id: u32,
-@@ -218,8 +1042,9 @@ struct DrmModeCloseFb {
+@@ -218,8 +1068,9 @@ struct DrmModeCloseFb {
  /// DRM_IOCTL_MODE_CLOSEFB = DRM_IOWR(0xD0, struct drm_mode_closefb) (include/uapi/drm/drm.h, Linux 6.8+).
  const CLOSEFB: rustix::ioctl::Opcode = rustix::ioctl::opcode::read_write::<DrmModeCloseFb>(b'd', 0xD0);
  
@@ -1199,7 +1351,7 @@ index 546eb6d..7103e06 100644
  /// BUG: on exit the framebuffers were removed (RMFB when smithay drops them, and again when the fd closes), and
  /// the kernel disables a plane whose framebuffer is removed, so the screen went black from the greeter's exit
  /// to the user compositor's first frame (P50 run 12: 17.632 s to 19.151 s, "Disabling [PLANE:33:plane 1A]
-@@ -236,6 +1061,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
+@@ -236,6 +1087,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
      if !is_greeter_compositor() {
          return 0;
      }
@@ -1211,7 +1363,7 @@ index 546eb6d..7103e06 100644
      let mut closed = 0;
      for crtc in crtcs {
          let Some(fb) = device.get_crtc(crtc).ok().and_then(|info| info.framebuffer()) else {
-@@ -286,6 +1116,7 @@ pub fn backdrop_element_sized(
+@@ -286,6 +1142,7 @@ pub fn backdrop_element_sized(
      key: (i32, i32),
  ) -> Option<TextureRenderElement<GlesTexture>> {
      let context = renderer.context_id();
@@ -1219,7 +1371,7 @@ index 546eb6d..7103e06 100644
      let (texture, tex_size) = BACKDROP.with(|cell| {
          let mut cache = cell.borrow_mut();
          // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
-@@ -293,19 +1124,25 @@ pub fn backdrop_element_sized(
+@@ -293,19 +1150,25 @@ pub fn backdrop_element_sized(
          if let Some(b) = cache.as_ref().filter(|b| {
              b.key == key
                  && b.context == context
@@ -1254,7 +1406,7 @@ index 546eb6d..7103e06 100644
          let texture = match image {
              None => {
                  dlog_change(format!("backdrop {source}: nothing readable"));
-@@ -313,6 +1150,7 @@ pub fn backdrop_element_sized(
+@@ -313,6 +1176,7 @@ pub fn backdrop_element_sized(
              }
              Some((rgba, size)) => match renderer.import_memory(&rgba, Fourcc::Abgr8888, size.into(), false) {
                  Ok(t) => {
@@ -1262,7 +1414,7 @@ index 546eb6d..7103e06 100644
                      dlog_change(format!("backdrop {source} {}x{}: loaded in context {context:?}", size.0, size.1));
                      Some((t, size))
                  }
-@@ -324,6 +1162,7 @@ pub fn backdrop_element_sized(
+@@ -324,6 +1188,7 @@ pub fn backdrop_element_sized(
          };
          *cache = Some(Backdrop {
              key,
