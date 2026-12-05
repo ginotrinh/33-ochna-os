@@ -317,7 +317,9 @@ Done when:
 - [ ] 7. Đăng nhập thành công thì khung đăng nhập mờ đi trong 450 ms, đường cong chậm ở hai đầu, để lại đúng hình nền mà phiên người dùng vẽ ở khung đầu. Clip 120 khung/giây không có khung nào đổi đột ngột từ lúc bấm Enter tới khi panel hiện.
 - [ ] 8. Panel trượt xuống từ mép trên, dock trượt lên từ mép dưới, mỗi cái 350 ms, chậm dần về cuối, kèm hiện dần; chỉ ở lần hiện đầu tiên trong 30 giây đầu của phiên. Thông báo, OSD và cửa sổ không đổi.
 - [ ] 10. Log Out, Restart, Power Off: màn hình tối dần từ khung đang hiện tới đen trong 400 ms, đường cong chậm ở hai đầu, rồi mới thoát phiên hoặc tắt máy; clip 120 khung/giây không có khung đen bật lên đột ngột.
-- [ ] 9. Mượt: trong các hiệu ứng ở tiêu chí 2, 7, 8, 10, mỗi khung vẽ xong trong 16 ms và hai khung liền nhau cách nhau không quá 20 ms (khoảng 30 khung cho 500 ms), đo bằng log `ochna-comp.log` trên P50.
+- [ ] 11. Panel và dock trượt vào vượt quá chỗ đứng một chút rồi về đúng chỗ (nảy nhẹ; mặc định vượt khoảng 10% quãng trượt, tức panel 4 px, dock 7 px); độ hiện dần không vượt; vẫn 350 ms.
+- [ ] 12. Đăng nhập thành công thì khung đăng nhập vừa mờ đi vừa co từ 100% về 96% quanh tâm màn hình trong cùng 450 ms của tiêu chí 7; hình nền đứng yên.
+- [ ] 9. Mượt: trong các hiệu ứng ở tiêu chí 2, 7, 8, 10, 11, 12, mỗi khung vẽ xong trong 16 ms và hai khung liền nhau cách nhau không quá 20 ms (khoảng 30 khung cho 500 ms), đo bằng log `ochna-comp.log` trên P50.
 
 Duyệt: vòng 3 tiêu chí 1 tới 5, hiệu ứng chỉ mờ dần (anh chọn, "làm đơn giản, miễn mượt"), ngày 2026-12-05.
 
@@ -330,6 +332,8 @@ Duyệt: tiêu chí 2 và 4 sửa, thêm 7 và 8, hiệu ứng kiểu macOS: m�
 Duyệt: thêm tiêu chí 9 (độ mượt đo được: mỗi khung 16 ms, cách nhau tối đa 20 ms), theo lần thử 16 (anh: "chuyển động chưa được mượt mà như macos"), ngày 2026-12-05.
 
 Duyệt: thêm tiêu chí 10 (tối dần khi Log Out, Restart, Power Off; anh: "vẫn xác nhận thêm hiệu ứng, anh review rồi chỉnh sửa nó sau"), ngày 2026-12-05. 400 ms là mặc định.
+
+Duyệt: thêm tiêu chí 11 và 12, chuyển động kiểu Liquid Glass (anh chọn gộp hướng nảy nhẹ và hướng co khung đăng nhập, bỏ viền khúc xạ vì tốn GPU: "gộp 1 và 2 đi em"), ngày 2026-12-06. Mức vượt 10% và mức co 96% là mặc định, anh chỉnh ở `/etc/ochna/transitions.conf` sau khi xem.
 
 Ngoài phạm vi vòng này: đổi bố cục khung đăng nhập (giữ giao diện ochna-aero hiện có); thanh tiến trình của màn chờ (vòng 2 tiêu chí 2, 3); chuyển cảnh menu sang logo (vòng 1 tiêu chí 5).
 

@@ -105,7 +105,7 @@ index d2bc5ef..2effdda 100644
          let baseline = MIN_MARGIN.max(Duration::from_nanos(refresh_interval.get() / 2));
  
 diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
-index 55d23ce..9f1fd67 100644
+index 55d23ce..faec052 100644
 --- a/src/backend/render/mod.rs
 +++ b/src/backend/render/mod.rs
 @@ -675,8 +675,13 @@ where
@@ -138,32 +138,58 @@ index 55d23ce..9f1fd67 100644
                  location,
                  workspace_idx,
              } => {
-+                // OCHNA-D6: greeter fade in and out, panel and dock slide-in (render/ochna.rs); (1.0, 0) for
-+                // every other layer.
-+                let (ochna_alpha, ochna_dy) = ochna::layer_motion(&layer);
++                // OCHNA-D6: greeter fade in and out, panel and dock slide-in (render/ochna.rs); (1.0, 0, 1.0)
++                // for every other layer.
++                let (ochna_alpha, ochna_dy, ochna_scale) = ochna::layer_motion(&layer);
 +                let mut location = location;
 +                location.y += ochna_dy;
                  let mut geometry = layer.geometry().as_global();
                  geometry.loc += location;
                  let geometry = geometry.to_local(output).as_logical();
-@@ -935,12 +949,12 @@ where
-                         .to_physical_precise_round(scale),
-                     geometry.to_f64(),
-                     Scale::from(scale),
+@@ -926,21 +940,31 @@ where
+                     .map(|id| id.namespace_for_workspace(workspace_idx))
+                     .unwrap_or(workspace_idx);
+ 
++                // OCHNA-D6: SPEC phase 6 round 3 criterion 12, the greeter shrinks about its centre while it
++                // fades out. The surface tree is drawn at scale * ochna_scale from a location moved toward the
++                // centre, and the geometry and padding rectangles (blur region, corner clipping) shrink the same
++                // way. WHY here and not a RescaleRenderElement: the surface tree helper already takes a scale and
++                // a location, so the element types the rest of this function builds stay unchanged.
++                // ochna_scale is 1.0 for every other layer, where this changes nothing.
++                let zoom = f64::from(ochna_scale);
++                let centre = geometry.to_f64().loc + geometry.to_f64().size.downscale(2.0).to_point();
++                let shrink = |r: Rectangle<f64, Logical>| {
++                    Rectangle::new(centre + (r.loc - centre).upscale(zoom), r.size.upscale(zoom))
++                };
++                let draw_at = centre + (location.to_local(output).as_logical().to_f64() - centre).upscale(zoom);
++
+                 push_render_elements_from_surface_tree(
+                     renderer,
+                     layer.wl_surface(),
+-                    location
+-                        .to_local(output)
+-                        .as_logical()
+-                        .to_physical_precise_round(scale),
+-                    geometry.to_f64(),
+-                    Scale::from(scale),
 -                    // OCHNA-D6: the greeter fades in over the boot backdrop; 1.0 for every other layer.
 -                    ochna::layer_alpha(&layer),
++                    draw_at.to_physical_precise_round(scale),
++                    shrink(geometry.to_f64()),
++                    Scale::from(scale * zoom),
 +                    ochna_alpha,
                      false,
                      radii,
-                     padded.to_f64(),
+-                    padded.to_f64(),
 -                    blur_strength,
++                    shrink(padded.to_f64()),
 +                    // OCHNA-D6: run 17 A/B, no blur on the greeter while it fades out (render/ochna.rs).
 +                    ochna::layer_blur_strength(&layer, blur_strength),
                      FRAME_TIME_FILTER,
                      &mut |elem| {
                          elements.extend(
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 546eb6d..68d9b61 100644
+index 546eb6d..eedc7f7 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -10,10 +10,13 @@
@@ -191,7 +217,7 @@ index 546eb6d..68d9b61 100644
              gles::GlesTexture,
              glow::GlowRenderer,
          },
-@@ -38,92 +42,746 @@ use smithay::{
+@@ -38,92 +42,804 @@ use smithay::{
      desktop::LayerSurface,
      output::Output,
      utils::{Logical, Rectangle, Size, Transform},
@@ -441,6 +467,10 @@ index 546eb6d..68d9b61 100644
 +/// Smallest slide distance in logical pixels: about the height of the top bar and of the dock.
 +const DEFAULT_PANEL_SLIDE: i32 = 40;
 +const DEFAULT_DOCK_SLIDE: i32 = 72;
++/// How far past its place a bar goes before settling, in percent of the slide distance (criterion 11).
++const DEFAULT_SLIDE_OVERSHOOT_PCT: f32 = 10.0;
++/// Size of the greeter at the end of its fade-out, as a fraction of its size (criterion 12).
++const DEFAULT_GREETER_OUT_SCALE: f32 = 0.96;
 +/// Marks a Panel or Dock surface whose sizes were logged.
 +struct SlideLogged;
 +/// When a Panel or Dock surface's content was first ready (slide_wait_ms).
@@ -463,10 +493,12 @@ index 546eb6d..68d9b61 100644
 +    dock_px: i32,
 +    slide_wait: Duration,
 +    blur_during_fade: bool,
++    /// Constant of ease_out_back for slide_overshoot_pct (back_constant).
++    slide_back: f32,
++    greeter_out_scale: f32,
 +}
 +
 +impl Tunables {
-+    /// Stop this long after the first stop signal: the fade plus one frame (about 50 ms).
 +    /// OCHNA-D6: latest time the fade to black may take once frames are slow (overlay_alpha's floor): 1.5 times
 +    /// close_fade, at most 900 ms, because launch-pad sends SIGKILL 1 s after SIGTERM.
 +    fn close_deadline(&self) -> Duration {
@@ -494,6 +526,8 @@ index 546eb6d..68d9b61 100644
 +            dock_px: DEFAULT_DOCK_SLIDE,
 +            slide_wait: DEFAULT_SLIDE_WAIT,
 +            blur_during_fade: false,
++            slide_back: back_constant(DEFAULT_SLIDE_OVERSHOOT_PCT),
++            greeter_out_scale: DEFAULT_GREETER_OUT_SCALE,
 +        };
 +        let text = std::fs::read_to_string(TUNABLES_FILE).unwrap_or_default();
 +        for line in text.lines() {
@@ -513,12 +547,23 @@ index 546eb6d..68d9b61 100644
 +                    t.slide_wait = value.parse::<u64>().ok().map(|v| Duration::from_millis(v.min(3000))).unwrap_or(t.slide_wait)
 +                }
 +                "blur_during_fade" => t.blur_during_fade = value == "on",
++                "slide_overshoot_pct" => {
++                    if let Ok(v) = value.parse::<f32>() {
++                        t.slide_back = back_constant(v.clamp(0.0, 30.0));
++                    }
++                }
++                "greeter_out_scale_pct" => {
++                    if let Ok(v) = value.parse::<f32>() {
++                        t.greeter_out_scale = v.clamp(80.0, 100.0) / 100.0;
++                    }
++                }
 +                _ => {}
 +            }
 +        }
 +        dlog(&format!(
-+            "tunables: fade in {:?}, fade out {:?}, slide {:?}, close {:?}, panel {} px, dock {} px, blur during fade {}, slide wait {:?}",
-+            t.fade_in, t.fade_out, t.slide, t.close_fade, t.panel_px, t.dock_px, t.blur_during_fade, t.slide_wait
++            "tunables: fade in {:?}, fade out {:?}, slide {:?}, close {:?}, panel {} px, dock {} px, blur during fade {}, slide wait {:?}, slide back {:.3} (overshoot {:.1} %), greeter out scale {:.2}",
++            t.fade_in, t.fade_out, t.slide, t.close_fade, t.panel_px, t.dock_px, t.blur_during_fade, t.slide_wait,
++            t.slide_back, overshoot_pct(t.slide_back), t.greeter_out_scale
 +        ));
 +        t
 +    })
@@ -539,24 +584,17 @@ index 546eb6d..68d9b61 100644
 -static FADE_END: Mutex<Option<Instant>> = Mutex::new(None);
 +/// Until when the compositor must keep redrawing for a running animation; read by Shell::animations_going().
 +static ACTIVE_UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
- 
--struct FadeStart(Instant);
++
 +/// Progress 0..=1 of one animation on one surface, advanced per rendered frame (see MAX_STEP).
 +struct Anim {
 +    progress: f32,
 +    last: Instant,
 +}
- 
--/// Opacity for a layer surface: 1.0 for every surface except the greeter, which ramps 0 -> 1 over FADE from
--/// the first frame it is rendered in. Records the fade end so the compositor keeps redrawing until then.
--pub fn layer_alpha(layer: &LayerSurface) -> f32 {
--    if layer.namespace() != GREETER_NAMESPACE {
--        return 1.0;
++
 +impl Anim {
 +    fn new(progress: f32) -> Mutex<Anim> {
 +        Mutex::new(Anim { progress, last: Instant::now() })
-     }
--    let start = with_states(layer.wl_surface(), |states| {
++    }
 +}
 +
 +struct FadeIn(Mutex<Anim>);
@@ -588,25 +626,66 @@ index 546eb6d..68d9b61 100644
 +    1.0 - (1.0 - t).powi(3)
 +}
 +
-+/// How to draw a layer surface this frame: opacity and a vertical offset in logical pixels.
++/// Fast start, goes past 1.0 then settles on 1.0 (criterion 11, the "bounce" of macOS bars). `c` is the usual
++/// back-easing constant; c = 0 is exactly ease_out, c = 1.70158 goes about 10 % past.
++fn ease_out_back(t: f32, c: f32) -> f32 {
++    let u = t - 1.0;
++    1.0 + (c + 1.0) * u.powi(3) + c * u.powi(2)
++}
++
++/// Largest amount ease_out_back(_, c) goes past 1.0, in percent (sampled; enough for a pixel offset).
++fn overshoot_pct(c: f32) -> f32 {
++    (0..=200).map(|i| ease_out_back(i as f32 / 200.0, c)).fold(1.0, f32::max) * 100.0 - 100.0
++}
+ 
+-struct FadeStart(Instant);
++/// The ease_out_back constant that goes `pct` percent past 1.0 (bisection on overshoot_pct, which grows with c).
++/// WHY a percentage in transitions.conf and not the constant: "10 % of the slide" can be checked on a clip, the
++/// constant cannot.
++fn back_constant(pct: f32) -> f32 {
++    if pct <= 0.0 {
++        return 0.0;
++    }
++    let (mut lo, mut hi) = (0.0_f32, 10.0_f32);
++    for _ in 0..30 {
++        let mid = (lo + hi) / 2.0;
++        if overshoot_pct(mid) < pct {
++            lo = mid;
++        } else {
++            hi = mid;
++        }
++    }
++    (lo + hi) / 2.0
++}
+ 
+-/// Opacity for a layer surface: 1.0 for every surface except the greeter, which ramps 0 -> 1 over FADE from
+-/// the first frame it is rendered in. Records the fade end so the compositor keeps redrawing until then.
+-pub fn layer_alpha(layer: &LayerSurface) -> f32 {
+-    if layer.namespace() != GREETER_NAMESPACE {
+-        return 1.0;
++/// How to draw a layer surface this frame: opacity, a vertical offset in logical pixels, and a scale about the
++/// surface's centre.
 +/// - The greeter fades in over the boot backdrop on its first frames (Tunables::fade_in). When it drops its keyboard
 +///   interactivity to None, which the patched cosmic-greeter does once greetd has started the session, it fades
-+///   out over the wallpaper (Tunables::fade_out) before it exits.
++///   out over the wallpaper (Tunables::fade_out) and shrinks to Tunables::greeter_out_scale before it exits.
 +/// - In the user's compositor, the Panel and Dock containers slide in from their edge on their first frames
-+///   (Tunables::slide), if they show up within SLIDE_WINDOW of the compositor's start.
-+/// - Every other surface: (1.0, 0), unchanged.
-+pub fn layer_motion(layer: &LayerSurface) -> (f32, i32) {
++///   (Tunables::slide), going slightly past their place (Tunables::slide_back), if they show up within
++///   SLIDE_WINDOW of the compositor's start.
++/// - Every other surface: (1.0, 0, 1.0), unchanged.
++pub fn layer_motion(layer: &LayerSurface) -> (f32, i32, f32) {
 +    let namespace = layer.namespace();
 +    if namespace == GREETER_NAMESPACE {
-+        return (greeter_alpha(layer), 0);
-+    }
++        let (alpha, scale) = greeter_motion(layer);
++        return (alpha, 0, scale);
+     }
+-    let start = with_states(layer.wl_surface(), |states| {
 +    if is_greeter_compositor() || !SLIDE_NAMESPACES.contains(&namespace) {
-+        return (1.0, 0);
++        return (1.0, 0, 1.0);
 +    }
 +    let late = STARTED.get_or_init(Instant::now).elapsed() > SLIDE_WINDOW;
 +    // Hidden until the container's content is drawn, then slide (SettleState::update).
 +    if !late && !content_ready(layer, namespace, PANEL_MIN_COMMITS) {
-+        return (0.0, 0);
++        return (0.0, 0, 1.0);
 +    }
 +    // Wait slide_wait (default DEFAULT_SLIDE_WAIT) after the content is ready before sliding.
 +    // BUG: P50 run 22 started the slide as soon as the bars were drawn: on time in 8 of 17 vblanks, frames of 10 to
@@ -621,7 +700,7 @@ index 546eb6d..68d9b61 100644
 +        });
 +        if waited.is_some_and(|w| w < tun().slide_wait) {
 +            *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + Duration::from_millis(100));
-+            return (0.0, 0);
++            return (0.0, 0, 1.0);
 +        }
 +    }
 +    // Count the container's commits while it slides: applets still drawing are a cost of these frames.
@@ -637,7 +716,9 @@ index 546eb6d..68d9b61 100644
 -    let Some(start) = start else { return 1.0 };
 -    let elapsed = start.elapsed();
 -    if elapsed >= FADE {
-+    let Some(progress) = progress else { return (1.0, 0) };
+-        if !GREETER_SHOWN.swap(true, Ordering::Relaxed) {
+-            dlog("greeter fade done");
++    let Some(progress) = progress else { return (1.0, 0, 1.0) };
 +    let finished = with_states(layer.wl_surface(), |states| {
 +        states.data_map.insert_if_missing_threadsafe(|| SlideCommits(Mutex::new((commit, 0, false))));
 +        let counts = states.data_map.get::<SlideCommits>()?;
@@ -649,14 +730,15 @@ index 546eb6d..68d9b61 100644
 +        if progress >= 1.0 && !c.2 {
 +            c.2 = true;
 +            return Some(c.1);
-+        }
+         }
+-        return 1.0;
 +        None
 +    });
 +    if let Some(commits) = finished {
 +        dlog(&format!("slide {namespace} done, {commits} commits during the slide"));
 +    }
 +    if progress >= 1.0 {
-+        return (1.0, 0);
++        return (1.0, 0, 1.0);
 +    }
 +    // BUG: P50 runs 18 and 19 and QEMU logged y=0 on every frame for both Panel and Dock: the distance taken from
 +    // the anchor and geometry() was 0, so they only faded. FIX: the direction comes from the namespace (Panel
@@ -678,12 +760,19 @@ index 546eb6d..68d9b61 100644
 +            "slide {namespace}: anchor {:?}, geometry {geometry:?}, bbox {bbox:?}, size {:?}, distance {height}",
 +            cached.anchor, cached.size
 +        ));
-+    }
+     }
+-    let end = start + FADE;
+-    let mut guard = FADE_END.lock().unwrap();
+-    if guard.is_none_or(|e| e < end) {
+-        if guard.is_none() {
+-            dlog("greeter fade start");
 +    let distance = if namespace == "Panel" { -height } else { height };
-+    let eased = ease_out(progress);
-+    let offset = ((1.0 - eased) * distance as f32).round() as i32;
++    // Criterion 11: the position goes past its place and settles (ease_out_back); the opacity does not, it
++    // keeps ease_out, since an alpha over 1.0 means nothing.
++    let moved = ease_out_back(progress, tun().slide_back);
++    let offset = ((1.0 - moved) * distance as f32).round() as i32;
 +    dlog_frame(&format!("slide {namespace}"), progress, &format!(" y={offset}"));
-+    (eased, offset)
++    (ease_out(progress), offset, 1.0)
 +}
 +
 +/// Greeter commits seen so far, to start the fade-in only once the greeter has drawn its content.
@@ -718,7 +807,8 @@ index 546eb6d..68d9b61 100644
 +    fn update(&mut self, label: &str, min_commits: u32, commit: Option<CommitCounter>) -> bool {
 +        if self.ready {
 +            return true;
-+        }
+         }
+-        *guard = Some(end);
 +        let now = Instant::now();
 +        if commit.is_some() && commit != self.last_commit {
 +            self.commits += 1;
@@ -737,9 +827,11 @@ index 546eb6d..68d9b61 100644
 +            ));
 +        }
 +        self.ready
-+    }
-+}
-+
+     }
+-    elapsed.as_secs_f32() / FADE.as_secs_f32()
+ }
+ 
+-/// Set once the greeter is fully shown; ends the boot phase below.
 +/// Whether `layer` has drawn its content (see SettleState::update); keeps frames coming while it has not, so
 +/// the quiet time is noticed without a new commit.
 +fn content_ready(layer: &LayerSurface, label: &str, min_commits: u32) -> bool {
@@ -767,11 +859,12 @@ index 546eb6d..68d9b61 100644
 +    ready
 +}
 +
-+fn greeter_alpha(layer: &LayerSurface) -> f32 {
++/// Opacity and scale of the greeter this frame (layer_motion).
++fn greeter_motion(layer: &LayerSurface) -> (f32, f32) {
 +    let leaving = layer.cached_state().keyboard_interactivity == KeyboardInteractivity::None;
 +    let ready = content_ready(layer, "greeter", GREETER_MIN_COMMITS);
 +    if !ready && !leaving {
-+        return 0.0;
++        return (0.0, 1.0);
 +    }
 +    let (fade_in, fade_out) = with_states(layer.wl_surface(), |states| {
 +        states.data_map.insert_if_missing_threadsafe(|| FadeIn(Anim::new(0.0)));
@@ -792,28 +885,20 @@ index 546eb6d..68d9b61 100644
 +        dlog_frame("greeter out", out, "");
 +        // Slow at both ends. P50 run 14 used ease_out over 350 ms: most of the change fell in the first 150 ms
 +        // and the fade read as a cut on the clip.
-+        return 1.0 - ease_in_out(out);
++        // Criterion 12: shrink on the same curve as the fade, so the box recedes while it disappears.
++        let eased = ease_in_out(out);
++        return (1.0 - eased, 1.0 - (1.0 - tun().greeter_out_scale) * eased);
 +    }
 +    if fade_in >= 1.0 {
-         if !GREETER_SHOWN.swap(true, Ordering::Relaxed) {
-             dlog("greeter fade done");
-         }
-         return 1.0;
-     }
--    let end = start + FADE;
--    let mut guard = FADE_END.lock().unwrap();
--    if guard.is_none_or(|e| e < end) {
--        if guard.is_none() {
--            dlog("greeter fade start");
--        }
--        *guard = Some(end);
--    }
--    elapsed.as_secs_f32() / FADE.as_secs_f32()
++        if !GREETER_SHOWN.swap(true, Ordering::Relaxed) {
++            dlog("greeter fade done");
++        }
++        return (1.0, 1.0);
++    }
 +    dlog_frame("greeter in", fade_in, "");
-+    ease_in_out(fade_in)
- }
- 
--/// Set once the greeter is fully shown; ends the boot phase below.
++    (ease_in_out(fade_in), 1.0)
++}
++
 +/// Set once the greeter is fully shown; ends the boot phase below and switches the greeter compositor's
 +/// backdrop from the splash frame to the wallpaper.
  static GREETER_SHOWN: AtomicBool = AtomicBool::new(false);
@@ -973,7 +1058,7 @@ index 546eb6d..68d9b61 100644
      }
  }
  
-@@ -145,6 +803,8 @@ fn dlog_change(msg: String) {
+@@ -145,6 +861,8 @@ fn dlog_change(msg: String) {
  struct Backdrop {
      /// Output mode the backdrop was loaded for.
      key: (i32, i32),
@@ -982,7 +1067,7 @@ index 546eb6d..68d9b61 100644
      context: ContextId<GlesTexture>,
      /// Texture and its pixel size (the wallpaper need not match the output).
      texture: Option<(GlesTexture, (i32, i32))>,
-@@ -209,6 +869,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
+@@ -209,6 +927,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
      Some((rgba, (info.width as i32, info.height as i32)))
  }
  
@@ -1020,7 +1105,7 @@ index 546eb6d..68d9b61 100644
  #[repr(C)]
  struct DrmModeCloseFb {
      fb_id: u32,
-@@ -218,8 +909,9 @@ struct DrmModeCloseFb {
+@@ -218,8 +967,9 @@ struct DrmModeCloseFb {
  /// DRM_IOCTL_MODE_CLOSEFB = DRM_IOWR(0xD0, struct drm_mode_closefb) (include/uapi/drm/drm.h, Linux 6.8+).
  const CLOSEFB: rustix::ioctl::Opcode = rustix::ioctl::opcode::read_write::<DrmModeCloseFb>(b'd', 0xD0);
  
@@ -1032,7 +1117,7 @@ index 546eb6d..68d9b61 100644
  /// BUG: on exit the framebuffers were removed (RMFB when smithay drops them, and again when the fd closes), and
  /// the kernel disables a plane whose framebuffer is removed, so the screen went black from the greeter's exit
  /// to the user compositor's first frame (P50 run 12: 17.632 s to 19.151 s, "Disabling [PLANE:33:plane 1A]
-@@ -236,6 +928,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
+@@ -236,6 +986,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
      if !is_greeter_compositor() {
          return 0;
      }
@@ -1044,7 +1129,7 @@ index 546eb6d..68d9b61 100644
      let mut closed = 0;
      for crtc in crtcs {
          let Some(fb) = device.get_crtc(crtc).ok().and_then(|info| info.framebuffer()) else {
-@@ -286,6 +983,7 @@ pub fn backdrop_element_sized(
+@@ -286,6 +1041,7 @@ pub fn backdrop_element_sized(
      key: (i32, i32),
  ) -> Option<TextureRenderElement<GlesTexture>> {
      let context = renderer.context_id();
@@ -1052,7 +1137,7 @@ index 546eb6d..68d9b61 100644
      let (texture, tex_size) = BACKDROP.with(|cell| {
          let mut cache = cell.borrow_mut();
          // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
-@@ -293,11 +991,14 @@ pub fn backdrop_element_sized(
+@@ -293,11 +1049,14 @@ pub fn backdrop_element_sized(
          if let Some(b) = cache.as_ref().filter(|b| {
              b.key == key
                  && b.context == context
@@ -1068,7 +1153,7 @@ index 546eb6d..68d9b61 100644
              let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
              let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba, key));
              (path, image)
-@@ -324,6 +1025,7 @@ pub fn backdrop_element_sized(
+@@ -324,6 +1083,7 @@ pub fn backdrop_element_sized(
          };
          *cache = Some(Backdrop {
              key,
