@@ -50,9 +50,10 @@ mon "$keys" "sendkey ret"
 sleep 30
 # Log out the way cosmic-osd ends a session (SIGTERM to cosmic-session, which stops cosmic-comp with SIGTERM),
 # to check the fade to black in the session log.
-# TERM_TARGET=comp: print the signal masks of the session compositor's threads and send SIGTERM to it directly.
+# TERM_TARGET=comp: print the signal masks of the session compositor's threads and send it SIGTERM then SIGHUP, as
+# systemd does to a session scope at power off.
 if [ "${TERM_TARGET:-session}" = comp ]; then
-    "${SSH[@]}" 'p=$(pgrep -u ochna -x cosmic-comp | head -1); echo "cosmic-comp pid $p"; for t in /proc/$p/task/*; do echo "$(cat $t/comm) $(grep SigBlk $t/status)"; done | sort | uniq -c; kill -TERM $p; sleep 1; ps -p $p >/dev/null && echo "still running 1 s after SIGTERM" || echo "exited within 1 s"; sleep 3'
+    "${SSH[@]}" 'p=$(pgrep -u ochna -x cosmic-comp | head -1); echo "cosmic-comp pid $p"; for t in /proc/$p/task/*; do echo "$(cat $t/comm) $(grep SigBlk $t/status)"; done | sort | uniq -c; kill -TERM $p; kill -HUP $p; sleep 1; ps -p $p >/dev/null && echo "still running 1 s after SIGTERM" || echo "exited within 1 s"; sleep 3'
 else
     "${SSH[@]}" 'pkill -TERM -x -u ochna cosmic-session; sleep 4; journalctl -b --no-pager -o short-monotonic | grep -E "cancelled|EXITING|cosmic-comp|Failed to stop|Failed to kill|SIGTERM|SIGKILL|Killing|scope|Removed session|greetd" | grep -v "Failed to create watcher" | tail -25'
 fi

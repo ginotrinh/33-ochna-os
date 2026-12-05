@@ -125,7 +125,7 @@ index 55d23ce..9f1fd67 100644
                      &mut |elem| {
                          elements.extend(
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 546eb6d..80a668c 100644
+index 546eb6d..b6e370a 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -10,10 +10,13 @@
@@ -153,7 +153,7 @@ index 546eb6d..80a668c 100644
              gles::GlesTexture,
              glow::GlowRenderer,
          },
-@@ -38,92 +42,535 @@ use smithay::{
+@@ -38,92 +42,547 @@ use smithay::{
      desktop::LayerSurface,
      output::Output,
      utils::{Logical, Rectangle, Size, Transform},
@@ -221,7 +221,9 @@ index 546eb6d..80a668c 100644
 +}
 +
 +/// On SIGTERM or SIGHUP: start the fade to black on every output, then stop the compositor after CLOSE_STOP. A
-+/// second signal stops it at once.
++/// second SIGTERM stops it at once; a SIGHUP during the fade is ignored.
++/// BUG: P50 run 18, power off: systemd sent SIGTERM and 4 ms later SIGHUP to the session scope; the SIGHUP was
++/// taken as "again, stop now" and the screen cut to black (32.23 s).
 +/// WHY in the compositor: log out, restart and power off all end with the compositor being stopped, and only
 +/// the compositor can draw on the screen then.
 +pub fn watch_terminate(
@@ -240,16 +242,26 @@ index 546eb6d..80a668c 100644
 +        let mut buf = [0u8; 16];
 +        // SAFETY: the file stays owned by the source; we only read from it.
 +        let read = unsafe { file.get_mut() }.read(&mut buf).unwrap_or(0);
-+        let name = match buf.first().copied().map(libc::c_int::from) {
-+            Some(libc::SIGTERM) if read > 0 => "SIGTERM",
-+            Some(libc::SIGHUP) if read > 0 => "SIGHUP",
-+            _ => return Ok(PostAction::Continue),
-+        };
-+        if CLOSING.set(Instant::now()).is_err() {
-+            dlog(&format!("{name} again, stopping now"));
-+            state.common.should_stop = true;
-+            return Ok(PostAction::Continue);
++        // One byte per signal; two signals can arrive before this runs (run 18: SIGTERM, SIGHUP 4 ms apart).
++        let mut start = None;
++        for &byte in &buf[..read] {
++            let name = match libc::c_int::from(byte) {
++                libc::SIGTERM => "SIGTERM",
++                libc::SIGHUP => "SIGHUP",
++                _ => continue,
++            };
++            if CLOSING.get().is_none() && start.is_none() {
++                start = Some(name);
++            } else if name == "SIGTERM" {
++                dlog("SIGTERM again, stopping now");
++                state.common.should_stop = true;
++                return Ok(PostAction::Continue);
++            } else {
++                dlog(&format!("{name} during the fade, ignored"));
++            }
 +        }
++        let Some(name) = start else { return Ok(PostAction::Continue) };
++        let _ = CLOSING.set(Instant::now());
 +        dlog(&format!("{name}, fade to black"));
 +        *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + CLOSE_STOP);
 +        let outputs = state.common.shell.read().outputs().cloned().collect::<Vec<_>>();
@@ -724,7 +736,7 @@ index 546eb6d..80a668c 100644
      }
  }
  
-@@ -145,6 +592,8 @@ fn dlog_change(msg: String) {
+@@ -145,6 +604,8 @@ fn dlog_change(msg: String) {
  struct Backdrop {
      /// Output mode the backdrop was loaded for.
      key: (i32, i32),
@@ -733,7 +745,7 @@ index 546eb6d..80a668c 100644
      context: ContextId<GlesTexture>,
      /// Texture and its pixel size (the wallpaper need not match the output).
      texture: Option<(GlesTexture, (i32, i32))>,
-@@ -209,6 +658,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
+@@ -209,6 +670,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
      Some((rgba, (info.width as i32, info.height as i32)))
  }
  
@@ -771,7 +783,7 @@ index 546eb6d..80a668c 100644
  #[repr(C)]
  struct DrmModeCloseFb {
      fb_id: u32,
-@@ -218,8 +698,9 @@ struct DrmModeCloseFb {
+@@ -218,8 +710,9 @@ struct DrmModeCloseFb {
  /// DRM_IOCTL_MODE_CLOSEFB = DRM_IOWR(0xD0, struct drm_mode_closefb) (include/uapi/drm/drm.h, Linux 6.8+).
  const CLOSEFB: rustix::ioctl::Opcode = rustix::ioctl::opcode::read_write::<DrmModeCloseFb>(b'd', 0xD0);
  
@@ -783,7 +795,7 @@ index 546eb6d..80a668c 100644
  /// BUG: on exit the framebuffers were removed (RMFB when smithay drops them, and again when the fd closes), and
  /// the kernel disables a plane whose framebuffer is removed, so the screen went black from the greeter's exit
  /// to the user compositor's first frame (P50 run 12: 17.632 s to 19.151 s, "Disabling [PLANE:33:plane 1A]
-@@ -236,6 +717,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
+@@ -236,6 +729,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
      if !is_greeter_compositor() {
          return 0;
      }
@@ -795,7 +807,7 @@ index 546eb6d..80a668c 100644
      let mut closed = 0;
      for crtc in crtcs {
          let Some(fb) = device.get_crtc(crtc).ok().and_then(|info| info.framebuffer()) else {
-@@ -286,6 +772,7 @@ pub fn backdrop_element_sized(
+@@ -286,6 +784,7 @@ pub fn backdrop_element_sized(
      key: (i32, i32),
  ) -> Option<TextureRenderElement<GlesTexture>> {
      let context = renderer.context_id();
@@ -803,7 +815,7 @@ index 546eb6d..80a668c 100644
      let (texture, tex_size) = BACKDROP.with(|cell| {
          let mut cache = cell.borrow_mut();
          // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
-@@ -293,11 +780,14 @@ pub fn backdrop_element_sized(
+@@ -293,11 +792,14 @@ pub fn backdrop_element_sized(
          if let Some(b) = cache.as_ref().filter(|b| {
              b.key == key
                  && b.context == context
@@ -819,7 +831,7 @@ index 546eb6d..80a668c 100644
              let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
              let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba, key));
              (path, image)
-@@ -324,6 +814,7 @@ pub fn backdrop_element_sized(
+@@ -324,6 +826,7 @@ pub fn backdrop_element_sized(
          };
          *cache = Some(Backdrop {
              key,
