@@ -47,7 +47,7 @@ time.sleep(1); s.close()" "$SOCK"; }
 for _ in $(seq 1 60); do "${SSH[@]}" true 2>/dev/null && break; sleep 3; done
 "${SSH[@]}" true || { echo "anim-test: no SSH" >&2; exit 1; }
 "${SCP[@]}" "$(bin cosmic-comp)" "$(bin cosmic-greeter)" "$(bin cosmic-session)" root@127.0.0.1:/tmp/
-"${SSH[@]}" "systemctl stop cosmic-greeter; install -m 0755 /tmp/cosmic-comp /usr/bin/cosmic-comp && install -m 0755 /tmp/cosmic-greeter /usr/bin/cosmic-greeter && install -m 0755 /tmp/cosmic-session /usr/bin/cosmic-session && rm -f /var/lib/cosmic-greeter/ochna-comp.log && useradd -m -s /bin/bash -G video,audio,render ochna && echo 'ochna:$PW' | chpasswd && systemctl start cosmic-greeter && echo installed"
+"${SSH[@]}" "systemctl stop cosmic-greeter; install -m 0755 /tmp/cosmic-comp /usr/bin/cosmic-comp && install -m 0755 /tmp/cosmic-greeter /usr/bin/cosmic-greeter && install -m 0755 /tmp/cosmic-session /usr/bin/cosmic-session && rm -f /var/lib/cosmic-greeter/ochna-comp.log && mkdir -p /etc/ochna && echo 'trace = on' >> /etc/ochna/transitions.conf && useradd -m -s /bin/bash -G video,audio,render ochna && echo 'ochna:$PW' | chpasswd && systemctl start cosmic-greeter && echo installed"
 sleep 25
 login() {
     keys="$(python3 -c "

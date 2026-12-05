@@ -15,7 +15,7 @@ set -eu
 MARK="ochna-replay ###"
 CONF=/etc/ochna/transitions.conf
 # Keys cosmic-comp reads (render/ochna.rs, tun()); a typo would otherwise be ignored without a word.
-KEYS="greeter_fade_in_ms greeter_fade_out_ms greeter_out_scale_pct slide_ms panel_slide_px dock_slide_px slide_overshoot_pct close_fade_ms blur_during_fade slide_wait_ms"
+KEYS="greeter_fade_in_ms greeter_fade_out_ms greeter_out_scale_pct slide_ms panel_slide_px dock_slide_px slide_overshoot_pct close_fade_ms blur_during_fade slide_wait_ms trace"
 LOGS="/var/lib/cosmic-greeter/ochna-comp.log /home/*/ochna-comp.log"
 case "${1:-run}" in
 run)

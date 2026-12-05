@@ -189,10 +189,10 @@ index 55d23ce..faec052 100644
                      &mut |elem| {
                          elements.extend(
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 546eb6d..5290f93 100644
+index 546eb6d..2a64114 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
-@@ -10,10 +10,13 @@
+@@ -10,17 +10,20 @@
  // - Session backdrop: in the user's compositor, the user's wallpaper (PNG, from the cosmic-bg setting, else the
  //   ochna-aero default) is the bottom layer. BUG it fixes: about 0.5 s of CLEAR_COLOR between the greeter and
  //   the desktop (P50 run 10) until cosmic-bg mapped the same wallpaper.
@@ -209,6 +209,14 @@ index 546eb6d..5290f93 100644
  
  use std::{
      cell::RefCell,
+     path::PathBuf,
+     sync::{
+         Mutex, OnceLock,
+-        atomic::{AtomicBool, AtomicUsize, Ordering},
++        atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering},
+     },
+     time::{Duration, Instant},
+ };
 @@ -31,6 +34,7 @@ use smithay::{
          renderer::{
              ContextId, ImportMem, Renderer,
@@ -217,7 +225,7 @@ index 546eb6d..5290f93 100644
              gles::GlesTexture,
              glow::GlowRenderer,
          },
-@@ -38,92 +42,804 @@ use smithay::{
+@@ -38,92 +42,855 @@ use smithay::{
      desktop::LayerSurface,
      output::Output,
      utils::{Logical, Rectangle, Size, Transform},
@@ -398,7 +406,14 @@ index 546eb6d..5290f93 100644
 +    if !FROM_BLACK.load(Ordering::Relaxed) {
 +        return None;
 +    }
-+    let progress = advance(OPENING.get_or_init(|| Anim::new(0.0)), fade, true);
++    let anim = OPENING.get_or_init(|| Anim::new(0.0));
++    // OCHNA-D6: P50 run 27, the frame that uploads the 4K backdrop (about 70 ms) was the second frame of the
++    // fade. A frame that loaded a texture holds the fade where it is, so the fade starts once the upload is done.
++    if BACKDROP_LOADED.load(Ordering::Relaxed) & HOLD_OPEN != 0 {
++        BACKDROP_LOADED.fetch_and(!HOLD_OPEN, Ordering::Relaxed);
++        anim.lock().unwrap().last = Instant::now();
++    }
++    let progress = advance(anim, fade, true);
 +    if progress >= 1.0 {
 +        return None;
 +    }
@@ -596,11 +611,17 @@ index 546eb6d..5290f93 100644
 +        Mutex::new(Anim { progress, last: Instant::now() })
 +    }
 +}
-+
+ 
+-struct FadeStart(Instant);
 +struct FadeIn(Mutex<Anim>);
 +struct FadeOut(Mutex<Anim>);
 +struct Slide(Mutex<Anim>);
-+
+ 
+-/// Opacity for a layer surface: 1.0 for every surface except the greeter, which ramps 0 -> 1 over FADE from
+-/// the first frame it is rendered in. Records the fade end so the compositor keeps redrawing until then.
+-pub fn layer_alpha(layer: &LayerSurface) -> f32 {
+-    if layer.namespace() != GREETER_NAMESPACE {
+-        return 1.0;
 +/// Advance `anim` by the time since its previous frame, capped at MAX_STEP when `capped`, and return the new
 +/// progress. While it is below 1.0, asks the compositor to keep redrawing for a little longer than one frame.
 +fn advance(anim: &Mutex<Anim>, duration: Duration, capped: bool) -> f32 {
@@ -612,7 +633,8 @@ index 546eb6d..5290f93 100644
 +    a.progress = (a.progress + step.as_secs_f32() / duration.as_secs_f32()).min(1.0);
 +    if a.progress < 1.0 {
 +        *ACTIVE_UNTIL.lock().unwrap() = Some(now + Duration::from_millis(100));
-+    }
+     }
+-    let start = with_states(layer.wl_surface(), |states| {
 +    a.progress
 +}
 +
@@ -637,8 +659,7 @@ index 546eb6d..5290f93 100644
 +fn overshoot_pct(c: f32) -> f32 {
 +    (0..=200).map(|i| ease_out_back(i as f32 / 200.0, c)).fold(1.0, f32::max) * 100.0 - 100.0
 +}
- 
--struct FadeStart(Instant);
++
 +/// The ease_out_back constant that goes `pct` percent past 1.0 (bisection on overshoot_pct, which grows with c).
 +/// WHY a percentage in transitions.conf and not the constant: "10 % of the slide" can be checked on a clip, the
 +/// constant cannot.
@@ -657,12 +678,7 @@ index 546eb6d..5290f93 100644
 +    }
 +    (lo + hi) / 2.0
 +}
- 
--/// Opacity for a layer surface: 1.0 for every surface except the greeter, which ramps 0 -> 1 over FADE from
--/// the first frame it is rendered in. Records the fade end so the compositor keeps redrawing until then.
--pub fn layer_alpha(layer: &LayerSurface) -> f32 {
--    if layer.namespace() != GREETER_NAMESPACE {
--        return 1.0;
++
 +/// How to draw a layer surface this frame: opacity, a vertical offset in logical pixels, and a scale about the
 +/// surface's centre.
 +/// - The greeter fades in over the boot backdrop on its first frames (Tunables::fade_in). When it drops its keyboard
@@ -677,8 +693,7 @@ index 546eb6d..5290f93 100644
 +    if namespace == GREETER_NAMESPACE {
 +        let (alpha, scale) = greeter_motion(layer);
 +        return (alpha, 0, scale);
-     }
--    let start = with_states(layer.wl_surface(), |states| {
++    }
 +    if is_greeter_compositor() || !SLIDE_NAMESPACES.contains(&namespace) {
 +        return (1.0, 0, 1.0);
 +    }
@@ -730,8 +745,7 @@ index 546eb6d..5290f93 100644
 +        if progress >= 1.0 && !c.2 {
 +            c.2 = true;
 +            return Some(c.1);
-         }
--        return 1.0;
++        }
 +        None
 +    });
 +    if let Some(commits) = finished {
@@ -760,12 +774,7 @@ index 546eb6d..5290f93 100644
 +            "slide {namespace}: anchor {:?}, geometry {geometry:?}, bbox {bbox:?}, size {:?}, distance {height}",
 +            cached.anchor, cached.size
 +        ));
-     }
--    let end = start + FADE;
--    let mut guard = FADE_END.lock().unwrap();
--    if guard.is_none_or(|e| e < end) {
--        if guard.is_none() {
--            dlog("greeter fade start");
++    }
 +    let distance = if namespace == "Panel" { -height } else { height };
 +    // Criterion 11: the position goes past its place and settles (ease_out_back); the opacity does not, it
 +    // keeps ease_out, since an alpha over 1.0 means nothing.
@@ -808,7 +817,7 @@ index 546eb6d..5290f93 100644
 +        if self.ready {
 +            return true;
          }
--        *guard = Some(end);
+-        return 1.0;
 +        let now = Instant::now();
 +        if commit.is_some() && commit != self.last_commit {
 +            self.commits += 1;
@@ -827,11 +836,9 @@ index 546eb6d..5290f93 100644
 +            ));
 +        }
 +        self.ready
-     }
--    elapsed.as_secs_f32() / FADE.as_secs_f32()
- }
- 
--/// Set once the greeter is fully shown; ends the boot phase below.
++    }
++}
++
 +/// Whether `layer` has drawn its content (see SettleState::update); keeps frames coming while it has not, so
 +/// the quiet time is noticed without a new commit.
 +fn content_ready(layer: &LayerSurface, label: &str, min_commits: u32) -> bool {
@@ -855,7 +862,12 @@ index 546eb6d..5290f93 100644
 +    });
 +    if !ready {
 +        *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + Duration::from_millis(100));
-+    }
+     }
+-    let end = start + FADE;
+-    let mut guard = FADE_END.lock().unwrap();
+-    if guard.is_none_or(|e| e < end) {
+-        if guard.is_none() {
+-            dlog("greeter fade start");
 +    ready
 +}
 +
@@ -892,13 +904,16 @@ index 546eb6d..5290f93 100644
 +    if fade_in >= 1.0 {
 +        if !GREETER_SHOWN.swap(true, Ordering::Relaxed) {
 +            dlog("greeter fade done");
-+        }
+         }
+-        *guard = Some(end);
 +        return (1.0, 1.0);
-+    }
+     }
+-    elapsed.as_secs_f32() / FADE.as_secs_f32()
 +    dlog_frame("greeter in", fade_in, "");
 +    (ease_in_out(fade_in), 1.0)
-+}
-+
+ }
+ 
+-/// Set once the greeter is fully shown; ends the boot phase below.
 +/// Set once the greeter is fully shown; ends the boot phase below and switches the greeter compositor's
 +/// backdrop from the splash frame to the wallpaper.
  static GREETER_SHOWN: AtomicBool = AtomicBool::new(false);
@@ -933,6 +948,20 @@ index 546eb6d..5290f93 100644
 +static LAST_ANIMATION: Mutex<String> = Mutex::new(String::new());
 +static RENDER_LINES: AtomicUsize = AtomicUsize::new(0);
 +
++/// OCHNA-D6: set by backdrop_element_sized when it uploads a texture this frame, one bit per reader.
++/// BUG: P50 runs 24 to 27 counted two 70 ms texture uploads as frames of the fades (SPEC phase 6 round 3
++/// criterion 9): the fade-in from black's second frame, and the switch from the splash frame to the wallpaper
++/// right after the greeter fade-in ended, while the picture was still. FIX: log_render_time and log_flip tag
++/// that frame and the flip after it "backdrop load", and overlay_alpha holds the fade-in from black on it.
++static BACKDROP_LOADED: AtomicU8 = AtomicU8::new(0);
++const TAG_RENDER: u8 = 1;
++const TAG_FLIP: u8 = 2;
++const HOLD_OPEN: u8 = 4;
++/// Animation tag of the previous logged flip: the first flip of an animation is logged as "before <animation>".
++/// BUG: P50 run 27 logged "flip greeter in +8" and "flip slide Panel +24": the first flip of an effect counts
++/// the vblanks since the last frame before the effect, when nothing was drawn.
++static LAST_FLIP_TAG: Mutex<String> = Mutex::new(String::new());
++
 +/// Log how long one frame took to render and submit (KmsSurface::redraw), while an animation runs: at most 300
 +/// lines. Measures the frame itself, not the gap between two frames, to tell a slow frame from a late one.
 +/// ponytail: debug aid for the P50 runs, like dlog(); upgrade path: remove once the transitions are settled.
@@ -943,7 +972,10 @@ index 546eb6d..5290f93 100644
 +        .is_some_and(|until| Instant::now() < until);
 +    // Skip redraws that rendered nothing (QEMU: hundreds of 0.1 ms calls in the greeter's boot phase used up
 +    // the cap) and frames before any animation step was logged.
-+    let animation = LAST_ANIMATION.lock().unwrap().clone();
++    let mut animation = LAST_ANIMATION.lock().unwrap().clone();
++    if BACKDROP_LOADED.fetch_and(!TAG_RENDER, Ordering::Relaxed) & TAG_RENDER != 0 {
++        animation = "backdrop load".to_string();
++    }
 +    if !animating || animation.is_empty() || took < Duration::from_micros(500) {
 +        return;
 +    }
@@ -964,9 +996,16 @@ index 546eb6d..5290f93 100644
 +        .lock()
 +        .unwrap()
 +        .is_some_and(|until| Instant::now() < until);
-+    let animation = LAST_ANIMATION.lock().unwrap().clone();
++    let mut animation = LAST_ANIMATION.lock().unwrap().clone();
 +    if !animating || animation.is_empty() || previous == 0 || sequence == 0 {
 +        return;
++    }
++    let loaded = BACKDROP_LOADED.fetch_and(!TAG_FLIP, Ordering::Relaxed) & TAG_FLIP != 0;
++    let first = std::mem::replace(&mut *LAST_FLIP_TAG.lock().unwrap(), animation.clone()) != animation;
++    if loaded {
++        animation = "backdrop load".to_string();
++    } else if first {
++        animation = format!("before {animation}");
 +    }
 +    if FLIP_LINES.fetch_add(1, Ordering::Relaxed) < 300 {
 +        dlog_uncapped(&format!("flip {animation} +{}", (sequence as usize).wrapping_sub(previous)));
@@ -1033,18 +1072,37 @@ index 546eb6d..5290f93 100644
  /// Debug trace for the boot-to-desktop hand-off: appends "<uptime s> <greeter|session> <msg>" to
  /// $HOME/ochna-comp.log (the home directory survives the reboot to Ubuntu, unlike /run). At most 200 lines per
  /// process, errors ignored. The greeter compositor's own log goes to /dev/null (cosmic-greeter-start).
++/// Only when tracing() is on.
  /// ponytail: debug aid for P50 runs; upgrade path: remove once the hand-off is settled, or switch to tracing.
  fn dlog(msg: &str) {
 -    if DLOG_LINES.fetch_add(1, Ordering::Relaxed) >= 200 {
--        return;
 +    if DLOG_LINES.fetch_add(1, Ordering::Relaxed) < 200 {
 +        dlog_uncapped(msg);
-     }
++    }
++}
++
++/// OCHNA-D6: whether to write the trace: a `trace = on` line in TUNABLES_FILE (`ochna-replay set trace on`;
++/// p50-login.sh install adds it on the P50).
++/// BUG: the trace was written on every compositor start, about 1000 lines a login, appended for good to a
++/// visible file in the user's home; harmless on the test P50, not in a package (SPEC phase 6 round 3 criterion 5).
++/// WHY its own read and not tun(): tun() logs through dlog while it initialises, so reading the switch there
++/// would re-enter its OnceLock.
++fn tracing() -> bool {
++    static TRACE: OnceLock<bool> = OnceLock::new();
++    *TRACE.get_or_init(|| {
++        std::fs::read_to_string(TUNABLES_FILE).unwrap_or_default().lines().any(|line| {
++            let line = line.split('#').next().unwrap_or("");
++            line.split_once('=').is_some_and(|(k, v)| k.trim() == "trace" && v.trim() == "on")
++        })
++    })
 +}
 +
 +/// Write one dlog line: "<uptime s> <greeter|session> +<ms since compositor start> <msg>". /proc/uptime has
 +/// 10 ms resolution, too coarse for frame steps, so the millisecond counter is added.
 +fn dlog_uncapped(msg: &str) {
++    if !tracing() {
+         return;
+     }
      let uptime = std::fs::read_to_string("/proc/uptime").unwrap_or_default();
      let uptime = uptime.split_whitespace().next().unwrap_or("?");
      let who = if is_greeter_compositor() { "greeter" } else { "session" };
@@ -1058,7 +1116,7 @@ index 546eb6d..5290f93 100644
      }
  }
  
-@@ -145,6 +861,8 @@ fn dlog_change(msg: String) {
+@@ -145,6 +912,8 @@ fn dlog_change(msg: String) {
  struct Backdrop {
      /// Output mode the backdrop was loaded for.
      key: (i32, i32),
@@ -1067,7 +1125,7 @@ index 546eb6d..5290f93 100644
      context: ContextId<GlesTexture>,
      /// Texture and its pixel size (the wallpaper need not match the output).
      texture: Option<(GlesTexture, (i32, i32))>,
-@@ -209,6 +927,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
+@@ -209,6 +978,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
      Some((rgba, (info.width as i32, info.height as i32)))
  }
  
@@ -1105,7 +1163,7 @@ index 546eb6d..5290f93 100644
  #[repr(C)]
  struct DrmModeCloseFb {
      fb_id: u32,
-@@ -218,8 +967,9 @@ struct DrmModeCloseFb {
+@@ -218,8 +1018,9 @@ struct DrmModeCloseFb {
  /// DRM_IOCTL_MODE_CLOSEFB = DRM_IOWR(0xD0, struct drm_mode_closefb) (include/uapi/drm/drm.h, Linux 6.8+).
  const CLOSEFB: rustix::ioctl::Opcode = rustix::ioctl::opcode::read_write::<DrmModeCloseFb>(b'd', 0xD0);
  
@@ -1117,7 +1175,7 @@ index 546eb6d..5290f93 100644
  /// BUG: on exit the framebuffers were removed (RMFB when smithay drops them, and again when the fd closes), and
  /// the kernel disables a plane whose framebuffer is removed, so the screen went black from the greeter's exit
  /// to the user compositor's first frame (P50 run 12: 17.632 s to 19.151 s, "Disabling [PLANE:33:plane 1A]
-@@ -236,6 +986,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
+@@ -236,6 +1037,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
      if !is_greeter_compositor() {
          return 0;
      }
@@ -1129,7 +1187,7 @@ index 546eb6d..5290f93 100644
      let mut closed = 0;
      for crtc in crtcs {
          let Some(fb) = device.get_crtc(crtc).ok().and_then(|info| info.framebuffer()) else {
-@@ -286,6 +1041,7 @@ pub fn backdrop_element_sized(
+@@ -286,6 +1092,7 @@ pub fn backdrop_element_sized(
      key: (i32, i32),
  ) -> Option<TextureRenderElement<GlesTexture>> {
      let context = renderer.context_id();
@@ -1137,7 +1195,7 @@ index 546eb6d..5290f93 100644
      let (texture, tex_size) = BACKDROP.with(|cell| {
          let mut cache = cell.borrow_mut();
          // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
-@@ -293,11 +1049,14 @@ pub fn backdrop_element_sized(
+@@ -293,19 +1100,25 @@ pub fn backdrop_element_sized(
          if let Some(b) = cache.as_ref().filter(|b| {
              b.key == key
                  && b.context == context
@@ -1147,13 +1205,40 @@ index 546eb6d..5290f93 100644
              return b.texture.clone();
          }
 -        let (source, image) = if is_greeter_compositor() {
-+        let (source, image) = if let Some((path, rgba, size)) = preloaded {
-+            (path.clone(), Some((rgba.clone(), *size)))
-+        } else if is_greeter_compositor() {
-             let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
-             let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba, key));
-             (path, image)
-@@ -324,6 +1083,7 @@ pub fn backdrop_element_sized(
+-            let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
+-            let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba, key));
+-            (path, image)
+-        } else {
+-            let path = wallpaper_path();
+-            let image = read_png(&path);
+-            (path.display().to_string(), image)
+-        };
++        // OCHNA-D6: the preloaded wallpaper is borrowed, not cloned: a 4K RGBA copy is 33 MB, done inside the
++        // frame that switches the backdrop (P50 run 27: 71 ms frame).
++        let (source, image): (String, Option<(std::borrow::Cow<'_, [u8]>, (i32, i32))>) =
++            if let Some((path, rgba, size)) = preloaded {
++                (path.clone(), Some((std::borrow::Cow::Borrowed(rgba.as_slice()), *size)))
++            } else if is_greeter_compositor() {
++                let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
++                let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba.into(), key));
++                (path, image)
++            } else {
++                let path = wallpaper_path();
++                let image = read_png(&path).map(|(rgba, size)| (rgba.into(), size));
++                (path.display().to_string(), image)
++            };
+         let texture = match image {
+             None => {
+                 dlog_change(format!("backdrop {source}: nothing readable"));
+@@ -313,6 +1126,7 @@ pub fn backdrop_element_sized(
+             }
+             Some((rgba, size)) => match renderer.import_memory(&rgba, Fourcc::Abgr8888, size.into(), false) {
+                 Ok(t) => {
++                    BACKDROP_LOADED.fetch_or(TAG_RENDER | TAG_FLIP | HOLD_OPEN, Ordering::Relaxed);
+                     dlog_change(format!("backdrop {source} {}x{}: loaded in context {context:?}", size.0, size.1));
+                     Some((t, size))
+                 }
+@@ -324,6 +1138,7 @@ pub fn backdrop_element_sized(
          };
          *cache = Some(Backdrop {
              key,

@@ -70,6 +70,9 @@ install)
     install -m 0755 "$H/ochna-replay" "$MNT/usr/local/bin/ochna-replay"
     install -m 0755 "$REPO/desktop/anim-log-summary.py" "$MNT/usr/local/bin/ochna-anim-summary"
     [ -f "$MNT/etc/ochna/transitions.conf" ] || install -D -m 0644 "$H/transitions.conf" "$MNT/etc/ochna/transitions.conf"
+    # OCHNA-D6: the compositor writes ochna-comp.log only with `trace = on` (render/ochna.rs tracing()); the P50
+    # test runs need it, a packaged install does not get it.
+    grep -q '^[[:space:]]*trace[[:space:]]*=' "$MNT/etc/ochna/transitions.conf" || echo 'trace = on' >> "$MNT/etc/ochna/transitions.conf"
     ls -l "$MNT/usr/bin/cosmic-comp" "$MNT/usr/bin/cosmic-greeter" "$MNT/usr/local/bin/ochna-backdrop" "$MNT/$DROPIN"
     echo "installed; boot OchnaOS (E: add drm.debug=0x04), film from Enter to the desktop, then: sudo $0 remove" ;;
 remove)
