@@ -1,0 +1,26 @@
+#!/bin/sh
+# OCHNA-D6: replay the login transitions on OchnaOS without a reboot, then summarise the compositor trace.
+# Usage (in a terminal on OchnaOS):  ochna-replay        restart the greeter: the session fades to black, the
+#                                                      greeter fades in; log in, wait for the panel and dock
+#                                    ochna-replay show   print the summary and the checks of that replay
+# Settings: /etc/ochna/transitions.conf (read when a compositor starts, so each replay picks up an edit).
+set -eu
+LOGS="/var/lib/cosmic-greeter/ochna-comp.log /home/*/ochna-comp.log"
+case "${1:-run}" in
+run)
+    [ "$(id -u)" = 0 ] || exec sudo "$0" run
+    # Fresh trace for this replay; the session's own log is truncated, not removed, as it is open.
+    for f in $LOGS; do if [ -f "$f" ]; then : > "$f"; fi; done
+    echo "ochna-replay: restarting the greeter (this session ends); log in again, then: ochna-replay show"
+    sleep 1
+    systemctl restart cosmic-greeter ;;
+show)
+    # The greeter log lives in cosmic-greeter's home, which a normal user may not read.
+    [ "$(id -u)" = 0 ] || exec sudo "$0" show
+    # shellcheck disable=SC2086
+    python3 /usr/local/bin/ochna-anim-summary $LOGS | grep -v '^  '
+    # shellcheck disable=SC2086
+    python3 /usr/local/bin/ochna-anim-summary --check --expect-close $LOGS || true ;;
+*)
+    echo "usage: ochna-replay [run|show]" >&2; exit 2 ;;
+esac

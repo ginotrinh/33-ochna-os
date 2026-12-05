@@ -50,5 +50,79 @@ def summarise(path: str) -> None:
         print("  " + line)
 
 
-for p in sys.argv[1:]:
+SLIDE_Y = re.compile(r" slide (Panel|Dock) p=[0-9.]+ y=(-?\d+)$")
+
+
+def check(path: str, expect_close: bool) -> list[str]:
+    """Return the failed checks for one log (empty when all pass).
+
+    Greeter log: no "(timeout)"; every "greeter fade-out start" reaches "greeter out p=1.000" before its
+    "exit: CLOSEFB". Session log: Panel and Dock each start their slide away from 0 (QEMU and P50 runs 18 and 19
+    logged y=0 for every frame) and end within 3 px of 0; every "fade to black" start reaches "close p=1.000"
+    before "fade to black done, stopping" (P50 runs 18 and 19 stopped at once); with expect_close, at least one
+    fade to black and its "done" line must be there (a missing "done" is also what a hung compositor leaves).
+    """
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError as e:
+        return [f"{path}: {e}"]
+    fails = []
+    name = path.rsplit("/", 1)[-1]
+    if any("(timeout)" in line for line in lines):
+        fails.append(f"{name}: a surface hit the content-ready timeout")
+    leaving = done = False
+    closing = closed = False
+    close_starts = close_dones = 0
+    for line in lines:
+        if "greeter fade-out start" in line:
+            leaving, done = True, False
+        elif "greeter out p=1.000" in line:
+            done = True
+        elif "exit: CLOSEFB" in line and leaving:
+            if not done:
+                fails.append(f"{name}: greeter exited before its fade-out reached 1.0")
+            leaving = False
+        elif re.search(r"(SIGTERM|SIGHUP), fade to black$", line):
+            closing, closed = True, False
+            close_starts += 1
+        elif "close p=1.000" in line:
+            closed = True
+        elif "fade to black done, stopping" in line and closing:
+            close_dones += 1
+            if not closed:
+                fails.append(f"{name}: compositor stopped before the fade to black reached 1.0")
+            closing = False
+        elif "again, stopping now" in line:
+            fails.append(f"{name}: a repeated signal stopped the compositor at once")
+    if expect_close and "session" in name and (close_starts == 0 or close_dones < close_starts):
+        fails.append(f"{name}: fade to black started {close_starts} times, finished {close_dones} times")
+    ys: dict[str, list[int]] = {}
+    for line in lines:
+        if m := SLIDE_Y.search(line):
+            ys.setdefault(m.group(1), []).append(int(m.group(2)))
+    if "session" in name:
+        for bar in ("Panel", "Dock"):
+            y = ys.get(bar, [])
+            if not y:
+                fails.append(f"{name}: no {bar} slide logged")
+            elif y[0] == 0:
+                fails.append(f"{name}: {bar} slide starts at y=0, it does not move")
+            elif abs(y[-1]) > 3:
+                fails.append(f"{name}: {bar} slide ends at y={y[-1]}, not at its place")
+    return fails
+
+
+args = sys.argv[1:]
+if args and args[0] == "--check":
+    # Usage: anim-log-summary.py --check [--expect-close] <log> ...; exit 1 and print FAIL lines on failure.
+    args = args[1:]
+    expect_close = bool(args) and args[0] == "--expect-close"
+    if expect_close:
+        args = args[1:]
+    failed = [f for p in args for f in check(p, expect_close)]
+    for f in failed:
+        print("FAIL " + f)
+    print("check: " + ("FAIL" if failed else "PASS") + f" ({len(args)} logs)")
+    sys.exit(1 if failed else 0)
+for p in args:
     summarise(p)

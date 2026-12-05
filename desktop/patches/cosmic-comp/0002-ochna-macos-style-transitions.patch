@@ -125,7 +125,7 @@ index 55d23ce..9f1fd67 100644
                      &mut |elem| {
                          elements.extend(
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 546eb6d..19d66fe 100644
+index 546eb6d..6fa30c5 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -10,10 +10,13 @@
@@ -133,15 +133,15 @@ index 546eb6d..19d66fe 100644
  //   ochna-aero default) is the bottom layer. BUG it fixes: about 0.5 s of CLEAR_COLOR between the greeter and
  //   the desktop (P50 run 10) until cosmic-bg mapped the same wallpaper.
 -// - Greeter fade: the layer surface with namespace "cosmic-greeter" goes from transparent to opaque over FADE
-+// - Greeter fade: the layer surface with namespace "cosmic-greeter" goes from transparent to opaque over FADE_IN
++// - Greeter fade: the layer surface with namespace "cosmic-greeter" goes from transparent to opaque over the fade-in
  //   on its first frames. Over the greeter backdrop (same sky as the greeter wallpaper) this reads as the logo
 -//   fading out and the login box fading in. WHY in the compositor: one alpha on the whole surface, no change to
 -//   the greeter's widget tree, and the compositor already redraws while animations_going() is true.
-+//   fading out and the login box fading in. After login it fades out over FADE_OUT on top of the wallpaper, which
++//   fading out and the login box fading in. After login it fades out over the fade-out on top of the wallpaper, which
 +//   leaves the frame the user's compositor starts with. WHY in the compositor: one alpha on the whole surface, no
 +//   change to the greeter's widget tree, and the compositor already redraws while animations_going() is true.
 +// - Panel and dock: in the user's compositor, cosmic-panel's "Panel" and "Dock" slide in from their edge over
-+//   SLIDE the first time they are drawn (layer_motion).
++//   the slide time the first time they are drawn (layer_motion). Times and distances: Tunables, TUNABLES_FILE.
  
  use std::{
      cell::RefCell,
@@ -153,7 +153,7 @@ index 546eb6d..19d66fe 100644
              gles::GlesTexture,
              glow::GlowRenderer,
          },
-@@ -38,92 +42,566 @@ use smithay::{
+@@ -38,92 +42,627 @@ use smithay::{
      desktop::LayerSurface,
      output::Output,
      utils::{Logical, Rectangle, Size, Transform},
@@ -167,10 +167,7 @@ index 546eb6d..19d66fe 100644
 -/// Duration of the greeter fade-in (SPEC phase 6 round 3, criterion 2: about 400 ms, opacity only).
 -pub const FADE: Duration = Duration::from_millis(400);
 +/// Fade to black when the compositor is told to stop (SIGTERM or SIGHUP: log out, restart, power off; criterion 10).
-+const CLOSE_FADE: Duration = Duration::from_millis(400);
-+/// Stop this long after SIGTERM: the fade plus one frame. launch-pad (cosmic-session) sends SIGKILL 1 s after
-+/// SIGTERM (launch-pad 5b516ee src/process.rs:50), so the fade has to end well before that.
-+const CLOSE_STOP: Duration = Duration::from_millis(450);
++const DEFAULT_CLOSE_FADE: Duration = Duration::from_millis(400);
 +/// When SIGTERM arrived; set once.
 +static CLOSING: OnceLock<Instant> = OnceLock::new();
 +
@@ -220,12 +217,12 @@ index 546eb6d..19d66fe 100644
 +    Some(unsafe { std::os::fd::OwnedFd::from_raw_fd(fds[0]) })
 +}
 +
-+/// On SIGTERM or SIGHUP: start the fade to black on every output, then stop the compositor after CLOSE_STOP.
++/// On SIGTERM or SIGHUP: start the fade to black on every output, then stop the compositor after Tunables::close_stop.
 +/// Every further signal during the fade is ignored.
 +/// BUG: at power off more than one stop signal arrives at once. P50 run 18: SIGTERM, then SIGHUP 4 ms later
 +/// (systemd, session scope). P50 run 19: two SIGTERMs at 50.18 s (systemd and cosmic-session's stop_process).
 +/// Each time the second one was taken as "stop now" and the screen cut to black.
-+/// WHY no "second signal stops at once": the compositor stops CLOSE_STOP after the first signal anyway, and if
++/// WHY no "second signal stops at once": the compositor stops Tunables::close_stop after the first signal anyway, and if
 +/// it hangs, launch-pad (1 s cancel timeout) and systemd still send SIGKILL.
 +/// WHY in the compositor: log out, restart and power off all end with the compositor being stopped, and only
 +/// the compositor can draw on the screen then.
@@ -262,12 +259,12 @@ index 546eb6d..19d66fe 100644
 +        let Some(name) = start else { return Ok(PostAction::Continue) };
 +        let _ = CLOSING.set(Instant::now());
 +        dlog(&format!("{name}, fade to black"));
-+        *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + CLOSE_STOP);
++        *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + tun().close_stop());
 +        let outputs = state.common.shell.read().outputs().cloned().collect::<Vec<_>>();
 +        for output in &outputs {
 +            state.backend.schedule_render(output);
 +        }
-+        let _ = timer_handle.insert_source(Timer::from_duration(CLOSE_STOP), |_, _, state| {
++        let _ = timer_handle.insert_source(Timer::from_duration(tun().close_stop()), |_, _, state| {
 +            dlog("fade to black done, stopping");
 +            state.common.should_stop = true;
 +            TimeoutAction::Drop
@@ -289,7 +286,7 @@ index 546eb6d..19d66fe 100644
 +/// 0 -> 1 over CLOSE_FADE (slow at both ends). None when not closing or on a texture error.
 +pub fn closing_overlay(renderer: &mut GlowRenderer, output: &Output) -> Option<TextureRenderElement<GlesTexture>> {
 +    let started = *CLOSING.get()?;
-+    let progress = (started.elapsed().as_secs_f32() / CLOSE_FADE.as_secs_f32()).min(1.0);
++    let progress = (started.elapsed().as_secs_f32() / tun().close_fade.as_secs_f32()).min(1.0);
 +    let alpha = ease_in_out(progress);
 +    let context = renderer.context_id();
 +    let texture = BLACK.with(|cell| {
@@ -327,25 +324,89 @@ index 546eb6d..19d66fe 100644
 +}
 +
 +/// Greeter fade-in over the boot backdrop (SPEC phase 6 round 3, criterion 2).
-+const FADE_IN: Duration = Duration::from_millis(500);
++const DEFAULT_FADE_IN: Duration = Duration::from_millis(500);
 +/// Greeter fade-out after a successful login, over the wallpaper (criterion 7).
-+const FADE_OUT: Duration = Duration::from_millis(450);
++const DEFAULT_FADE_OUT: Duration = Duration::from_millis(450);
 +/// Panel and dock slide-in at the start of the user's session (criterion 8).
-+const SLIDE: Duration = Duration::from_millis(350);
++const DEFAULT_SLIDE: Duration = Duration::from_millis(350);
 +/// Panel and dock surfaces first shown later than this after the compositor started are not animated.
 +const SLIDE_WINDOW: Duration = Duration::from_secs(30);
 +/// Largest slide distance in logical pixels, in case a container surface is much taller than its bar.
 +const SLIDE_MAX: i32 = 120;
 +/// Smallest slide distance in logical pixels: about the height of the top bar and of the dock.
-+const PANEL_SLIDE_MIN: i32 = 40;
-+const DOCK_SLIDE_MIN: i32 = 72;
++const DEFAULT_PANEL_SLIDE: i32 = 40;
++const DEFAULT_DOCK_SLIDE: i32 = 72;
 +/// Marks a Panel or Dock surface whose sizes were logged.
 +struct SlideLogged;
++
++/// Animation settings, read once from TUNABLES_FILE at the first use; every missing or unreadable value keeps its
++/// default. Lets the transitions be tried on the P50 without a rebuild (SPEC phase 6 round 3, "anh review rồi
++/// chỉnh sửa nó sau"). Format: one `key = value` per line, `#` starts a comment; times in ms, distances in
++/// logical px, `blur_during_fade` is `on` or `off`.
++const TUNABLES_FILE: &str = "/etc/ochna/transitions.conf";
++
++struct Tunables {
++    fade_in: Duration,
++    fade_out: Duration,
++    slide: Duration,
++    close_fade: Duration,
++    panel_px: i32,
++    dock_px: i32,
++    blur_during_fade: bool,
++}
++
++impl Tunables {
++    /// Stop this long after the first stop signal: the fade plus one frame (about 50 ms).
++    fn close_stop(&self) -> Duration {
++        self.close_fade + Duration::from_millis(50)
++    }
++}
++
++/// The settings, loaded on the first call. Limits: greeter_fade_out_ms at most 550 (cosmic-greeter exits 600 ms
++/// after login, 0002 patch of cosmic-greeter); close_fade_ms at most 900 (launch-pad sends SIGKILL 1 s after
++/// SIGTERM); the other times 100 to 2000 ms, the distances 0 to SLIDE_MAX.
++fn tun() -> &'static Tunables {
++    static TUN: OnceLock<Tunables> = OnceLock::new();
++    TUN.get_or_init(|| {
++        let mut t = Tunables {
++            fade_in: DEFAULT_FADE_IN,
++            fade_out: DEFAULT_FADE_OUT,
++            slide: DEFAULT_SLIDE,
++            close_fade: DEFAULT_CLOSE_FADE,
++            panel_px: DEFAULT_PANEL_SLIDE,
++            dock_px: DEFAULT_DOCK_SLIDE,
++            blur_during_fade: false,
++        };
++        let text = std::fs::read_to_string(TUNABLES_FILE).unwrap_or_default();
++        for line in text.lines() {
++            let line = line.split('#').next().unwrap_or("").trim();
++            let Some((key, value)) = line.split_once('=') else { continue };
++            let (key, value) = (key.trim(), value.trim());
++            let ms = |lo: u64, hi: u64| value.parse::<u64>().ok().map(|v| Duration::from_millis(v.clamp(lo, hi)));
++            let px = || value.parse::<i32>().ok().map(|v| v.clamp(0, SLIDE_MAX));
++            match key {
++                "greeter_fade_in_ms" => t.fade_in = ms(100, 2000).unwrap_or(t.fade_in),
++                "greeter_fade_out_ms" => t.fade_out = ms(100, 550).unwrap_or(t.fade_out),
++                "slide_ms" => t.slide = ms(100, 2000).unwrap_or(t.slide),
++                "close_fade_ms" => t.close_fade = ms(100, 900).unwrap_or(t.close_fade),
++                "panel_slide_px" => t.panel_px = px().unwrap_or(t.panel_px),
++                "dock_slide_px" => t.dock_px = px().unwrap_or(t.dock_px),
++                "blur_during_fade" => t.blur_during_fade = value == "on",
++                _ => {}
++            }
++        }
++        dlog(&format!(
++            "tunables: fade in {:?}, fade out {:?}, slide {:?}, close {:?}, panel {} px, dock {} px, blur during fade {}",
++            t.fade_in, t.fade_out, t.slide, t.close_fade, t.panel_px, t.dock_px, t.blur_during_fade
++        ));
++        t
++    })
++}
 +/// Largest time step one frame may advance an animation by.
 +/// BUG: P50 run 13 logged a 430 ms greeter fade (9.67 to 10.10 s) but the 120 fps clip showed about 150 ms of
 +/// ramp: a wall-clock ramp started at the first render call jumps ahead when the first frames are slow.
 +/// FIX: each frame advances by the real time since the previous frame, capped at MAX_STEP, so a stall slows the
-+/// animation down instead of skipping part of it. 25 ms keeps every step of FADE_IN under 0.1 of alpha.
++/// animation down instead of skipping part of it. 25 ms keeps every step of the default 500 ms fade-in under 0.1 of alpha.
 +const MAX_STEP: Duration = Duration::from_millis(25);
  const GREETER_NAMESPACE: &str = "cosmic-greeter";
 +/// Layer namespaces of cosmic-panel's containers (cosmic-panel-config container_config.rs: "Panel", "Dock").
@@ -406,11 +467,11 @@ index 546eb6d..19d66fe 100644
 +}
 +
 +/// How to draw a layer surface this frame: opacity and a vertical offset in logical pixels.
-+/// - The greeter fades in over the boot backdrop on its first frames (FADE_IN). When it drops its keyboard
++/// - The greeter fades in over the boot backdrop on its first frames (Tunables::fade_in). When it drops its keyboard
 +///   interactivity to None, which the patched cosmic-greeter does once greetd has started the session, it fades
-+///   out over the wallpaper (FADE_OUT) before it exits.
++///   out over the wallpaper (Tunables::fade_out) before it exits.
 +/// - In the user's compositor, the Panel and Dock containers slide in from their edge on their first frames
-+///   (SLIDE), if they show up within SLIDE_WINDOW of the compositor's start.
++///   (Tunables::slide), if they show up within SLIDE_WINDOW of the compositor's start.
 +/// - Every other surface: (1.0, 0), unchanged.
 +pub fn layer_motion(layer: &LayerSurface) -> (f32, i32) {
 +    let namespace = layer.namespace();
@@ -424,13 +485,19 @@ index 546eb6d..19d66fe 100644
 +    // Hidden until the container's content is drawn, then slide (SettleState::update).
 +    if !late && !content_ready(layer, namespace, PANEL_MIN_COMMITS) {
 +        return (0.0, 0);
-+    }
+     }
+-    let start = with_states(layer.wl_surface(), |states| {
 +    let progress = with_states(layer.wl_surface(), |states| {
-+        states
-+            .data_map
+         states
+             .data_map
+-            .insert_if_missing_threadsafe(|| FadeStart(Instant::now()));
+-        states.data_map.get::<FadeStart>().map(|s| s.0)
 +            .insert_if_missing_threadsafe(|| Slide(Anim::new(if late { 1.0 } else { 0.0 })));
-+        states.data_map.get::<Slide>().map(|s| advance(&s.0, SLIDE, true))
-+    });
++        states.data_map.get::<Slide>().map(|s| advance(&s.0, tun().slide, true))
+     });
+-    let Some(start) = start else { return 1.0 };
+-    let elapsed = start.elapsed();
+-    if elapsed >= FADE {
 +    let Some(progress) = progress else { return (1.0, 0) };
 +    if progress >= 1.0 {
 +        return (1.0, 0);
@@ -441,7 +508,7 @@ index 546eb6d..19d66fe 100644
 +    // capped at SLIDE_MAX; the values are logged once per surface to find which one was 0.
 +    // QEMU 2026-12-05: the largest measured height was 8 (the container surface is still small on its first
 +    // frames), a slide of 8 px; a floor per container keeps the movement visible.
-+    let floor = if namespace == "Panel" { PANEL_SLIDE_MIN } else { DOCK_SLIDE_MIN };
++    let floor = if namespace == "Panel" { tun().panel_px } else { tun().dock_px };
 +    // Measured outside with_states: geometry() and bbox() take the same surface state lock, and calling them
 +    // inside the closure below deadlocked the session compositor (QEMU 2026-12-05, hang after "content ready").
 +    let cached = layer.cached_state();
@@ -455,8 +522,7 @@ index 546eb6d..19d66fe 100644
 +            "slide {namespace}: anchor {:?}, geometry {geometry:?}, bbox {bbox:?}, size {:?}, distance {height}",
 +            cached.anchor, cached.size
 +        ));
-     }
--    let start = with_states(layer.wl_surface(), |states| {
++    }
 +    let distance = if namespace == "Panel" { -height } else { height };
 +    let eased = ease_out(progress);
 +    let offset = ((1.0 - eased) * distance as f32).round() as i32;
@@ -534,16 +600,11 @@ index 546eb6d..19d66fe 100644
 +                ready: false,
 +            }))
 +        });
-         states
-             .data_map
--            .insert_if_missing_threadsafe(|| FadeStart(Instant::now()));
--        states.data_map.get::<FadeStart>().map(|s| s.0)
++        states
++            .data_map
 +            .get::<Settle>()
 +            .is_none_or(|s| s.0.lock().unwrap().update(label, min_commits, commit))
-     });
--    let Some(start) = start else { return 1.0 };
--    let elapsed = start.elapsed();
--    if elapsed >= FADE {
++    });
 +    if !ready {
 +        *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + Duration::from_millis(100));
 +    }
@@ -558,7 +619,7 @@ index 546eb6d..19d66fe 100644
 +    }
 +    let (fade_in, fade_out) = with_states(layer.wl_surface(), |states| {
 +        states.data_map.insert_if_missing_threadsafe(|| FadeIn(Anim::new(0.0)));
-+        let fade_in = states.data_map.get::<FadeIn>().map(|f| advance(&f.0, FADE_IN, true));
++        let fade_in = states.data_map.get::<FadeIn>().map(|f| advance(&f.0, tun().fade_in, true));
 +        let fade_out = leaving.then(|| {
 +            states.data_map.insert_if_missing_threadsafe(|| {
 +                dlog("greeter fade-out start");
@@ -567,7 +628,7 @@ index 546eb6d..19d66fe 100644
 +            // Not capped: the greeter exits a fixed time after it starts leaving, so the fade-out has to end on
 +            // the wall clock. BUG it avoids: QEMU run 2 of 2026-12-05 had 50 ms frames, the capped fade reached
 +            // only 0.5 before the greeter exited and the rest of the login box was cut.
-+            states.data_map.get::<FadeOut>().map(|f| advance(&f.0, FADE_OUT, false))
++            states.data_map.get::<FadeOut>().map(|f| advance(&f.0, tun().fade_out, false))
 +        });
 +        (fade_in.unwrap_or(1.0), fade_out.flatten())
 +    });
@@ -623,7 +684,7 @@ index 546eb6d..19d66fe 100644
          && !GREETER_SHOWN.load(Ordering::Relaxed)
          && STARTED.get_or_init(Instant::now).elapsed() < BOOT_PHASE_MAX;
 -    fading || boot_phase
-+    let closing = CLOSING.get().is_some_and(|t| t.elapsed() < CLOSE_STOP);
++    let closing = CLOSING.get().is_some_and(|t| t.elapsed() < tun().close_stop());
 +    animating || boot_phase || closing
 +}
 +
@@ -695,7 +756,7 @@ index 546eb6d..19d66fe 100644
 +        return strength;
 +    }
 +    let leaving = layer.cached_state().keyboard_interactivity == KeyboardInteractivity::None;
-+    if leaving || !GREETER_SHOWN.load(Ordering::Relaxed) { 0 } else { strength }
++    if (leaving || !GREETER_SHOWN.load(Ordering::Relaxed)) && !tun().blur_during_fade { 0 } else { strength }
  }
  
  static DLOG_LINES: AtomicUsize = AtomicUsize::new(0);
@@ -755,7 +816,7 @@ index 546eb6d..19d66fe 100644
      }
  }
  
-@@ -145,6 +623,8 @@ fn dlog_change(msg: String) {
+@@ -145,6 +684,8 @@ fn dlog_change(msg: String) {
  struct Backdrop {
      /// Output mode the backdrop was loaded for.
      key: (i32, i32),
@@ -764,7 +825,7 @@ index 546eb6d..19d66fe 100644
      context: ContextId<GlesTexture>,
      /// Texture and its pixel size (the wallpaper need not match the output).
      texture: Option<(GlesTexture, (i32, i32))>,
-@@ -209,6 +689,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
+@@ -209,6 +750,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
      Some((rgba, (info.width as i32, info.height as i32)))
  }
  
@@ -802,7 +863,7 @@ index 546eb6d..19d66fe 100644
  #[repr(C)]
  struct DrmModeCloseFb {
      fb_id: u32,
-@@ -218,8 +729,9 @@ struct DrmModeCloseFb {
+@@ -218,8 +790,9 @@ struct DrmModeCloseFb {
  /// DRM_IOCTL_MODE_CLOSEFB = DRM_IOWR(0xD0, struct drm_mode_closefb) (include/uapi/drm/drm.h, Linux 6.8+).
  const CLOSEFB: rustix::ioctl::Opcode = rustix::ioctl::opcode::read_write::<DrmModeCloseFb>(b'd', 0xD0);
  
@@ -814,7 +875,7 @@ index 546eb6d..19d66fe 100644
  /// BUG: on exit the framebuffers were removed (RMFB when smithay drops them, and again when the fd closes), and
  /// the kernel disables a plane whose framebuffer is removed, so the screen went black from the greeter's exit
  /// to the user compositor's first frame (P50 run 12: 17.632 s to 19.151 s, "Disabling [PLANE:33:plane 1A]
-@@ -236,6 +748,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
+@@ -236,6 +809,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
      if !is_greeter_compositor() {
          return 0;
      }
@@ -826,7 +887,7 @@ index 546eb6d..19d66fe 100644
      let mut closed = 0;
      for crtc in crtcs {
          let Some(fb) = device.get_crtc(crtc).ok().and_then(|info| info.framebuffer()) else {
-@@ -286,6 +803,7 @@ pub fn backdrop_element_sized(
+@@ -286,6 +864,7 @@ pub fn backdrop_element_sized(
      key: (i32, i32),
  ) -> Option<TextureRenderElement<GlesTexture>> {
      let context = renderer.context_id();
@@ -834,7 +895,7 @@ index 546eb6d..19d66fe 100644
      let (texture, tex_size) = BACKDROP.with(|cell| {
          let mut cache = cell.borrow_mut();
          // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
-@@ -293,11 +811,14 @@ pub fn backdrop_element_sized(
+@@ -293,11 +872,14 @@ pub fn backdrop_element_sized(
          if let Some(b) = cache.as_ref().filter(|b| {
              b.key == key
                  && b.context == context
@@ -850,7 +911,7 @@ index 546eb6d..19d66fe 100644
              let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
              let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba, key));
              (path, image)
-@@ -324,6 +845,7 @@ pub fn backdrop_element_sized(
+@@ -324,6 +906,7 @@ pub fn backdrop_element_sized(
          };
          *cache = Some(Backdrop {
              key,
