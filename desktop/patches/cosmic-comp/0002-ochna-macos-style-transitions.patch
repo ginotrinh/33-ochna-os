@@ -163,7 +163,7 @@ index 55d23ce..9f1fd67 100644
                      &mut |elem| {
                          elements.extend(
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 546eb6d..fe762be 100644
+index 546eb6d..11fb84f 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -10,10 +10,13 @@
@@ -191,7 +191,7 @@ index 546eb6d..fe762be 100644
              gles::GlesTexture,
              glow::GlowRenderer,
          },
-@@ -38,92 +42,697 @@ use smithay::{
+@@ -38,92 +42,738 @@ use smithay::{
      desktop::LayerSurface,
      output::Output,
      utils::{Logical, Rectangle, Size, Transform},
@@ -429,6 +429,10 @@ index 546eb6d..fe762be 100644
 +const DEFAULT_DOCK_SLIDE: i32 = 72;
 +/// Marks a Panel or Dock surface whose sizes were logged.
 +struct SlideLogged;
++/// When a Panel or Dock surface's content was first ready (slide_wait_ms).
++struct ReadyAt(Instant);
++/// Commit counter seen last, commits counted during the slide, whether the count was logged.
++struct SlideCommits(Mutex<(Option<CommitCounter>, u32, bool)>);
 +
 +/// Animation settings, read once from TUNABLES_FILE at the first use; every missing or unreadable value keeps its
 +/// default. Lets the transitions be tried on the P50 without a rebuild (SPEC phase 6 round 3, "anh review rồi
@@ -443,6 +447,7 @@ index 546eb6d..fe762be 100644
 +    close_fade: Duration,
 +    panel_px: i32,
 +    dock_px: i32,
++    slide_wait: Duration,
 +    blur_during_fade: bool,
 +}
 +
@@ -466,6 +471,7 @@ index 546eb6d..fe762be 100644
 +            close_fade: DEFAULT_CLOSE_FADE,
 +            panel_px: DEFAULT_PANEL_SLIDE,
 +            dock_px: DEFAULT_DOCK_SLIDE,
++            slide_wait: Duration::ZERO,
 +            blur_during_fade: false,
 +        };
 +        let text = std::fs::read_to_string(TUNABLES_FILE).unwrap_or_default();
@@ -482,13 +488,16 @@ index 546eb6d..fe762be 100644
 +                "close_fade_ms" => t.close_fade = ms(100, 900).unwrap_or(t.close_fade),
 +                "panel_slide_px" => t.panel_px = px().unwrap_or(t.panel_px),
 +                "dock_slide_px" => t.dock_px = px().unwrap_or(t.dock_px),
++                "slide_wait_ms" => {
++                    t.slide_wait = value.parse::<u64>().ok().map(|v| Duration::from_millis(v.min(3000))).unwrap_or(t.slide_wait)
++                }
 +                "blur_during_fade" => t.blur_during_fade = value == "on",
 +                _ => {}
 +            }
 +        }
 +        dlog(&format!(
-+            "tunables: fade in {:?}, fade out {:?}, slide {:?}, close {:?}, panel {} px, dock {} px, blur during fade {}",
-+            t.fade_in, t.fade_out, t.slide, t.close_fade, t.panel_px, t.dock_px, t.blur_during_fade
++            "tunables: fade in {:?}, fade out {:?}, slide {:?}, close {:?}, panel {} px, dock {} px, blur during fade {}, slide wait {:?}",
++            t.fade_in, t.fade_out, t.slide, t.close_fade, t.panel_px, t.dock_px, t.blur_during_fade, t.slide_wait
 +        ));
 +        t
 +    })
@@ -525,8 +534,7 @@ index 546eb6d..fe762be 100644
 +impl Anim {
 +    fn new(progress: f32) -> Mutex<Anim> {
 +        Mutex::new(Anim { progress, last: Instant::now() })
-     }
--    let start = with_states(layer.wl_surface(), |states| {
++    }
 +}
 +
 +struct FadeIn(Mutex<Anim>);
@@ -544,7 +552,8 @@ index 546eb6d..fe762be 100644
 +    a.progress = (a.progress + step.as_secs_f32() / duration.as_secs_f32()).min(1.0);
 +    if a.progress < 1.0 {
 +        *ACTIVE_UNTIL.lock().unwrap() = Some(now + Duration::from_millis(100));
-+    }
+     }
+-    let start = with_states(layer.wl_surface(), |states| {
 +    a.progress
 +}
 +
@@ -578,6 +587,21 @@ index 546eb6d..fe762be 100644
 +    if !late && !content_ready(layer, namespace, PANEL_MIN_COMMITS) {
 +        return (0.0, 0);
 +    }
++    // Experiment for P50 run 22 (slide on time in 8 of 17 vblanks, frames of 10 to 34 ms in the middle): an extra
++    // wait after the content is ready (slide_wait_ms, default 0). If the slide is smooth when it starts later,
++    // the session's start-up load is the cost; if not, drawing the moving bars is.
++    if !late && !tun().slide_wait.is_zero() {
++        let waited = with_states(layer.wl_surface(), |states| {
++            states.data_map.insert_if_missing_threadsafe(|| ReadyAt(Instant::now()));
++            states.data_map.get::<ReadyAt>().map(|r| r.0.elapsed())
++        });
++        if waited.is_some_and(|w| w < tun().slide_wait) {
++            *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + Duration::from_millis(100));
++            return (0.0, 0);
++        }
++    }
++    // Count the container's commits while it slides: applets still drawing are a cost of these frames.
++    let commit = with_renderer_surface_state(layer.wl_surface(), |s| s.current_commit());
 +    let progress = with_states(layer.wl_surface(), |states| {
          states
              .data_map
@@ -585,11 +609,28 @@ index 546eb6d..fe762be 100644
 -        states.data_map.get::<FadeStart>().map(|s| s.0)
 +            .insert_if_missing_threadsafe(|| Slide(Anim::new(if late { 1.0 } else { 0.0 })));
 +        states.data_map.get::<Slide>().map(|s| advance(&s.0, tun().slide, true))
++    });
++    let Some(progress) = progress else { return (1.0, 0) };
++    let finished = with_states(layer.wl_surface(), |states| {
++        states.data_map.insert_if_missing_threadsafe(|| SlideCommits(Mutex::new((commit, 0, false))));
++        let counts = states.data_map.get::<SlideCommits>()?;
++        let mut c = counts.0.lock().unwrap();
++        if commit != c.0 {
++            c.0 = commit;
++            c.1 += 1;
++        }
++        if progress >= 1.0 && !c.2 {
++            c.2 = true;
++            return Some(c.1);
++        }
++        None
      });
 -    let Some(start) = start else { return 1.0 };
 -    let elapsed = start.elapsed();
 -    if elapsed >= FADE {
-+    let Some(progress) = progress else { return (1.0, 0) };
++    if let Some(commits) = finished {
++        dlog(&format!("slide {namespace} done, {commits} commits during the slide"));
++    }
 +    if progress >= 1.0 {
 +        return (1.0, 0);
 +    }
@@ -924,7 +965,7 @@ index 546eb6d..fe762be 100644
      }
  }
  
-@@ -145,6 +754,8 @@ fn dlog_change(msg: String) {
+@@ -145,6 +795,8 @@ fn dlog_change(msg: String) {
  struct Backdrop {
      /// Output mode the backdrop was loaded for.
      key: (i32, i32),
@@ -933,7 +974,7 @@ index 546eb6d..fe762be 100644
      context: ContextId<GlesTexture>,
      /// Texture and its pixel size (the wallpaper need not match the output).
      texture: Option<(GlesTexture, (i32, i32))>,
-@@ -209,6 +820,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
+@@ -209,6 +861,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
      Some((rgba, (info.width as i32, info.height as i32)))
  }
  
@@ -971,7 +1012,7 @@ index 546eb6d..fe762be 100644
  #[repr(C)]
  struct DrmModeCloseFb {
      fb_id: u32,
-@@ -218,8 +860,9 @@ struct DrmModeCloseFb {
+@@ -218,8 +901,9 @@ struct DrmModeCloseFb {
  /// DRM_IOCTL_MODE_CLOSEFB = DRM_IOWR(0xD0, struct drm_mode_closefb) (include/uapi/drm/drm.h, Linux 6.8+).
  const CLOSEFB: rustix::ioctl::Opcode = rustix::ioctl::opcode::read_write::<DrmModeCloseFb>(b'd', 0xD0);
  
@@ -983,7 +1024,7 @@ index 546eb6d..fe762be 100644
  /// BUG: on exit the framebuffers were removed (RMFB when smithay drops them, and again when the fd closes), and
  /// the kernel disables a plane whose framebuffer is removed, so the screen went black from the greeter's exit
  /// to the user compositor's first frame (P50 run 12: 17.632 s to 19.151 s, "Disabling [PLANE:33:plane 1A]
-@@ -236,6 +879,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
+@@ -236,6 +920,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
      if !is_greeter_compositor() {
          return 0;
      }
@@ -995,7 +1036,7 @@ index 546eb6d..fe762be 100644
      let mut closed = 0;
      for crtc in crtcs {
          let Some(fb) = device.get_crtc(crtc).ok().and_then(|info| info.framebuffer()) else {
-@@ -286,6 +934,7 @@ pub fn backdrop_element_sized(
+@@ -286,6 +975,7 @@ pub fn backdrop_element_sized(
      key: (i32, i32),
  ) -> Option<TextureRenderElement<GlesTexture>> {
      let context = renderer.context_id();
@@ -1003,7 +1044,7 @@ index 546eb6d..fe762be 100644
      let (texture, tex_size) = BACKDROP.with(|cell| {
          let mut cache = cell.borrow_mut();
          // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
-@@ -293,11 +942,14 @@ pub fn backdrop_element_sized(
+@@ -293,11 +983,14 @@ pub fn backdrop_element_sized(
          if let Some(b) = cache.as_ref().filter(|b| {
              b.key == key
                  && b.context == context
@@ -1019,7 +1060,7 @@ index 546eb6d..fe762be 100644
              let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
              let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba, key));
              (path, image)
-@@ -324,6 +976,7 @@ pub fn backdrop_element_sized(
+@@ -324,6 +1017,7 @@ pub fn backdrop_element_sized(
          };
          *cache = Some(Backdrop {
              key,
