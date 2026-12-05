@@ -6,14 +6,15 @@
 # Settings: /etc/ochna/transitions.conf (read when a compositor starts, so each replay picks up an edit).
 # Each replay appends a marker line to the traces instead of emptying them, so earlier replays stay in the logs
 # for p50-boot-log.sh (P50 run 23 lost its first replay when the second one emptied the files); `show` reads
-# only what follows the last marker.
+# only what follows the last marker. The marker starts with the uptime like every trace line, because
+# p50-boot-log.sh merges the traces with `sort -n` (P50 run 24: markers without it all sorted to the top).
 set -eu
-MARK="### ochna-replay"
+MARK="ochna-replay ###"
 LOGS="/var/lib/cosmic-greeter/ochna-comp.log /home/*/ochna-comp.log"
 case "${1:-run}" in
 run)
     [ "$(id -u)" = 0 ] || exec sudo "$0" run
-    for f in $LOGS; do if [ -f "$f" ]; then echo "$MARK $(date '+%F %T')" >> "$f"; fi; done
+    for f in $LOGS; do if [ -f "$f" ]; then echo "$(cut -d' ' -f1 /proc/uptime) $MARK $(date '+%F %T')" >> "$f"; fi; done
     echo "ochna-replay: restarting the greeter (this session ends); log in again, then: ochna-replay show"
     sleep 1
     systemctl restart cosmic-greeter ;;
@@ -26,7 +27,7 @@ show)
         [ -f "$f" ] || continue
         # Name the copies greeter and session: the checks of ochna-anim-summary go by the file name.
         case "$f" in /var/lib/cosmic-greeter/*) out="$tmp/greeter.log" ;; *) out="$tmp/session-$(basename "$(dirname "$f")").log" ;; esac
-        awk -v m="$MARK" 'index($0, m) == 1 { n = NR } { line[NR] = $0 } END { for (i = n + 1; i <= NR; i++) print line[i] }' "$f" > "$out"
+        awk -v m="$MARK" 'index($0, m) > 0 { n = NR } { line[NR] = $0 } END { for (i = n + 1; i <= NR; i++) print line[i] }' "$f" > "$out"
     done
     # shellcheck disable=SC2086
     python3 /usr/local/bin/ochna-anim-summary "$tmp"/*.log | grep -v '^  '

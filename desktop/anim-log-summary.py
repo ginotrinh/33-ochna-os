@@ -10,7 +10,7 @@ every other line.
 import re
 import sys
 
-STEP = re.compile(r"\+(\d+) (greeter in|greeter out|slide \w+|close) p=([0-9.]+)")
+STEP = re.compile(r"\+(\d+) (greeter in|greeter out|slide \w+|close|open) p=([0-9.]+)")
 RENDER = re.compile(r" render (.+) ([0-9.]+) ms$")
 FLIP = re.compile(r" flip (.+) \+(\d+)$")
 

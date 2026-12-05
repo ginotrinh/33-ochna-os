@@ -163,7 +163,7 @@ index 55d23ce..9f1fd67 100644
                      &mut |elem| {
                          elements.extend(
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 546eb6d..cae0088 100644
+index 546eb6d..68d9b61 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -10,10 +10,13 @@
@@ -191,7 +191,7 @@ index 546eb6d..cae0088 100644
              gles::GlesTexture,
              glow::GlowRenderer,
          },
-@@ -38,92 +42,727 @@ use smithay::{
+@@ -38,92 +42,746 @@ use smithay::{
      desktop::LayerSurface,
      output::Output,
      utils::{Logical, Rectangle, Size, Transform},
@@ -322,8 +322,14 @@ index 546eb6d..cae0088 100644
 +
 +/// Set when the greeter compositor starts on a blank screen (note_initial_scanout).
 +static FROM_BLACK: AtomicBool = AtomicBool::new(false);
-+/// First frame of the fade-in from black; set by the first overlay drawn.
-+static OPENING: OnceLock<Instant> = OnceLock::new();
++/// OCHNA-D6: fade-in from black, advanced per frame (see MAX_STEP); created by the first overlay drawn.
++/// BUG: P50 run 24, the fade-in jumped from 0 to 0.286 on its first frame: a wall-clock timer started when the
++/// first overlay was computed, and that frame took 114 ms (backdrop load, 70.5 ms render).
++/// FIX: capped per-frame advance, like the greeter fades and the slides.
++/// WHY not start the timer at the first flip: the next frame can be slow too; the cap covers every slow frame.
++static OPENING: OnceLock<Mutex<Anim>> = OnceLock::new();
++/// OCHNA-D6: fade to black, advanced per frame like OPENING; created by the first overlay drawn after SIGTERM.
++static CLOSING_ANIM: OnceLock<Mutex<Anim>> = OnceLock::new();
 +
 +/// Greeter compositor only, before the first commit on `crtc`: if no framebuffer is on it, the screen is blank,
 +/// and the compositor fades in from black (overlay_alpha).
@@ -349,21 +355,27 @@ index 546eb6d..cae0088 100644
 +/// Alpha of the black overlay this frame, or None for no overlay: rising 0 -> 1 over close_fade while stopping,
 +/// falling 1 -> 0 over close_fade from the first frame of a greeter that started on a blank screen.
 +fn overlay_alpha() -> Option<f32> {
-+    let fade = tun().close_fade.as_secs_f32();
++    let fade = tun().close_fade;
 +    if let Some(started) = CLOSING.get() {
-+        let progress = (started.elapsed().as_secs_f32() / fade).min(1.0);
++        // OCHNA-D6: P50 run 24, the fade to black after ochna-replay missed 4 to 7 of 20 vblanks (the session's
++        // apps exit at the same time), so the wall-clock ramp jumped up to 51 ms at a time. Capped per-frame
++        // advance instead, with a floor of elapsed / close_deadline so the screen is black before the compositor
++        // stops (close_stop) whatever the frame times: a stall slows the fade, it never ends it half dark.
++        let anim = CLOSING_ANIM.get_or_init(|| Anim::new(0.0));
++        let capped = advance(anim, fade, true);
++        let floor = (started.elapsed().as_secs_f32() / tun().close_deadline().as_secs_f32()).min(1.0);
++        let progress = capped.max(floor);
++        anim.lock().unwrap().progress = progress;
 +        dlog_frame("close", progress, "");
 +        return Some(ease_in_out(progress));
 +    }
 +    if !FROM_BLACK.load(Ordering::Relaxed) {
 +        return None;
 +    }
-+    let started = *OPENING.get_or_init(Instant::now);
-+    let progress = (started.elapsed().as_secs_f32() / fade).min(1.0);
++    let progress = advance(OPENING.get_or_init(|| Anim::new(0.0)), fade, true);
 +    if progress >= 1.0 {
 +        return None;
 +    }
-+    *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + Duration::from_millis(100));
 +    dlog_frame("open", progress, "");
 +    Some(1.0 - ease_in_out(progress))
 +}
@@ -455,8 +467,15 @@ index 546eb6d..cae0088 100644
 +
 +impl Tunables {
 +    /// Stop this long after the first stop signal: the fade plus one frame (about 50 ms).
++    /// OCHNA-D6: latest time the fade to black may take once frames are slow (overlay_alpha's floor): 1.5 times
++    /// close_fade, at most 900 ms, because launch-pad sends SIGKILL 1 s after SIGTERM.
++    fn close_deadline(&self) -> Duration {
++        (self.close_fade * 3 / 2).min(Duration::from_millis(900))
++    }
++    /// When the compositor stops after SIGTERM: 50 ms after close_deadline, so the black frame is on screen.
++    /// WHY close_deadline, not close_fade: the per-frame cap can stretch the fade (P50 run 24).
 +    fn close_stop(&self) -> Duration {
-+        self.close_fade + Duration::from_millis(50)
++        self.close_deadline() + Duration::from_millis(50)
 +    }
 +}
 +
@@ -536,7 +555,8 @@ index 546eb6d..cae0088 100644
 +impl Anim {
 +    fn new(progress: f32) -> Mutex<Anim> {
 +        Mutex::new(Anim { progress, last: Instant::now() })
-+    }
+     }
+-    let start = with_states(layer.wl_surface(), |states| {
 +}
 +
 +struct FadeIn(Mutex<Anim>);
@@ -603,8 +623,7 @@ index 546eb6d..cae0088 100644
 +            *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + Duration::from_millis(100));
 +            return (0.0, 0);
 +        }
-     }
--    let start = with_states(layer.wl_surface(), |states| {
++    }
 +    // Count the container's commits while it slides: applets still drawing are a cost of these frames.
 +    let commit = with_renderer_surface_state(layer.wl_surface(), |s| s.current_commit());
 +    let progress = with_states(layer.wl_surface(), |states| {
@@ -954,7 +973,7 @@ index 546eb6d..cae0088 100644
      }
  }
  
-@@ -145,6 +784,8 @@ fn dlog_change(msg: String) {
+@@ -145,6 +803,8 @@ fn dlog_change(msg: String) {
  struct Backdrop {
      /// Output mode the backdrop was loaded for.
      key: (i32, i32),
@@ -963,7 +982,7 @@ index 546eb6d..cae0088 100644
      context: ContextId<GlesTexture>,
      /// Texture and its pixel size (the wallpaper need not match the output).
      texture: Option<(GlesTexture, (i32, i32))>,
-@@ -209,6 +850,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
+@@ -209,6 +869,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
      Some((rgba, (info.width as i32, info.height as i32)))
  }
  
@@ -1001,7 +1020,7 @@ index 546eb6d..cae0088 100644
  #[repr(C)]
  struct DrmModeCloseFb {
      fb_id: u32,
-@@ -218,8 +890,9 @@ struct DrmModeCloseFb {
+@@ -218,8 +909,9 @@ struct DrmModeCloseFb {
  /// DRM_IOCTL_MODE_CLOSEFB = DRM_IOWR(0xD0, struct drm_mode_closefb) (include/uapi/drm/drm.h, Linux 6.8+).
  const CLOSEFB: rustix::ioctl::Opcode = rustix::ioctl::opcode::read_write::<DrmModeCloseFb>(b'd', 0xD0);
  
@@ -1013,7 +1032,7 @@ index 546eb6d..cae0088 100644
  /// BUG: on exit the framebuffers were removed (RMFB when smithay drops them, and again when the fd closes), and
  /// the kernel disables a plane whose framebuffer is removed, so the screen went black from the greeter's exit
  /// to the user compositor's first frame (P50 run 12: 17.632 s to 19.151 s, "Disabling [PLANE:33:plane 1A]
-@@ -236,6 +909,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
+@@ -236,6 +928,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
      if !is_greeter_compositor() {
          return 0;
      }
@@ -1025,7 +1044,7 @@ index 546eb6d..cae0088 100644
      let mut closed = 0;
      for crtc in crtcs {
          let Some(fb) = device.get_crtc(crtc).ok().and_then(|info| info.framebuffer()) else {
-@@ -286,6 +964,7 @@ pub fn backdrop_element_sized(
+@@ -286,6 +983,7 @@ pub fn backdrop_element_sized(
      key: (i32, i32),
  ) -> Option<TextureRenderElement<GlesTexture>> {
      let context = renderer.context_id();
@@ -1033,7 +1052,7 @@ index 546eb6d..cae0088 100644
      let (texture, tex_size) = BACKDROP.with(|cell| {
          let mut cache = cell.borrow_mut();
          // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
-@@ -293,11 +972,14 @@ pub fn backdrop_element_sized(
+@@ -293,11 +991,14 @@ pub fn backdrop_element_sized(
          if let Some(b) = cache.as_ref().filter(|b| {
              b.key == key
                  && b.context == context
@@ -1049,7 +1068,7 @@ index 546eb6d..cae0088 100644
              let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
              let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba, key));
              (path, image)
-@@ -324,6 +1006,7 @@ pub fn backdrop_element_sized(
+@@ -324,6 +1025,7 @@ pub fn backdrop_element_sized(
          };
          *cache = Some(Backdrop {
              key,

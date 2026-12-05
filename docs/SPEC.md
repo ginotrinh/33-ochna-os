@@ -333,6 +333,22 @@ Duyệt: thêm tiêu chí 10 (tối dần khi Log Out, Restart, Power Off; anh: 
 
 Ngoài phạm vi vòng này: đổi bố cục khung đăng nhập (giữ giao diện ochna-aero hiện có); thanh tiến trình của màn chờ (vòng 2 tiêu chí 2, 3); chuyển cảnh menu sang logo (vòng 1 tiêu chí 5).
 
+### Đối chiếu SPEC giai đoạn 6 vòng 3 (tạm, sau lần thử 24; chốt sau lần thử 25)
+
+- Done when, chưa tick ô nào vì mỗi tiêu chí còn thiếu một phần bằng chứng:
+  - 1 chưa kiểm ở vòng này: clip 62 quay từ desktop, không có đoạn boot. Lần thử 13 (`IMG_0051.MOV`) không thấy khung tối hay xám nào từ menu tới màn đăng nhập. Lần thử 25 quay cả đoạn boot.
+  - 2 đạt theo log: lần thử 24 mỗi lượt `greeter in` 29-30 bước trong 500-534 ms, giới hạn 25 ms mỗi khung nên mỗi bước không quá 0.05. Clip không kiểm được vì camera tự chỉnh phơi sáng; khung đầu của mỗi lượt vẽ mất 66-74 ms (tiêu chí 9).
+  - 3 chưa kiểm ở vòng này: cần clip từ Enter ở menu tới lúc gõ được mật khẩu (lần thử 25).
+  - 4 một phần: greeter thoát sau đúng 600 ms dù compositor có làm hiệu ứng hay không (`cosmic-greeter/src/greeter.rs` `EXIT_DELAY`). Chưa thử ca bản vá hỏng (thiếu ảnh nền, compositor không vá).
+  - 5 chưa làm: bản build mới cài bằng `tools/ochna-splash/p50-login.sh`, chưa đưa lên kho apt.
+  - 6 đạt theo lần thử 16 (`IMG_0054.MOV`): không có khung tối sau đăng nhập, `PLANE:33` chỉ tắt lúc tắt máy.
+  - 7 đạt theo log: lần thử 24 mỗi lượt `greeter out` 27-28 bước trong 450-460 ms, 27-29 khung kịp vblank, khung vẽ lâu nhất 14 ms.
+  - 8 đạt theo log: lần thử 24 Panel và Dock 21-22 bước trong 334-350 ms, kịp vblank 110/115 khung qua 5 lượt; chỉ trượt trong 30 giây đầu (`render/ochna.rs` `SLIDE_WINDOW`).
+  - 10 đạt cho Log Out (lần thử 20, `IMG_0058.MOV`, 370-400 ms trên clip) và Power Off (lần thử 24, 24/25 khung kịp vblank). Restart chưa thử riêng sau lần thử 20.
+  - 9 chưa đạt: khung đầu của greeter hiện dần vẽ mất 66-74 ms ở cả 5 lượt; tối dần khi `ochna-replay` lỡ 4-7/20 vblank. Lần thử 25 đo lại sau bản sửa.
+- Plan khác dự kiến: đồng hồ của mọi hiệu ứng đổi từ thời gian thực sang tiến theo từng khung, tối đa 25 ms mỗi khung (lần thử 14, mở rộng cho nền hiện từ đen và tối dần sau lần thử 24). Vẽ ngay sau vblank khi đang có hiệu ứng (lần thử 18). Tắt blur của khung đăng nhập khi đang mờ (lần thử 17). Cosmic-session dừng compositor trước các app (lần thử 19). Panel và dock chờ 1 giây trước khi trượt (lần thử 23).
+- Quyết định giữa chừng: anh chọn hiệu ứng kiểu macOS (mờ dần và trượt) thay cho chỉ mờ dần; anh thêm tiêu chí 9 và 10; em chọn `slide_wait_ms` 1000 làm mặc định theo số đo lần thử 23 (không đổi Done when nên không có dòng `Duyệt`; ghi ở `tools/ochna-splash/transitions.conf`).
+
 ### Vòng 4: desktop
 
 Cái gì: tối ưu ochna-aero trên P50; đầu vào là viền khúc xạ kiểu Liquid Glass, global menu, backlog 2 (bộ icon riêng), 12, 15, 16 trong `HANDOFF.md`.

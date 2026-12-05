@@ -30,15 +30,15 @@ index 31ef79a..00e34be 100644
  		let mut ipc_state = IpcState {
  			env_tx: Some(env_tx),
 diff --git a/src/main.rs b/src/main.rs
-index a081118..f589417 100644
+index a081118..f27137c 100644
 --- a/src/main.rs
 +++ b/src/main.rs
 @@ -490,6 +490,15 @@ async fn start(
  		}
  	}
  
-+	// OCHNA-D6: stop cosmic-comp first and give it time to fade the screen to black (its SIGTERM handler takes
-+	// 450 ms). BUG: the compositor was never sent SIGTERM on log out; it was killed when this process exited
++	// OCHNA-D6: stop cosmic-comp first and give it time to fade the screen to black (with the default
++	// close_fade of 400 ms the screen is black by 600 ms at the latest, close_deadline in render/ochna.rs). BUG: the compositor was never sent SIGTERM on log out; it was killed when this process exited
 +	// (QEMU 2026-12-05: no signal reached its handler), so the screen cut to black. stop_process sends SIGTERM
 +	// and launch-pad sends SIGKILL after the 1 s cancel timeout, so the wait below is bounded either way.
 +	if let Some(key) = comp::COMPOSITOR_KEY.get().copied() {
