@@ -215,3 +215,6 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - Kịp vblank: greeter vào 25/29, ra 28/29, tối dần 33/39, slide Panel 7/16 (5 khung vẽ trên 16 ms, chậm nhất 69.1 ms).
   - Clip, độ sáng trung bình 30 khung/giây: ba lần tối dần đều liền mạch, từ sáng tới đen 370 ms (Log Out, 38.10 s), 400 ms (phát lại, 83.27 s), 370 ms (Power Off, 121.83 s); không khung nào rơi thẳng từ sáng xuống tối.
   - Còn gắt: sau Log Out và sau phát lại, đen sang màn đăng nhập trong một khung (41.73 tới 41.77 s: 28 lên 114; 84.60 tới 84.63 s: 28 lên 131): compositor của greeter mở đầu bằng khung màn chờ sáng trong khi màn đang đen.
+
+  - FIX đen sang màn đăng nhập: compositor của greeter đọc framebuffer của CRTC trước commit đầu (`note_initial_scanout`); không có framebuffer thì màn đang đen (phiên vừa thoát), lớp đen phủ từ commit đầu và mờ đi trong `close_fade_ms` (400 ms). Lúc boot màn chờ giữ khung bằng CLOSEFB nên có framebuffer, không mờ từ đen. QEMU không thử được nhánh này: image QEMU không tắt fbdev, sau Log Out CRTC vẫn có fb 41 của fbcon; thử trên P50 bằng `ochna-replay`.
+  - Giả thuyết panel trượt giật (kịp vblank 7/16, khung đầu tới 69 ms): vùng blur của Panel, Dock di chuyển mỗi khung nên tính lại mỗi khung. Tắt blur của Panel, Dock tới khi trượt xong (`layer_blur_strength`, `blur_during_fade = on` để giữ blur); đo bằng `ochna-replay show` trên P50.
