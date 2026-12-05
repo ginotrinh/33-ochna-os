@@ -25,7 +25,7 @@ index 55d23ce..7a26785 100644
                      radii,
                      padded.to_f64(),
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 546eb6d..58bfa00 100644
+index 546eb6d..160bcb0 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -10,10 +10,13 @@
@@ -449,7 +449,31 @@ index 546eb6d..58bfa00 100644
  #[repr(C)]
  struct DrmModeCloseFb {
      fb_id: u32,
-@@ -286,6 +544,7 @@ pub fn backdrop_element_sized(
+@@ -218,8 +476,9 @@ struct DrmModeCloseFb {
+ /// DRM_IOCTL_MODE_CLOSEFB = DRM_IOWR(0xD0, struct drm_mode_closefb) (include/uapi/drm/drm.h, Linux 6.8+).
+ const CLOSEFB: rustix::ioctl::Opcode = rustix::ioctl::opcode::read_write::<DrmModeCloseFb>(b'd', 0xD0);
+ 
+-/// Greeter compositor only, right before it gives up the screen: close the framebuffer each CRTC is scanning
+-/// out with DRM_IOCTL_MODE_CLOSEFB instead of letting it be removed.
++/// Greeter compositor only, after it has dropped DRM master and before the framebuffers are dropped: close the
++/// framebuffer each CRTC is scanning out with DRM_IOCTL_MODE_CLOSEFB instead of letting it be removed.
++/// CLOSEFB needs no master (drm_ioctl.c, flags 0). Blocks for 50 ms (see below).
+ /// BUG: on exit the framebuffers were removed (RMFB when smithay drops them, and again when the fd closes), and
+ /// the kernel disables a plane whose framebuffer is removed, so the screen went black from the greeter's exit
+ /// to the user compositor's first frame (P50 run 12: 17.632 s to 19.151 s, "Disabling [PLANE:33:plane 1A]
+@@ -236,6 +495,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
+     if !is_greeter_compositor() {
+         return 0;
+     }
++    // BUG: P50 run 15 closed fb 142, then a render thread still running committed fb 138 to the plane; removing
++    // 138 at exit disabled the plane and the screen was black for 1.5 s ("Disabling [PLANE:33:plane 1A]
++    // because [FB:138] is removed" 20 ms after the CLOSEFB). The caller now drops DRM master first, so no new
++    // commit can land; wait for a flip already in flight (two vblanks at 60 Hz) before reading the plane's fb.
++    std::thread::sleep(Duration::from_millis(50));
+     let mut closed = 0;
+     for crtc in crtcs {
+         let Some(fb) = device.get_crtc(crtc).ok().and_then(|info| info.framebuffer()) else {
+@@ -286,6 +550,7 @@ pub fn backdrop_element_sized(
      key: (i32, i32),
  ) -> Option<TextureRenderElement<GlesTexture>> {
      let context = renderer.context_id();
@@ -457,7 +481,7 @@ index 546eb6d..58bfa00 100644
      let (texture, tex_size) = BACKDROP.with(|cell| {
          let mut cache = cell.borrow_mut();
          // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
-@@ -293,11 +552,14 @@ pub fn backdrop_element_sized(
+@@ -293,11 +558,14 @@ pub fn backdrop_element_sized(
          if let Some(b) = cache.as_ref().filter(|b| {
              b.key == key
                  && b.context == context
@@ -473,7 +497,7 @@ index 546eb6d..58bfa00 100644
              let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
              let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba, key));
              (path, image)
-@@ -324,6 +586,7 @@ pub fn backdrop_element_sized(
+@@ -324,6 +592,7 @@ pub fn backdrop_element_sized(
          };
          *cache = Some(Backdrop {
              key,
@@ -481,3 +505,32 @@ index 546eb6d..58bfa00 100644
              context: context.clone(),
              texture: texture.clone(),
              tried: Instant::now(),
+diff --git a/src/lib.rs b/src/lib.rs
+index bfb06a9..ef1851f 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -255,18 +255,19 @@ pub fn run(hooks: crate::hooks::Hooks) -> Result<(), Box<dyn Error>> {
+     // because the event loop has stopped; an unconditional join in Surface::Drop
+     // would instead deadlock against apply_config_for_outputs.
+     if let BackendData::Kms(kms) = &mut state.backend {
++        // Release master first so the surface drop path skips its blocking commit.
++        for device in kms.drm_devices.values_mut() {
++            device.drm.pause();
++        }
+         // OCHNA-D6: in the greeter's compositor, keep the last frame on screen for the user's compositor
+-        // (CLOSEFB before the framebuffers are dropped); no-op in every other compositor.
++        // (CLOSEFB before the framebuffers are dropped); no-op in every other compositor. After pause(), so no
++        // render thread can put another frame on the plane once its framebuffer is closed (P50 run 15).
+         for device in kms.drm_devices.values() {
+             backend::render::ochna::keep_scanout_on_exit(
+                 device.drm.device(),
+                 device.inner.surfaces.keys().copied(),
+             );
+         }
+-        // Release master first so the surface drop path skips its blocking commit.
+-        for device in kms.drm_devices.values_mut() {
+-            device.drm.pause();
+-        }
+         for device in kms.drm_devices.values_mut() {
+             for (_, surface) in device.inner.surfaces.drain() {
+                 surface.drop_and_join();
