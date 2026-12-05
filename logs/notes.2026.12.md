@@ -192,3 +192,12 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - Log chỉ có một lượt đăng nhập: lần này chưa thử Log Out.
 
   - QEMU với bản sửa (`TERM_TARGET=comp`, `kill -TERM` rồi `kill -HUP` liền nhau): hai byte tới trong cùng một lần đọc; `SIGHUP during the fade, ignored`, `SIGTERM, fade to black` +29948, `close p=1.000` +30356, dừng +30399.
+
+- 2026-12-05 Lần thử P50 thứ 19 (`IMG_0057.MOV`, `build/p50-run19-*.log`, `OCHNA-D6`). Anh thấy: Log Out đạt (tối dần rồi về màn đăng nhập); Power Off vẫn tắt ngay.
+  - Log Out: `31.02 SIGTERM, fade to black`, `31.47 fade to black done, stopping`; lật trang kịp vblank 24/25.
+  - Power Off: 50.18 s có hai SIGTERM tới cùng lúc (systemd cho scope phiên và `stop_process` của cosmic-session), cái thứ hai bị coi là "again, stopping now". FIX: bỏ hẳn quy tắc tín hiệu lần hai dừng ngay; mọi tín hiệu trong lúc tối dần đều bỏ qua, compositor tự dừng ở 450 ms, SIGKILL của launch-pad (1 s) và systemd vẫn là lưới an toàn. Lưu ý đọc log: `p50-boot-log.sh` sắp xếp theo uptime 2 chữ số thập phân nên các dòng cùng uptime có thể lệch thứ tự; dùng cột `+ms`.
+  - Kịp vblank: greeter vào 25/29 và 28/30, greeter ra 29/29 và 29/29, slide Panel 6/13 và 8/19 (còn lỡ nhịp ở đoạn trượt).
+
+  - BUG panel và dock không trượt (P50 lần 18, 19 và QEMU: `y=0` mọi khung). QEMU log kích thước ở khung đầu: Panel `anchor TOP | LEFT | RIGHT`, Dock `BOTTOM | LEFT | RIGHT`, `geometry` và `bbox` đều 0x0, `size` khai báo 0x8 và 0x12. FIX: hướng theo namespace, quãng trượt lớn nhất trong geometry, bbox, size, sàn Panel 40 và Dock 72 điểm, trần 120. QEMU: Panel `y=-40` về 0.
+  - BUG do em thêm, QEMU bắt được trước khi lên P50: gọi `layer.geometry()` và `layer.bbox()` bên trong `with_states` của cùng surface làm deadlock compositor phiên (log dừng sau `Dock content ready`). FIX: đo trước rồi mới vào `with_states`.
+  - QEMU, hai SIGTERM cộng SIGHUP gửi thẳng: tối dần đủ (`close p=1.000` +30326, dừng +30372). QEMU, Log Out qua cosmic-session: `SIGTERM, fade to black` +29579, `fade to black done, stopping` +30029.
