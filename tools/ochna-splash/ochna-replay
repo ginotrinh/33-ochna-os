@@ -3,13 +3,19 @@
 # Usage (in a terminal on OchnaOS):  ochna-replay        restart the greeter: the session fades to black, the
 #                                                      greeter fades in; log in, wait for the panel and dock
 #                                    ochna-replay show   print the summary and the checks of the last replay
+#                                    ochna-replay set KEY VALUE   change one setting (VALUE `default` removes it)
+#                                    ochna-replay conf   print the settings in force
 # Settings: /etc/ochna/transitions.conf (read when a compositor starts, so each replay picks up an edit).
+# `set` exists because the image has no text editor in the terminal (P50 run 26: no vi or nano).
 # Each replay appends a marker line to the traces instead of emptying them, so earlier replays stay in the logs
 # for p50-boot-log.sh (P50 run 23 lost its first replay when the second one emptied the files); `show` reads
 # only what follows the last marker. The marker starts with the uptime like every trace line, because
 # p50-boot-log.sh merges the traces with `sort -n` (P50 run 24: markers without it all sorted to the top).
 set -eu
 MARK="ochna-replay ###"
+CONF=/etc/ochna/transitions.conf
+# Keys cosmic-comp reads (render/ochna.rs, tun()); a typo would otherwise be ignored without a word.
+KEYS="greeter_fade_in_ms greeter_fade_out_ms greeter_out_scale_pct slide_ms panel_slide_px dock_slide_px slide_overshoot_pct close_fade_ms blur_during_fade slide_wait_ms"
 LOGS="/var/lib/cosmic-greeter/ochna-comp.log /home/*/ochna-comp.log"
 case "${1:-run}" in
 run)
@@ -33,6 +39,26 @@ show)
     python3 /usr/local/bin/ochna-anim-summary "$tmp"/*.log | grep -v '^  '
     # shellcheck disable=SC2086
     python3 /usr/local/bin/ochna-anim-summary --check --expect-close "$tmp"/*.log || true ;;
+set)
+    [ "$#" = 3 ] || { echo "usage: ochna-replay set KEY VALUE   keys: $KEYS" >&2; exit 2; }
+    key=$2 value=$3
+    case " $KEYS " in *" $key "*) ;; *) echo "ochna-replay: unknown key $key; keys: $KEYS" >&2; exit 2 ;; esac
+    case "$value" in
+        default|on|off) ;;
+        *) expr "$value" : '[0-9][0-9]*$' > /dev/null || { echo "ochna-replay: value must be a whole number, on, off or default" >&2; exit 2; } ;;
+    esac
+    [ "$(id -u)" = 0 ] || exec sudo "$0" set "$key" "$value"
+    [ -f "$CONF" ] || install -D -m 0644 /dev/null "$CONF"
+    # Drop every line of this key, commented or not, then add the new one: a later duplicate would win in tun().
+    tmp=$(mktemp)
+    grep -v "^#\{0,1\}[[:space:]]*$key[[:space:]]*=" "$CONF" > "$tmp" || true
+    [ "$value" = default ] || echo "$key = $value" >> "$tmp"
+    cat "$tmp" > "$CONF"
+    rm -f "$tmp"
+    if [ "$value" = default ]; then echo "$key: back to the default"; else echo "$key = $value"; fi
+    echo "run ochna-replay to see it" ;;
+conf)
+    grep -v '^[[:space:]]*#' "$CONF" 2>/dev/null | grep '=' || echo "all defaults" ;;
 *)
-    echo "usage: ochna-replay [run|show]" >&2; exit 2 ;;
+    echo "usage: ochna-replay [run|show|set KEY VALUE|conf]" >&2; exit 2 ;;
 esac
