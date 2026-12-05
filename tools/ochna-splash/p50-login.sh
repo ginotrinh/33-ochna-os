@@ -57,7 +57,8 @@ install)
     done
     for b in "${BINS[@]}"; do install -m 0755 "$stage/$b" "$MNT/usr/bin/$b"; done
     install -m 0755 "$stage/ochna-splash" "$MNT/usr/local/bin/ochna-splash"
-    rm -f -- "$stage"/cosmic-comp "$stage"/cosmic-greeter "$stage"/ochna-splash; rmdir "$stage"
+    # Every binary of BINS, not a fixed list: a third entry (cosmic-session) left the directory non-empty.
+    for b in "${BINS[@]}" ochna-splash; do rm -f -- "${stage:?}/$b"; done; rmdir "$stage"
     # Start the cosmic-comp trace (render/ochna.rs dlog) fresh for this test.
     rm -f -- "$MNT/var/lib/cosmic-greeter/ochna-comp.log" "$MNT"/home/*/ochna-comp.log
     install -m 0755 "$H/ochna-backdrop" "$MNT/usr/local/bin/ochna-backdrop"
