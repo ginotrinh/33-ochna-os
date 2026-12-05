@@ -1,8 +1,42 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 78c16c2..41d2248 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -786,6 +786,7 @@ dependencies = [
+  "indexmap 2.13.0",
+  "jiff",
+  "keyframe",
++ "libc",
+  "libcosmic",
+  "libdisplay-info",
+  "libsystemd",
+diff --git a/Cargo.toml b/Cargo.toml
+index 1f3e055..d30b2b1 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -77,6 +77,8 @@ xkbcommon = "0.9"
+ zbus = "5.14.0"
+ profiling = { version = "1.0" }
+ rustix = { version = "1.1.4", features = ["process"] }
++# OCHNA-D6: sigaction and pipe2 for the fade to black on SIGTERM and SIGHUP (render/ochna.rs); already in Cargo.lock.
++libc = "0.2"
+ rand = "0.10"
+ # CLI arguments
+ clap_lex = "1.0"
 diff --git a/src/backend/kms/surface/mod.rs b/src/backend/kms/surface/mod.rs
-index cbc8938..a7eda5c 100644
+index cbc8938..babf524 100644
 --- a/src/backend/kms/surface/mod.rs
 +++ b/src/backend/kms/surface/mod.rs
-@@ -952,7 +952,11 @@ impl SurfaceThreadState {
+@@ -778,6 +778,8 @@ impl SurfaceThreadState {
+             _ => None,
+         };
+         let sequence = metadata.as_ref().map(|data| data.sequence).unwrap_or(0);
++        // OCHNA-D6: vblanks between two page flips while an OchnaOS animation runs (render/ochna.rs).
++        crate::backend::render::ochna::log_flip(sequence);
+ 
+         // finish tracy frame
+         let _ = self.vblank_frame.take();
+@@ -952,7 +954,11 @@ impl SurfaceThreadState {
          let token = self
              .loop_handle
              .insert_source(timer, move |_time, _, state| {
@@ -15,11 +49,54 @@ index cbc8938..a7eda5c 100644
                      let name = state.output.name();
                      warn!(?name, "Failed to submit rendering: {:?}", err);
                      state.queue_redraw(true);
+diff --git a/src/backend/kms/surface/timings.rs b/src/backend/kms/surface/timings.rs
+index d2bc5ef..2effdda 100644
+--- a/src/backend/kms/surface/timings.rs
++++ b/src/backend/kms/surface/timings.rs
+@@ -368,6 +368,12 @@ impl Timings {
+             return Duration::ZERO; // we don't know what to expect, so render immediately.
+         };
+ 
++        // OCHNA-D6: during OchnaOS animations, render right after the vblank so the GPU has a whole frame
++        // (render/ochna.rs render_early).
++        if crate::backend::render::ochna::render_early() {
++            return Duration::ZERO;
++        }
++
+         const MIN_MARGIN: Duration = Duration::from_millis(3);
+         let baseline = MIN_MARGIN.max(Duration::from_nanos(refresh_interval.get() / 2));
+ 
 diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
-index 55d23ce..43b37ea 100644
+index 55d23ce..9f1fd67 100644
 --- a/src/backend/render/mod.rs
 +++ b/src/backend/render/mod.rs
-@@ -907,6 +907,11 @@ where
+@@ -675,8 +675,13 @@ where
+         // for about 3.7 s until the greeter mapped (P50 run 8).
+         let backdrop = ochna::backdrop_element(renderer.glow_renderer_mut(), output)
+             .map(CosmicElement::Backdrop);
++        // OCHNA-D6: fade-to-black overlay on top while the compositor is stopping (render/ochna.rs).
++        let backdrop = ochna::closing_overlay(renderer.glow_renderer_mut(), output)
++            .map(CosmicElement::Backdrop)
++            .into_iter()
++            .chain(backdrop);
+         #[cfg(not(feature = "debug"))]
+-        return Ok(backdrop.into_iter().collect());
++        return Ok(backdrop.collect());
+         #[cfg(feature = "debug")]
+         {
+             debug_elements.extend(backdrop);
+@@ -717,6 +722,10 @@ where
+     if let Some(backdrop) = ochna::backdrop_element(renderer.glow_renderer_mut(), output) {
+         workspace_elements.push(CosmicElement::Backdrop(backdrop));
+     }
++    // OCHNA-D6: fade-to-black overlay above everything while the compositor is stopping (render/ochna.rs).
++    if let Some(overlay) = ochna::closing_overlay(renderer.glow_renderer_mut(), output) {
++        workspace_elements.insert(0, CosmicElement::Backdrop(overlay));
++    }
+ 
+     #[cfg(feature = "debug")]
+     {
+@@ -907,6 +916,11 @@ where
                  location,
                  workspace_idx,
              } => {
@@ -31,7 +108,7 @@ index 55d23ce..43b37ea 100644
                  let mut geometry = layer.geometry().as_global();
                  geometry.loc += location;
                  let geometry = geometry.to_local(output).as_logical();
-@@ -935,12 +940,12 @@ where
+@@ -935,12 +949,12 @@ where
                          .to_physical_precise_round(scale),
                      geometry.to_f64(),
                      Scale::from(scale),
@@ -48,7 +125,7 @@ index 55d23ce..43b37ea 100644
                      &mut |elem| {
                          elements.extend(
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 546eb6d..c6181ca 100644
+index 546eb6d..80a668c 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -10,10 +10,13 @@
@@ -76,7 +153,7 @@ index 546eb6d..c6181ca 100644
              gles::GlesTexture,
              glow::GlowRenderer,
          },
-@@ -38,92 +42,354 @@ use smithay::{
+@@ -38,92 +42,535 @@ use smithay::{
      desktop::LayerSurface,
      output::Output,
      utils::{Logical, Rectangle, Size, Transform},
@@ -89,6 +166,155 @@ index 546eb6d..c6181ca 100644
  
 -/// Duration of the greeter fade-in (SPEC phase 6 round 3, criterion 2: about 400 ms, opacity only).
 -pub const FADE: Duration = Duration::from_millis(400);
++/// Fade to black when the compositor is told to stop (SIGTERM or SIGHUP: log out, restart, power off; criterion 10).
++const CLOSE_FADE: Duration = Duration::from_millis(400);
++/// Stop this long after SIGTERM: the fade plus one frame. launch-pad (cosmic-session) sends SIGKILL 1 s after
++/// SIGTERM (launch-pad 5b516ee src/process.rs:50), so the fade has to end well before that.
++const CLOSE_STOP: Duration = Duration::from_millis(450);
++/// When SIGTERM arrived; set once.
++static CLOSING: OnceLock<Instant> = OnceLock::new();
++
++/// Write end of the self-pipe the signal handler writes the signal number to; -1 until installed.
++static SIGNAL_PIPE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
++
++extern "C" fn on_stop_signal(signal: libc::c_int) {
++    // Async-signal-safe: one write(2) of one byte to a non-blocking pipe; errors are ignored.
++    let fd = SIGNAL_PIPE.load(Ordering::Relaxed);
++    if fd >= 0 {
++        let byte = signal as u8;
++        // SAFETY: writes one byte from a valid stack address to a file descriptor owned by this module.
++        unsafe { libc::write(fd, (&byte as *const u8).cast(), 1) };
++    }
++}
++
++/// Install handlers for SIGTERM and SIGHUP that write the signal number into a pipe, and return its read end.
++/// None, and the default actions stay, if the pipe or a handler cannot be set up.
++/// WHY a handler and a pipe, not a blocked mask with signalfd (calloop `signals`): a blocked mask is inherited
++/// by every child (Xwayland, the greeter, apps started from shortcuts), which would then ignore SIGTERM and stall
++/// a shutdown; a handler goes back to the default action at exec. It also needs only libc, already in the tree.
++/// WHY SIGHUP too: QEMU 2026-12-05, a logout through cosmic-session never sent SIGTERM to cosmic-comp, and the
++/// P50 run 17 plane went off about 3.2 s after the logout, when the session ended; the log names the signal.
++pub fn terminate_signal() -> Option<std::os::fd::OwnedFd> {
++    use std::os::fd::FromRawFd;
++    let mut fds = [0 as libc::c_int; 2];
++    // SAFETY: pipe2 writes two file descriptors into `fds` on success.
++    if unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC | libc::O_NONBLOCK) } != 0 {
++        tracing::warn!("OCHNA-D6: no pipe for stop signals, stopping without the fade to black");
++        return None;
++    }
++    SIGNAL_PIPE.store(fds[1], Ordering::Relaxed);
++    for signal in [libc::SIGTERM, libc::SIGHUP] {
++        // SAFETY: a zeroed sigaction with only the handler and an empty mask set is a valid argument.
++        let ok = unsafe {
++            let mut action: libc::sigaction = std::mem::zeroed();
++            action.sa_sigaction = on_stop_signal as extern "C" fn(libc::c_int) as usize;
++            action.sa_flags = libc::SA_RESTART;
++            libc::sigemptyset(&mut action.sa_mask);
++            libc::sigaction(signal, &action, std::ptr::null_mut()) == 0
++        };
++        if !ok {
++            tracing::warn!(signal, "OCHNA-D6: cannot install a stop signal handler");
++        }
++    }
++    // SAFETY: fds[0] is the read end just created and owned by nobody else.
++    Some(unsafe { std::os::fd::OwnedFd::from_raw_fd(fds[0]) })
++}
++
++/// On SIGTERM or SIGHUP: start the fade to black on every output, then stop the compositor after CLOSE_STOP. A
++/// second signal stops it at once.
++/// WHY in the compositor: log out, restart and power off all end with the compositor being stopped, and only
++/// the compositor can draw on the screen then.
++pub fn watch_terminate(
++    handle: &smithay::reexports::calloop::LoopHandle<'static, crate::state::State>,
++    pipe: std::os::fd::OwnedFd,
++) {
++    use smithay::reexports::calloop::{
++        Interest, Mode, PostAction,
++        generic::Generic,
++        timer::{TimeoutAction, Timer},
++    };
++    let timer_handle = handle.clone();
++    let source = Generic::new(std::fs::File::from(pipe), Interest::READ, Mode::Level);
++    let result = handle.insert_source(source, move |_, file, state| {
++        use std::io::Read;
++        let mut buf = [0u8; 16];
++        // SAFETY: the file stays owned by the source; we only read from it.
++        let read = unsafe { file.get_mut() }.read(&mut buf).unwrap_or(0);
++        let name = match buf.first().copied().map(libc::c_int::from) {
++            Some(libc::SIGTERM) if read > 0 => "SIGTERM",
++            Some(libc::SIGHUP) if read > 0 => "SIGHUP",
++            _ => return Ok(PostAction::Continue),
++        };
++        if CLOSING.set(Instant::now()).is_err() {
++            dlog(&format!("{name} again, stopping now"));
++            state.common.should_stop = true;
++            return Ok(PostAction::Continue);
++        }
++        dlog(&format!("{name}, fade to black"));
++        *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + CLOSE_STOP);
++        let outputs = state.common.shell.read().outputs().cloned().collect::<Vec<_>>();
++        for output in &outputs {
++            state.backend.schedule_render(output);
++        }
++        let _ = timer_handle.insert_source(Timer::from_duration(CLOSE_STOP), |_, _, state| {
++            dlog("fade to black done, stopping");
++            state.common.should_stop = true;
++            TimeoutAction::Drop
++        });
++        Ok(PostAction::Continue)
++    });
++    if let Err(e) = result {
++        tracing::warn!(?e, "OCHNA-D6: cannot add the stop signal source");
++    }
++}
++
++thread_local! {
++    // 1x1 black texture for the closing overlay, per render thread like the backdrop.
++    static BLACK: RefCell<Option<(ContextId<GlesTexture>, GlesTexture)>> = const { RefCell::new(None) };
++    static BLACK_ID: Id = Id::new();
++}
++
++/// The fade-to-black overlay for `output` while closing: a black texture over the whole output with alpha
++/// 0 -> 1 over CLOSE_FADE (slow at both ends). None when not closing or on a texture error.
++pub fn closing_overlay(renderer: &mut GlowRenderer, output: &Output) -> Option<TextureRenderElement<GlesTexture>> {
++    let started = *CLOSING.get()?;
++    let progress = (started.elapsed().as_secs_f32() / CLOSE_FADE.as_secs_f32()).min(1.0);
++    let alpha = ease_in_out(progress);
++    let context = renderer.context_id();
++    let texture = BLACK.with(|cell| {
++        let mut cache = cell.borrow_mut();
++        if let Some((_, t)) = cache.as_ref().filter(|(c, _)| *c == context) {
++            return Some(t.clone());
++        }
++        let texture = renderer
++            .import_memory(&[0, 0, 0, 0xff], Fourcc::Abgr8888, (1, 1).into(), false)
++            .ok()?;
++        *cache = Some((context.clone(), texture.clone()));
++        Some(texture)
++    })?;
++    let mode = output.current_mode()?;
++    let scale = output.current_scale().fractional_scale();
++    let logical: Size<i32, Logical> = (
++        (mode.size.w as f64 / scale).round() as i32,
++        (mode.size.h as f64 / scale).round() as i32,
++    )
++        .into();
++    dlog_frame("close", progress, "");
++    Some(TextureRenderElement::from_static_texture(
++        BLACK_ID.with(Id::clone),
++        context,
++        (0., 0.),
++        texture,
++        1,
++        Transform::Normal,
++        Some(alpha),
++        Some(Rectangle::from_size((1., 1.).into())),
++        Some(logical),
++        None,
++        Kind::Unspecified,
++    ))
++}
++
 +/// Greeter fade-in over the boot backdrop (SPEC phase 6 round 3, criterion 2).
 +const FADE_IN: Duration = Duration::from_millis(500);
 +/// Greeter fade-out after a successful login, over the wallpaper (criterion 7).
@@ -172,8 +398,7 @@ index 546eb6d..c6181ca 100644
 +    let namespace = layer.namespace();
 +    if namespace == GREETER_NAMESPACE {
 +        return (greeter_alpha(layer), 0);
-     }
--    let start = with_states(layer.wl_surface(), |states| {
++    }
 +    if is_greeter_compositor() || !SLIDE_NAMESPACES.contains(&namespace) {
 +        return (1.0, 0);
 +    }
@@ -183,10 +408,8 @@ index 546eb6d..c6181ca 100644
 +        return (0.0, 0);
 +    }
 +    let progress = with_states(layer.wl_surface(), |states| {
-         states
-             .data_map
--            .insert_if_missing_threadsafe(|| FadeStart(Instant::now()));
--        states.data_map.get::<FadeStart>().map(|s| s.0)
++        states
++            .data_map
 +            .insert_if_missing_threadsafe(|| Slide(Anim::new(if late { 1.0 } else { 0.0 })));
 +        states.data_map.get::<Slide>().map(|s| advance(&s.0, SLIDE, true))
 +    });
@@ -260,7 +483,8 @@ index 546eb6d..c6181ca 100644
 +            ));
 +        }
 +        self.ready
-+    }
+     }
+-    let start = with_states(layer.wl_surface(), |states| {
 +}
 +
 +/// Whether `layer` has drawn its content (see SettleState::update); keeps frames coming while it has not, so
@@ -279,11 +503,16 @@ index 546eb6d..c6181ca 100644
 +                ready: false,
 +            }))
 +        });
-+        states
-+            .data_map
+         states
+             .data_map
+-            .insert_if_missing_threadsafe(|| FadeStart(Instant::now()));
+-        states.data_map.get::<FadeStart>().map(|s| s.0)
 +            .get::<Settle>()
 +            .is_none_or(|s| s.0.lock().unwrap().update(label, min_commits, commit))
-+    });
+     });
+-    let Some(start) = start else { return 1.0 };
+-    let elapsed = start.elapsed();
+-    if elapsed >= FADE {
 +    if !ready {
 +        *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + Duration::from_millis(100));
 +    }
@@ -310,10 +539,7 @@ index 546eb6d..c6181ca 100644
 +            states.data_map.get::<FadeOut>().map(|f| advance(&f.0, FADE_OUT, false))
 +        });
 +        (fade_in.unwrap_or(1.0), fade_out.flatten())
-     });
--    let Some(start) = start else { return 1.0 };
--    let elapsed = start.elapsed();
--    if elapsed >= FADE {
++    });
 +    if let Some(out) = fade_out {
 +        dlog_frame("greeter out", out, "");
 +        // Slow at both ends. P50 run 14 used ease_out over 350 ms: most of the change fell in the first 150 ms
@@ -366,7 +592,8 @@ index 546eb6d..c6181ca 100644
          && !GREETER_SHOWN.load(Ordering::Relaxed)
          && STARTED.get_or_init(Instant::now).elapsed() < BOOT_PHASE_MAX;
 -    fading || boot_phase
-+    animating || boot_phase
++    let closing = CLOSING.get().is_some_and(|t| t.elapsed() < CLOSE_STOP);
++    animating || boot_phase || closing
 +}
 +
 +/// Name of the animation that logged a step most recently, to tag render times with.
@@ -391,6 +618,37 @@ index 546eb6d..c6181ca 100644
 +        return;
 +    }
 +    dlog_uncapped(&format!("render {animation} {:.1} ms", took.as_secs_f64() * 1000.0));
++}
++
++static LAST_FLIP_SEQ: AtomicUsize = AtomicUsize::new(0);
++static FLIP_LINES: AtomicUsize = AtomicUsize::new(0);
++
++/// Log the number of vblanks since the previous page flip while an animation runs: "flip <animation> +1" is a
++/// frame on time at 60 Hz, "+2" a missed vblank. At most 300 lines. `sequence` is the DRM vblank counter.
++pub fn log_flip(sequence: u32) {
++    let previous = LAST_FLIP_SEQ.swap(sequence as usize, Ordering::Relaxed);
++    let animating = ACTIVE_UNTIL
++        .lock()
++        .unwrap()
++        .is_some_and(|until| Instant::now() < until);
++    let animation = LAST_ANIMATION.lock().unwrap().clone();
++    if !animating || animation.is_empty() || previous == 0 || sequence == 0 {
++        return;
++    }
++    if FLIP_LINES.fetch_add(1, Ordering::Relaxed) < 300 {
++        dlog_uncapped(&format!("flip {animation} +{}", (sequence as usize).wrapping_sub(previous)));
++    }
++}
++
++/// True while an OchnaOS animation runs: the KMS surface then starts rendering right after a vblank instead of
++/// just before the next one (backend/kms/surface/timings.rs next_render_time).
++/// BUG: P50 run 17 rendered the greeter fades in about 3 ms of CPU time per frame, yet frames came 25 to 35 ms
++/// apart. cosmic-comp starts a frame (average submit time + 3 ms) before the estimated vblank, about 6 ms; the
++/// GPU work of blending two or three 4K layers on the P50's HD 530 does not fit, so the flip slips a vblank.
++/// WHY only during animations: rendering early adds up to one frame of input latency, which only matters
++/// outside of these short transitions.
++pub fn render_early() -> bool {
++    fade_going()
 +}
 +
 +/// Blur strength for a layer surface: 0 (no blur) for the greeter until its fade-in is done and again while it
@@ -466,7 +724,7 @@ index 546eb6d..c6181ca 100644
      }
  }
  
-@@ -145,6 +411,8 @@ fn dlog_change(msg: String) {
+@@ -145,6 +592,8 @@ fn dlog_change(msg: String) {
  struct Backdrop {
      /// Output mode the backdrop was loaded for.
      key: (i32, i32),
@@ -475,7 +733,7 @@ index 546eb6d..c6181ca 100644
      context: ContextId<GlesTexture>,
      /// Texture and its pixel size (the wallpaper need not match the output).
      texture: Option<(GlesTexture, (i32, i32))>,
-@@ -209,6 +477,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
+@@ -209,6 +658,37 @@ fn read_png(path: &std::path::Path) -> Option<(Vec<u8>, (i32, i32))> {
      Some((rgba, (info.width as i32, info.height as i32)))
  }
  
@@ -513,7 +771,7 @@ index 546eb6d..c6181ca 100644
  #[repr(C)]
  struct DrmModeCloseFb {
      fb_id: u32,
-@@ -218,8 +517,9 @@ struct DrmModeCloseFb {
+@@ -218,8 +698,9 @@ struct DrmModeCloseFb {
  /// DRM_IOCTL_MODE_CLOSEFB = DRM_IOWR(0xD0, struct drm_mode_closefb) (include/uapi/drm/drm.h, Linux 6.8+).
  const CLOSEFB: rustix::ioctl::Opcode = rustix::ioctl::opcode::read_write::<DrmModeCloseFb>(b'd', 0xD0);
  
@@ -525,7 +783,7 @@ index 546eb6d..c6181ca 100644
  /// BUG: on exit the framebuffers were removed (RMFB when smithay drops them, and again when the fd closes), and
  /// the kernel disables a plane whose framebuffer is removed, so the screen went black from the greeter's exit
  /// to the user compositor's first frame (P50 run 12: 17.632 s to 19.151 s, "Disabling [PLANE:33:plane 1A]
-@@ -236,6 +536,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
+@@ -236,6 +717,11 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
      if !is_greeter_compositor() {
          return 0;
      }
@@ -537,7 +795,7 @@ index 546eb6d..c6181ca 100644
      let mut closed = 0;
      for crtc in crtcs {
          let Some(fb) = device.get_crtc(crtc).ok().and_then(|info| info.framebuffer()) else {
-@@ -286,6 +591,7 @@ pub fn backdrop_element_sized(
+@@ -286,6 +772,7 @@ pub fn backdrop_element_sized(
      key: (i32, i32),
  ) -> Option<TextureRenderElement<GlesTexture>> {
      let context = renderer.context_id();
@@ -545,7 +803,7 @@ index 546eb6d..c6181ca 100644
      let (texture, tex_size) = BACKDROP.with(|cell| {
          let mut cache = cell.borrow_mut();
          // A failed load is retried after RETRY instead of cached for good, so a file that shows up late or a
-@@ -293,11 +599,14 @@ pub fn backdrop_element_sized(
+@@ -293,11 +780,14 @@ pub fn backdrop_element_sized(
          if let Some(b) = cache.as_ref().filter(|b| {
              b.key == key
                  && b.context == context
@@ -561,7 +819,7 @@ index 546eb6d..c6181ca 100644
              let path = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", key.0, key.1);
              let image = read_ppm(&path, key.0, key.1).map(|rgba| (rgba, key));
              (path, image)
-@@ -324,6 +633,7 @@ pub fn backdrop_element_sized(
+@@ -324,6 +814,7 @@ pub fn backdrop_element_sized(
          };
          *cache = Some(Backdrop {
              key,
@@ -570,10 +828,31 @@ index 546eb6d..c6181ca 100644
              texture: texture.clone(),
              tried: Instant::now(),
 diff --git a/src/lib.rs b/src/lib.rs
-index bfb06a9..ef1851f 100644
+index bfb06a9..2d04272 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -255,18 +255,19 @@ pub fn run(hooks: crate::hooks::Hooks) -> Result<(), Box<dyn Error>> {
+@@ -145,6 +145,9 @@ pub fn run(hooks: crate::hooks::Hooks) -> Result<(), Box<dyn Error>> {
+         }
+     }
+ 
++    // OCHNA-D6: handlers for SIGTERM and SIGHUP that feed a pipe, read by the event loop (fade to black on stop).
++    let ochna_sigterm = backend::render::ochna::terminate_signal();
++
+     // setup logger
+     logger::init_logger()?;
+     info!("Cosmic starting up!");
+@@ -177,6 +180,10 @@ pub fn run(hooks: crate::hooks::Hooks) -> Result<(), Box<dyn Error>> {
+         with_xwayland,
+         kiosk_command,
+     );
++    // OCHNA-D6: fade to black, then stop, on SIGTERM or SIGHUP (render/ochna.rs watch_terminate).
++    if let Some(signals) = ochna_sigterm {
++        backend::render::ochna::watch_terminate(&event_loop.handle(), signals);
++    }
+     // Set up the libei sender side before the backend spawns Xwayland.
+     let ei_sender = libei::setup_ei(&event_loop.handle());
+     state.common.dbus_state.set_ei_sender(ei_sender);
+@@ -255,18 +262,19 @@ pub fn run(hooks: crate::hooks::Hooks) -> Result<(), Box<dyn Error>> {
      // because the event loop has stopped; an unconditional join in Surface::Drop
      // would instead deadlock against apply_config_for_outputs.
      if let BackendData::Kms(kms) = &mut state.backend {

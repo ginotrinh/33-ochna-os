@@ -15,7 +15,7 @@ SSH=(ssh -q -i "$KEY" -p "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFi
 SCP=(scp -q -i "$KEY" -P "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
 OV="$V/anim.qcow2" VARS="$V/anim-vars.fd" SOCK="$V/anim.sock" PID="$V/anim.pid"
 
-for b in cosmic-comp cosmic-greeter; do
+for b in cosmic-comp cosmic-greeter cosmic-session; do
     [ -x "$R/build/src/$b/target/release/$b" ] || { echo "anim-test: $b not built" >&2; exit 2; }
 done
 rm -f "$OV" "$VARS" "$SOCK" "$PID"
@@ -40,14 +40,22 @@ time.sleep(1); s.close()" "$SOCK"; }
 
 for _ in $(seq 1 60); do "${SSH[@]}" true 2>/dev/null && break; sleep 3; done
 "${SSH[@]}" true || { echo "anim-test: no SSH" >&2; exit 1; }
-"${SCP[@]}" "$R/build/src/cosmic-comp/target/release/cosmic-comp" "$R/build/src/cosmic-greeter/target/release/cosmic-greeter" root@127.0.0.1:/tmp/
-"${SSH[@]}" "systemctl stop cosmic-greeter; install -m 0755 /tmp/cosmic-comp /usr/bin/cosmic-comp && install -m 0755 /tmp/cosmic-greeter /usr/bin/cosmic-greeter && rm -f /var/lib/cosmic-greeter/ochna-comp.log && useradd -m -s /bin/bash -G video,audio,render ochna && echo 'ochna:$PW' | chpasswd && systemctl start cosmic-greeter && echo installed"
+"${SCP[@]}" "$R/build/src/cosmic-comp/target/release/cosmic-comp" "$R/build/src/cosmic-greeter/target/release/cosmic-greeter" "$R/build/src/cosmic-session/target/release/cosmic-session" root@127.0.0.1:/tmp/
+"${SSH[@]}" "systemctl stop cosmic-greeter; install -m 0755 /tmp/cosmic-comp /usr/bin/cosmic-comp && install -m 0755 /tmp/cosmic-greeter /usr/bin/cosmic-greeter && install -m 0755 /tmp/cosmic-session /usr/bin/cosmic-session && rm -f /var/lib/cosmic-greeter/ochna-comp.log && useradd -m -s /bin/bash -G video,audio,render ochna && echo 'ochna:$PW' | chpasswd && systemctl start cosmic-greeter && echo installed"
 sleep 25
 keys="$(python3 -c "
 import sys
 print('\n'.join('sendkey ' + {'-': 'minus'}.get(c, c) for c in sys.argv[1]))" "$PW")"
 mon "$keys" "sendkey ret"
 sleep 30
+# Log out the way cosmic-osd ends a session (SIGTERM to cosmic-session, which stops cosmic-comp with SIGTERM),
+# to check the fade to black in the session log.
+# TERM_TARGET=comp: print the signal masks of the session compositor's threads and send SIGTERM to it directly.
+if [ "${TERM_TARGET:-session}" = comp ]; then
+    "${SSH[@]}" 'p=$(pgrep -u ochna -x cosmic-comp | head -1); echo "cosmic-comp pid $p"; for t in /proc/$p/task/*; do echo "$(cat $t/comm) $(grep SigBlk $t/status)"; done | sort | uniq -c; kill -TERM $p; sleep 1; ps -p $p >/dev/null && echo "still running 1 s after SIGTERM" || echo "exited within 1 s"; sleep 3'
+else
+    "${SSH[@]}" 'pkill -TERM -x -u ochna cosmic-session; sleep 4; journalctl -b --no-pager -o short-monotonic | grep -E "cancelled|EXITING|cosmic-comp|Failed to stop|Failed to kill|SIGTERM|SIGKILL|Killing|scope|Removed session|greetd" | grep -v "Failed to create watcher" | tail -25'
+fi
 "${SCP[@]}" root@127.0.0.1:/var/lib/cosmic-greeter/ochna-comp.log "$R/build/anim-greeter.log" || echo "anim-test: no greeter log"
 "${SCP[@]}" root@127.0.0.1:/home/ochna/ochna-comp.log "$R/build/anim-session.log" || echo "anim-test: no session log"
 "${SSH[@]}" 'loginctl list-sessions --no-legend; pgrep -a cosmic-panel | head -2'

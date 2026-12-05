@@ -18,7 +18,7 @@ ORIG="$BUILD/p50-orig"
 ROOT_PARTUUID=010f6b19-4387-4627-b4c6-e2ae25fd29dc
 DEV=/dev/disk/by-partuuid/$ROOT_PARTUUID
 MNT=/mnt/ochna
-BINS=(cosmic-comp cosmic-greeter)
+BINS=(cosmic-comp cosmic-greeter cosmic-session)
 DROPIN=etc/systemd/system/cosmic-greeter.service.d/ochna-backdrop.conf
 ADDED=(usr/local/bin/ochna-splash usr/local/bin/ochna-backdrop "$DROPIN")
 

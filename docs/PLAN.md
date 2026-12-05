@@ -131,3 +131,5 @@ Dựa trên: `docs/SPEC.md`, duyệt giai đoạn 2, 2026-11-28.
 3. `cargo check` cả hai, build release, cài lên P50 bằng `tools/ochna-splash/p50-login.sh install`.
 4. P50 lần thử 14: quay 120 khung/giây từ Enter ở menu tới desktop, lấy log bằng `p50-boot-log.sh run14`. Đo bước tăng mỗi khung trong `ochna-comp.log` (tiêu chí 2), clip không có khung đổi đột ngột (tiêu chí 7, 8), thời gian từ Enter tới gõ được mật khẩu (tiêu chí 3).
 5. Đối chiếu SPEC.
+
+6. Tối dần khi thoát (tiêu chí 10): cosmic-comp bắt SIGTERM, SIGHUP bằng `sigaction` và self-pipe, phủ lớp đen 400 ms rồi dừng ở 450 ms; cosmic-session dừng compositor trước khi thoát phiên (`desktop/patches/cosmic-session/0002`). Thử trong QEMU bằng `desktop/anim-test.sh` (Log Out), trên P50 cả Log Out, Restart, Power Off.
