@@ -107,3 +107,116 @@ pub fn frame(w: usize, h: usize) -> Vec<u32> {
     blend_image(&mut px, w, h, logo, cx - logo.w as i32 / 2, cy - logo.h as i32 / 2);
     px
 }
+
+/// Accent colour of the boot menu (`ACCENT` in `tools/ochna-boot/src/main.rs`): the filled part of the bar.
+pub const ACCENT: u32 = 0x1559a8;
+
+/// Where the progress bar goes on a `w` x `h` screen, as (x, y, width, height) in pixels: centred, under the logo,
+/// which stays where the boot menu's last frame has it (SPEC phase 6 round 2 criterion 2). 320 x 6 logical px,
+/// 12 logical px under the logo box (its transparent margin adds more); scale 2 on the 4K panel.
+pub fn bar_rect(w: usize, h: usize) -> (usize, usize, usize, usize) {
+    let s = scale(w) as usize;
+    let logo = if scale(w) == 2 { &LOGO_2 } else { &LOGO_1 };
+    let (bw, bh) = (320 * s, 6 * s);
+    let y = h / 2 + logo.h as usize / 2 + 12 * s;
+    ((w - bw) / 2, y.min(h - bh), bw, bh)
+}
+
+/// Coverage 0..=255 of a pill (rounded ends, radius bh / 2) of `bw` x `bh` pixels at pixel (px, py), with a one pixel
+/// soft edge. Distance to the centre segment, so the ends are exact half circles.
+fn pill_coverage(px: usize, py: usize, bw: usize, bh: usize) -> u32 {
+    let r = bh as f32 / 2.0;
+    let cx = (px as f32 + 0.5).clamp(r, bw as f32 - r);
+    let (dx, dy) = (px as f32 + 0.5 - cx, py as f32 + 0.5 - r);
+    let d = (dx * dx + dy * dy).sqrt();
+    ((r - d + 0.5).clamp(0.0, 1.0) * 255.0) as u32
+}
+
+/// The pixels of the bar's rectangle over `base` (the splash frame without a bar, `w` pixels per row): a track in
+/// the accent colour at about 20 % and, from the left, `progress` (0..=1) of it filled with the accent. `visible`
+/// (0..=1) fades the whole bar in, so the first frame after the boot menu still equals the menu's last frame.
+/// `shine` (0..=1), when set, puts a soft light band at that share of the filled part: a slow boot whose bar has
+/// stopped for a moment still shows that the machine is alive.
+pub fn draw_bar(
+    base: &[u32],
+    w: usize,
+    rect: (usize, usize, usize, usize),
+    progress: f32,
+    visible: f32,
+    shine: Option<f32>,
+) -> Vec<u32> {
+    let (x, y, bw, bh) = rect;
+    let fill_w = ((bw as f32 * progress.clamp(0.0, 1.0)).round() as usize).min(bw);
+    let vis = (visible.clamp(0.0, 1.0) * 255.0) as u32;
+    let band = (bh * 6) as f32;
+    let mut out = Vec::with_capacity(bw * bh);
+    for ry in 0..bh {
+        for rx in 0..bw {
+            let under = base[(y + ry) * w + x + rx];
+            let cover = pill_coverage(rx, ry, bw, bh) * vis / 255;
+            let paint = if rx < fill_w {
+                let light = shine.map_or(0.0, |s| (1.0 - ((rx as f32 - s * fill_w as f32).abs() / band)).clamp(0.0, 1.0));
+                mix(ACCENT, 0xffffff, (light * 90.0) as u32)
+            } else {
+                mix(under, ACCENT, 51)
+            };
+            out.push(mix(under, paint, cover));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bar_sits_under_the_logo_inside_the_screen() {
+        for (w, h) in [(3840usize, 2160usize), (1920, 1080), (1280, 800)] {
+            let (x, y, bw, bh) = bar_rect(w, h);
+            assert!(x + bw <= w && y + bh <= h, "{w}x{h}: bar outside the screen");
+            assert_eq!(x, (w - bw) / 2, "{w}x{h}: bar not centred");
+            let logo = if scale(w) == 2 { &LOGO_2 } else { &LOGO_1 };
+            assert!(y >= h / 2 + logo.h as usize / 2, "{w}x{h}: bar overlaps the logo");
+        }
+    }
+
+    #[test]
+    fn fill_follows_progress_and_an_invisible_bar_changes_nothing() {
+        let (w, h) = (1280usize, 800usize);
+        let base = vec![0x96c6efu32; w * h];
+        let rect = bar_rect(w, h);
+        let (bw, bh) = (rect.2, rect.3);
+        let filled = |p: f32| {
+            let px = draw_bar(&base, w, rect, p, 1.0, None);
+            // The middle row, away from the rounded ends: filled pixels are the accent exactly.
+            (0..bw).filter(|&rx| px[bh / 2 * bw + rx] == ACCENT).count()
+        };
+        assert_eq!(filled(0.0), 0);
+        let half = filled(0.5);
+        assert!((half as i64 - (bw as i64 / 2 - bh as i64 / 2)).abs() <= bh as i64, "half full: {half} of {bw}");
+        assert!(filled(1.0) > filled(0.5) && filled(0.5) > filled(0.1));
+        assert_eq!(draw_bar(&base, w, rect, 0.7, 0.0, Some(0.5)), (0..bw * bh).map(|_| 0x96c6ef).collect::<Vec<u32>>());
+    }
+
+    #[test]
+    fn shine_lightens_the_fill_near_its_position_only() {
+        let (w, h) = (1280usize, 800usize);
+        let base = vec![0x96c6efu32; w * h];
+        let rect = bar_rect(w, h);
+        let (bw, bh) = (rect.2, rect.3);
+        let plain = draw_bar(&base, w, rect, 1.0, 1.0, None);
+        let lit = draw_bar(&base, w, rect, 1.0, 1.0, Some(0.5));
+        let mid = bh / 2 * bw;
+        assert_ne!(plain[mid + bw / 2], lit[mid + bw / 2], "the band does not show where it is placed");
+        assert_eq!(plain[mid + bw / 10], lit[mid + bw / 10], "the band reaches the far end of the bar");
+    }
+
+    #[test]
+    fn ends_are_round() {
+        let (bw, bh) = (640usize, 12usize);
+        assert_eq!(pill_coverage(0, 0, bw, bh), 0, "the corner is outside the pill");
+        assert_eq!(pill_coverage(bw / 2, bh / 2, bw, bh), 255);
+        assert!(pill_coverage(2, bh / 2, bw, bh) > 200, "the middle of the end is inside");
+    }
+}

@@ -9,17 +9,18 @@
 //! Usage: ochna-splash [--kmsg] [--timeout <seconds>] | --release | --restore-vt | --dump <width> <height> <out.ppm>
 //! Log lines go to stderr with CLOCK_MONOTONIC seconds, the clock of the kernel log.
 mod art;
+mod progress;
 
 use drm::Device as _;
 use drm::buffer::{Buffer, DrmFourcc};
-use drm::control::{connector, crtc, dumbbuffer::DumbBuffer, framebuffer, Device as ControlDevice, Mode};
+use drm::control::{connector, crtc, dumbbuffer::DumbBuffer, framebuffer, plane, Device as ControlDevice, Mode};
 use std::collections::{HashMap, HashSet};
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 use std::time::Duration;
 
 // Linux VT ioctls (linux/vt.h, linux/kd.h); not exported by the libc crate.
@@ -255,9 +256,13 @@ struct Display {
     fb: framebuffer::Handle,
     buffer: DumbBuffer,
     w: usize,
-    /// The splash frame as drawn, the starting point of the fade.
+    /// The splash frame without the bar; the bar is drawn over it (`paint_bar`), and the fade starts from it.
     frame: Vec<u32>,
     faded: bool,
+    /// Where the progress bar goes (art::bar_rect).
+    bar: (usize, usize, usize, usize),
+    /// Last fill (in bar pixels), visibility (0..=255) and shine drawn, to skip frames that would look the same.
+    painted: Option<(usize, u32, Option<u32>)>,
 }
 
 /// Colour of cosmic-comp's first frame before the greeter has a surface (QEMU, desktop image base run 46354544731,
@@ -277,6 +282,111 @@ fn write_pixels(card: &Card, buffer: &mut DumbBuffer, w: usize, px: &[u32]) -> s
     }
     Ok(())
 }
+
+/// Copy a `rect` (x, y, width, height) of 0x00RRGGBB pixels into the dumb buffer, row by row.
+fn write_rect(card: &Card, buffer: &mut DumbBuffer, rect: (usize, usize, usize, usize), px: &[u32]) -> std::io::Result<()> {
+    let (x, y, rw, rh) = rect;
+    let pitch = buffer.pitch() as usize;
+    let mut map = card.map_dumb_buffer(buffer)?;
+    for (row, src) in px.chunks_exact(rw).take(rh).enumerate() {
+        let at = (y + row) * pitch + x * 4;
+        for (d, p) in map.as_mut()[at..at + rw * 4].chunks_exact_mut(4).zip(src) {
+            d.copy_from_slice(&p.to_le_bytes());
+        }
+    }
+    Ok(())
+}
+
+/// DIRTYFB for one rectangle, for drivers that scan out from a host copy (virtio); ENOSYS means not needed.
+fn flush_rect(d: &Display, rect: (usize, usize, usize, usize)) {
+    let clip = drm::control::ClipRect::new(rect.0 as u16, rect.1 as u16, (rect.0 + rect.2) as u16, (rect.1 + rect.3) as u16);
+    if let Err(e) = d.card.dirty_framebuffer(d.fb, &[clip]) {
+        if e.raw_os_error() != Some(libc::ENOSYS) && d.painted.is_none() {
+            log!("{}: DIRTYFB for the bar: {e}", d.path.display());
+        }
+    }
+}
+
+/// Draw the progress bar on one display: `fill` 0..=1, `visible` 0..=1, `shine` the light band's place or None. Only
+/// the bar's rectangle is written, and nothing at all when it would look as it did on the last call.
+/// Returns whether anything was written.
+fn paint_bar(d: &mut Display, fill: f32, visible: f32, shine: Option<f32>) -> bool {
+    let fill_px = (d.bar.2 as f32 * fill.clamp(0.0, 1.0)).round() as usize;
+    let key = (fill_px, (visible.clamp(0.0, 1.0) * 255.0) as u32, shine.map(|s| (s * 64.0) as u32));
+    if d.painted == Some(key) {
+        return false;
+    }
+    let px = art::draw_bar(&d.frame, d.w, d.bar, fill, visible, shine);
+    if let Err(e) = write_rect(&d.card, &mut d.buffer, d.bar, &px) {
+        log!("{}: draw the bar: {e}", d.path.display());
+        return false;
+    }
+    flush_rect(d, d.bar);
+    d.painted = Some(key);
+    true
+}
+
+/// Latest `Manager.Progress` of systemd as the bits of an f32, or NO_PROGRESS while it is not known. Written by
+/// the thread of `spawn_progress_poller`, read by the main loop.
+static SYSTEMD_PROGRESS: AtomicU32 = AtomicU32::new(NO_PROGRESS);
+const NO_PROGRESS: u32 = u32::MAX;
+
+/// Ask systemd for its job progress twice a second, from a thread of its own: `systemctl` can hang while systemd is
+/// busy, and the bar and the hand-over must not wait for it. Before the real root is entered the command does not
+/// exist and every try fails at once, which leaves the value unknown. Failures never reach the log, there are
+/// hundreds of them in the initramfs; the first success does.
+fn spawn_progress_poller() {
+    std::thread::spawn(|| {
+        let mut logged = false;
+        loop {
+            let out = std::process::Command::new("systemctl").args(["show", "-p", "Progress", "--value"]).output();
+            if let Ok(o) = out {
+                if let Some(p) = String::from_utf8_lossy(&o.stdout).trim().parse::<f32>().ok().filter(|p| (0.0..=1.0).contains(p)) {
+                    SYSTEMD_PROGRESS.store(p.to_bits(), Ordering::SeqCst);
+                    if !logged {
+                        log!("systemd Progress readable: {p:.3}");
+                        logged = true;
+                    }
+                }
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    });
+}
+
+fn systemd_progress() -> Option<f32> {
+    match SYSTEMD_PROGRESS.load(Ordering::SeqCst) {
+        NO_PROGRESS => None,
+        bits => Some(f32::from_bits(bits)),
+    }
+}
+
+/// OCHNA-D6: the end of the splash for one display when the greeter's compositor starts with the splash frame as
+/// its first frame (`/run/ochna/backdrop-WxH.ppm` exists, SPEC round 3 criterion 1): hide the bar over HIDE_MS so
+/// the last frame equals that backdrop (logo only), flush it, and give up DRM master. No fade to FADE_TO, the
+/// compositor continues from this very frame.
+fn hide_bar(d: &mut Display) {
+    let start = now();
+    let mut steps = 0;
+    loop {
+        let t = ((now() - start) * 1000.0 / HIDE_MS).min(1.0) as f32;
+        if paint_bar(d, 1.0, 1.0 - t, None) {
+            steps += 1;
+        }
+        if t >= 1.0 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(8));
+    }
+    if let Err(e) = d.card.release_master_lock() {
+        log!("{}: drop master after hiding the bar: {e}", d.path.display());
+    }
+    d.faded = true;
+    log!("{}: bar hidden in {:.0} ms, {steps} steps", d.path.display(), (now() - start) * 1000.0);
+}
+const HIDE_MS: f64 = 150.0;
+/// Where `ochna-backdrop` writes the splash frame the greeter's compositor starts from (render/ochna.rs BACKDROP_DIR).
+const BACKDROP_DIR: &str = "/run/ochna";
 
 /// OCHNA-D6: fade the splash frame to FADE_TO over FADE_MS (smoothstep), drawing into the framebuffer on screen and
 /// flushing it with DIRTYFB. Holds DRM master only while fading: the greeter's compositor asks for it later.
@@ -338,10 +448,12 @@ fn close_fb(d: &Display) {
 
 /// First connected connector with modes, the CRTC driving it (or the first one it can use) and the mode to keep:
 /// the CRTC's current mode when it has one, so no mode change happens, else the connector's first (preferred) mode.
-fn pick_output(card: &Card) -> std::io::Result<Option<(connector::Handle, crtc::Handle, Mode)>> {
+/// `force` asks the driver to probe the connectors: with the kernel's fbdev client off (the P50) nothing else probes
+/// the eDP panel before the compositor does, and until then i915 reports it as not connected.
+fn pick_output(card: &Card, force: bool) -> std::io::Result<Option<(connector::Handle, crtc::Handle, Mode)>> {
     let res = card.resource_handles()?;
     for &conn in res.connectors() {
-        let info = card.get_connector(conn, false)?;
+        let info = card.get_connector(conn, force)?;
         if info.state() != connector::State::Connected || info.modes().is_empty() {
             continue;
         }
@@ -390,9 +502,23 @@ fn open_card(path: &Path) -> Result<Card, String> {
 /// Draw the splash frame on the connected output of `card`, keeping DRM master. Ok(Err(card)): no connected output
 /// yet, the card comes back to be checked again.
 fn show_on(path: &Path, card: Card, cache: &mut FrameCache) -> Result<Result<Display, Card>, String> {
-    let Some((conn, crtc, mode)) = pick_output(&card).map_err(|e| format!("query outputs: {e}"))? else {
+    // OCHNA-D6: on a real GPU driver the frame goes on the primary plane of the CRTC the firmware already runs
+    // (set_plane), never through set_crtc.
+    // BUG: P50 runs 2 to 6 (2026-12-04): the splash's set_crtc on i915 asked for the mode the EDID gives
+    // (534583 kHz), not the firmware's (533250 kHz), a full modeset that powered the eDP panel off for about 1 s.
+    // FIX: set_plane cannot change the mode, so it cannot start a modeset; with no CRTC running yet it does
+    // nothing and the card is checked again, so the screen is never touched when it would have to go dark.
+    let driver = card.get_driver().map(|d| d.name().to_string_lossy().into_owned()).unwrap_or_default();
+    let by_plane = PLANE_DRIVERS.contains(&driver.as_str());
+    let Some((conn, crtc, mode)) = pick_output(&card, by_plane).map_err(|e| format!("query outputs: {e}"))? else {
         return Ok(Err(card));
     };
+    if by_plane {
+        let running = card.get_crtc(crtc).map(|c| c.mode().is_some() && c.framebuffer().is_some()).unwrap_or(false);
+        if !running {
+            return Ok(Err(card));
+        }
+    }
     let (w, h) = (mode.size().0 as u32, mode.size().1 as u32);
     let t0 = now();
     let mut buffer = card.create_dumb_buffer((w, h), DrmFourcc::Xrgb8888, 32).map_err(|e| format!("dumb buffer {w}x{h}: {e}"))?;
@@ -409,9 +535,50 @@ fn show_on(path: &Path, card: Card, cache: &mut FrameCache) -> Result<Result<Dis
         Ok(c) => format!("mode {:?}, fb {:?}", c.mode().map(|m| m.size()), c.framebuffer()),
         Err(e) => format!("unknown ({e})"),
     };
-    card.set_crtc(crtc, Some(fb), (0, 0), &[conn], Some(mode)).map_err(|e| format!("set crtc {crtc:?}: {e}"))?;
-    log!("{}: frame {w}x{h} on {conn:?} {crtc:?} fb {fb:?} in {:.0} ms; CRTC before: {before}", path.display(), (now() - t0) * 1000.0);
-    Ok(Ok(Display { path: path.to_path_buf(), card, crtc, fb, buffer, w: w as usize, frame, faded: false }))
+    let how = if by_plane {
+        let plane = primary_plane(&card, crtc).map_err(|e| format!("find the primary plane of {crtc:?}: {e}"))?;
+        card.set_plane(plane, crtc, Some(fb), 0, (0, 0, w, h), (0, 0, w << 16, h << 16))
+            .map_err(|e| format!("set plane {plane:?}: {e}"))?;
+        "set_plane"
+    } else {
+        card.set_crtc(crtc, Some(fb), (0, 0), &[conn], Some(mode)).map_err(|e| format!("set crtc {crtc:?}: {e}"))?;
+        "set_crtc"
+    };
+    log!("{}: frame {w}x{h} by {how} on {conn:?} {crtc:?} fb {fb:?} in {:.0} ms; CRTC before: {before}", path.display(), (now() - t0) * 1000.0);
+    let bar = art::bar_rect(w as usize, h as usize);
+    Ok(Ok(Display { path: path.to_path_buf(), card, crtc, fb, buffer, w: w as usize, frame, faded: false, bar, painted: None }))
+}
+
+/// Drivers whose frame goes on by set_plane (see show_on).
+const PLANE_DRIVERS: [&str; 1] = ["i915"];
+/// A card with no connected output yet is checked again after this long. Each check of an i915 card probes its
+/// connectors (pick_output with force), so not faster than four times a second.
+const WAIT_RECHECK: f64 = 0.25;
+/// The bar appears BAR_DELAY seconds after the splash starts and fades in over BAR_FADE, so the first splash frame
+/// is still the boot menu's last frame.
+const BAR_DELAY: f64 = 0.4;
+const BAR_FADE: f64 = 0.4;
+
+/// Put the bar at full fill into `d.frame`, so a fade to FADE_TO starts from the frame as it is on screen.
+fn bake_bar(d: &mut Display) {
+    let px = art::draw_bar(&d.frame, d.w, d.bar, 1.0, 1.0, None);
+    for (row, src) in px.chunks_exact(d.bar.2).enumerate() {
+        let at = (d.bar.1 + row) * d.w + d.bar.0;
+        d.frame[at..at + d.bar.2].copy_from_slice(src);
+    }
+}
+
+/// The plane currently scanning out on `crtc` with a framebuffer: the primary plane of a running CRTC (the cursor
+/// plane has no framebuffer yet). Universal planes must be switched on, or the primary plane is not listed.
+fn primary_plane(card: &Card, crtc: crtc::Handle) -> std::io::Result<plane::Handle> {
+    card.set_client_capability(drm::ClientCapability::UniversalPlanes, true)?;
+    for p in card.plane_handles()? {
+        let info = card.get_plane(p)?;
+        if info.crtc() == Some(crtc) && info.framebuffer().is_some() {
+            return Ok(p);
+        }
+    }
+    Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no plane with a framebuffer on the CRTC"))
 }
 
 /// Who allocated framebuffer `fb_id` on `card_path` (`/dev/dri/cardN`), from debugfs `dri/N/framebuffer`
@@ -462,6 +629,12 @@ fn run(timeout: f64) {
     // gives up and restores the text console (a console-only image has no compositor at all).
     let mut greeter_at: Option<f64> = None;
     const HANDOVER_WAIT: f64 = 15.0;
+    // The progress bar (SPEC round 2 criterion 3): the model, the last time it was drawn, and the last time its fill
+    // moved by a pixel (the light band shows when it has not for BAR_STALL seconds).
+    spawn_progress_poller();
+    let mut bar = progress::Bar::new(start);
+    let (mut last_paint, mut last_moved, mut last_fill_px, mut last_report) = (0.0f64, start, 0usize, start);
+    const BAR_STALL: f64 = 0.8;
     while !STOP.load(Ordering::SeqCst)
         && now() - start < timeout
         && !(!handed.is_empty() && shown.is_empty())
@@ -485,9 +658,29 @@ fn run(timeout: f64) {
         let asked = RELEASE.load(Ordering::SeqCst);
         if greeter_at.is_none() && (asked || (vt >= 0 && vt_mode(vt) == Some(KD_TEXT))) {
             greeter_at = Some(now());
-            log!("greeter starting ({}), fading", if asked { "SIGUSR1 from --release" } else { "VT in text mode" });
+            log!("greeter starting ({}), bar to full", if asked { "SIGUSR1 from --release" } else { "VT in text mode" });
+            // Run the bar to full (about 70 ms from where it is), then end each display: with the compositor's
+            // backdrop frame on disk (it starts from the splash frame) hide the bar and keep the frame; without it
+            // fade to the colour of the stock compositor's first frame.
+            for _ in 0..200 {
+                let fill = bar.advance(now(), now() - start, systemd_progress(), true);
+                for d in shown.iter_mut().filter(|d| !d.faded) {
+                    paint_bar(d, fill, 1.0, None);
+                }
+                if fill >= 1.0 {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(8));
+            }
             for d in shown.iter_mut().filter(|d| !d.faded) {
-                fade(d);
+                let backdrop = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", d.w, d.frame.len() / d.w);
+                if Path::new(&backdrop).exists() {
+                    hide_bar(d);
+                } else {
+                    log!("{}: no {backdrop}, fading to {FADE_TO:06x}", d.path.display());
+                    bake_bar(d);
+                    fade(d);
+                }
             }
             if !waiting.is_empty() {
                 log!("closing {} card(s) without a connected output, so the compositor can open them", waiting.len());
@@ -531,7 +724,7 @@ fn run(timeout: f64) {
                     continue;
                 }
                 let card = match waiting.remove(&path) {
-                    Some((card, t)) if now() - t < 0.1 => {
+                    Some((card, t)) if now() - t < WAIT_RECHECK => {
                         waiting.insert(path, (card, t));
                         continue;
                     }
@@ -570,6 +763,24 @@ fn run(timeout: f64) {
                 }
             }
         }
+        // The bar: advance the model every tick, draw every 33 ms while a display is up and the greeter is not yet
+        // starting (the release above ends it).
+        let t = now();
+        if greeter_at.is_none() && t - last_paint >= 0.033 {
+            let fill = bar.advance(t, t - start, systemd_progress(), false);
+            let fill_px = (shown.first().map_or(640, |d| d.bar.2) as f32 * fill) as usize;
+            if fill_px != last_fill_px {
+                (last_fill_px, last_moved) = (fill_px, t);
+            }
+            let visible = ((t - start - BAR_DELAY) / BAR_FADE).clamp(0.0, 1.0) as f32;
+            let shine = (t - last_moved > BAR_STALL).then(|| (((t - last_moved) % 1.4) / 1.4) as f32);
+            let painted = shown.iter_mut().filter(|d| !d.faded).map(|d| paint_bar(d, fill, visible, shine)).filter(|&p| p).count();
+            if !shown.is_empty() && t - last_report >= 1.0 {
+                log!("bar {:.1} %, systemd {:?}, {} display(s) redrawn, last pixel step {:.1} s ago", fill * 100.0, systemd_progress(), painted, t - last_moved);
+                last_report = t;
+            }
+            last_paint = t;
+        }
         std::thread::sleep(Duration::from_millis(20));
     }
     drop(waiting);
@@ -602,10 +813,21 @@ fn run(timeout: f64) {
     }
 }
 
-fn dump(w: usize, h: usize, out: &str) -> std::io::Result<()> {
+/// `progress` None: the splash frame as it is the backdrop of the compositor (no bar); Some(p): the frame with the
+/// bar filled to p, to look at it.
+fn dump(w: usize, h: usize, out: &str, progress: Option<f32>) -> std::io::Result<()> {
     let mut f = std::io::BufWriter::new(File::create(out)?);
     write!(f, "P6\n{w} {h}\n255\n")?;
-    for p in art::frame(w, h) {
+    let mut frame = art::frame(w, h);
+    if let Some(p) = progress {
+        let rect = art::bar_rect(w, h);
+        let px = art::draw_bar(&frame, w, rect, p, 1.0, None);
+        for (row, src) in px.chunks_exact(rect.2).enumerate() {
+            let at = (rect.1 + row) * w + rect.0;
+            frame[at..at + rect.2].copy_from_slice(src);
+        }
+    }
+    for p in frame {
         f.write_all(&[(p >> 16) as u8, (p >> 8) as u8, p as u8])?;
     }
     f.flush()
@@ -631,12 +853,12 @@ fn main() {
             }
         }
         Some("--release") => release_running_splash(),
-        Some("--dump") if args.len() == 4 => {
+        Some("--dump") if args.len() == 4 || args.len() == 5 => {
             let (Ok(w), Ok(h)) = (args[1].parse(), args[2].parse()) else {
-                eprintln!("--dump <width> <height> <out.ppm>");
+                eprintln!("--dump <width> <height> <out.ppm> [<bar fill 0..1>]");
                 std::process::exit(2);
             };
-            if let Err(e) = dump(w, h, &args[3]) {
+            if let Err(e) = dump(w, h, &args[3], args.get(4).and_then(|p| p.parse().ok())) {
                 eprintln!("{}: {e}", args[3]);
                 std::process::exit(1);
             }
