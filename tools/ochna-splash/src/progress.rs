@@ -5,8 +5,10 @@
 //! * systemd: `Manager.Progress` (the share of queued jobs that are done), read once the real root is mounted,
 //!   mapped to the second part of the bar by `systemd_estimate`.
 //!
-//! Up to the hand-over the bar stays below `BEFORE_RELEASE_MAX`; when the greeter is about to start (`releasing`)
-//! it runs to full at `RELEASE_SPEED`, then the splash hides it.
+//! The bar stays below `BEFORE_RELEASE_MAX` while it is shown. When the greeter is about to start (`releasing`) and
+//! the compositor has no backdrop frame to continue from (it will fade the screen to its own colour), the bar runs
+//! to full at `RELEASE_SPEED` first; with a backdrop frame it keeps moving below full until the compositor's first
+//! frame replaces it.
 //! ponytail: the time curve is a fixed guess (the P50 splash lives about 8 s), not learned from earlier boots;
 //! upgrade path: save the splash's lifetime to the root at release and read it back from the initramfs hook.
 

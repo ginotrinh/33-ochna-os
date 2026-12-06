@@ -31,6 +31,15 @@ if [ "${BACKDROP:-0}" = 1 ]; then
     "$H/vm.sh" ssh 'chmod 0755 /usr/local/bin/ochna-backdrop'
 fi
 "${SCP[@]}" "$H/cosmic-greeter-splash.conf" root@127.0.0.1:/etc/systemd/system/cosmic-greeter.service.d/ochna-splash.conf
+# HOLD_GREETER=<seconds>: a drop-in that sorts after ochna-splash.conf and sleeps before greetd starts, so the
+# splash has no master and no compositor for that long: the frames show whether the bar still moves then.
+# SPLASH_OFF=1: add ochna.splash=0 to the ESP entries first, to check that nothing of the splash starts.
+if [ -n "${HOLD_GREETER:-}" ]; then
+    "$H/vm.sh" ssh "printf '[Service]\nExecStartPre=/bin/sleep $HOLD_GREETER\n' > /etc/systemd/system/cosmic-greeter.service.d/zz-hold.conf"
+fi
+if [ "${SPLASH_OFF:-0}" = 1 ]; then
+    "$H/vm.sh" ssh 'sed -i "/^options/ s/\$/ ochna.splash=0/" /boot/efi/loader/entries/ochna-*.conf && grep -h "^options" /boot/efi/loader/entries/ochna-*.conf'
+fi
 "$H/vm.sh" ssh 'systemctl daemon-reload && systemctl enable ochna-splash-test.service && systemctl reboot' || true
 mkdir -p "$RUN/frames"
 python3 "$H/vm-frames.py" "$RUN/mon.sock" "$RUN/frames" 25 0.2 "$RUN/serial.log" > "$RUN/frames.txt"

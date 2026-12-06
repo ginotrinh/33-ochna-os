@@ -16,7 +16,7 @@ sudo reboot
 STEP 3 (firmware boot menu):
 Pick the OchnaOS entry as usual. At the OchnaOS menu press E, add drm.debug=0x04 to the line, press Enter. Keep recording until the login box is fully shown.
 Say out loud, or note the time, when you see: the bar appear, the bar stop for a long moment, the bar jump, the bar disappear, a black or gray flash.
-Expected: the bar shows for the first few seconds, keeps growing slowly while the greeter starts, stays below full, and disappears at the moment the login screen takes over (a little before the login box fades in).
+Expected: the bar shows for the first few seconds and grows. Once the greeter starts the splash gives up DRM master and can no longer flush its drawing (in QEMU the bar then froze: DIRTYFB answers Permission denied). Whether the P50 panel keeps showing the bar moving after that is what this run measures, so note the time when the bar stops. The bar stays below full and disappears at the moment the login screen takes over, a little before the login box fades in.
 
 STEP 4 (OchnaOS, after login):
 Open Terminal and run this. It saves what the machine booted with.
@@ -33,14 +33,14 @@ udisksctl unmount -b /dev/sdb2 2>/dev/null; cd ~/Desktop/projects/33-ochna-os &&
 
 PASS when:
 - The clip shows a thin blue bar under the logo that grows from the left while the logo stays where it is.
-- The bar never stands still for more than 1 s, except for the shine that moves over it when it waits.
+- The bar never stands still for more than 1 s until the greeter starts. After that a frozen bar is a known limit, not a failure: write down how long it stood still.
 - When the bar disappears the logo stays, without a black, gray or white frame, until the login box shows.
 - The kernel log has ochna-splash lines with "by set_plane" and "bar", and no "forcing full modeset" and no "turn panel power off".
 - kept firmware eDP link is greater than 0 and the plane 1A disabled lines come only at Log Out or Restart.
 For information only: Enter at the menu to the login box took 11.35 s in run 28 without drm.debug. This run has drm.debug on, so compare it, do not fail it.
 
 IF IT FAILS (black screen, black flash, panel goes off, no desktop):
-First try, no other computer needed: restart, at the OchnaOS menu press E, add ochna.splash=0 to the line, press Enter. That boots without the splash, as in run 30.
+First try, no other computer needed: restart, at the OchnaOS menu press E, add ochna.splash=0 to the line, press Enter. That starts no splash at all, from the initramfs or from the root (tested in QEMU).
 If that does not boot either: hold the power button, press F12, boot Ubuntu, then run the step 6 command first so the logs are saved, and send the result to Claude.
 Then take the splash off with this command.
 

@@ -113,7 +113,10 @@ remove)
     journalctl -D "$MNT/var/log/journal" -b 0 -k -o short-monotonic --no-pager > "$kout" || true
     chown "${SUDO_UID:-0}:${SUDO_GID:-0}" "$out" "$kout"
     echo "splash journal saved to $out ($(wc -l < "$out") lines), kernel log to $kout ($(wc -l < "$kout") lines)"
-    rm -f -- "$MNT/$WANTS" "$MNT/$UNIT" "$MNT/$BIN" "$MNT/$DROPIN"
+    # ochna-backdrop (p50-login.sh) calls this binary with --dump at every greeter start; deleting it would leave the
+    # compositor without its backdrop frame, so it stays when the backdrop script is installed.
+    rm -f -- "$MNT/$WANTS" "$MNT/$UNIT" "$MNT/$DROPIN"
+    [ -x "$MNT/usr/local/bin/ochna-backdrop" ] || rm -f -- "$MNT/$BIN"
     rmdir --ignore-fail-on-non-empty "$MNT/$(dirname "$DROPIN")" 2>/dev/null || true
     for f in "${IR_FILES[@]}"; do rm -f -- "$MNT/etc/initramfs-tools/$f"; done
     echo "removed $BIN, $UNIT, $WANTS, $DROPIN and the initramfs hook and scripts"

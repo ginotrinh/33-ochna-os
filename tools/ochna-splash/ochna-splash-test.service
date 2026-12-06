@@ -5,6 +5,9 @@ Description=OchnaOS splash (test)
 DefaultDependencies=no
 # Started from the initramfs already (its pid file is in /run): do not start a second one.
 ConditionPathExists=!/run/ochna-splash.pid
+# ochna.splash=0 on the kernel command line turns the splash off entirely (the initramfs script honours it too);
+# without this line the unit would start a splash from the real root when the initramfs one was skipped.
+ConditionKernelCommandLine=!ochna.splash=0
 Before=systemd-udev-trigger.service
 
 [Service]

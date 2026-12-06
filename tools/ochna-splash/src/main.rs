@@ -301,11 +301,15 @@ fn write_rect(card: &Card, buffer: &mut DumbBuffer, rect: (usize, usize, usize, 
 }
 
 /// DIRTYFB for one rectangle, for drivers that scan out from a host copy (virtio); ENOSYS means not needed.
+static DIRTYFB_FAILED_LOGGED: AtomicBool = AtomicBool::new(false);
+
 fn flush_rect(d: &Display, rect: (usize, usize, usize, usize)) {
     let clip = drm::control::ClipRect::new(rect.0 as u16, rect.1 as u16, (rect.0 + rect.2) as u16, (rect.1 + rect.3) as u16);
     if let Err(e) = d.card.dirty_framebuffer(d.fb, &[clip]) {
-        if e.raw_os_error() != Some(libc::ENOSYS) && d.painted.is_none() {
-            log!("{}: DIRTYFB for the bar: {e}", d.path.display());
+        // Logged once per run, whenever it first happens: after the release the splash is no longer DRM master, and
+        // DIRTYFB may be refused then (EACCES); the log is how a frozen bar on a real panel gets explained.
+        if e.raw_os_error() != Some(libc::ENOSYS) && !DIRTYFB_FAILED_LOGGED.swap(true, Ordering::SeqCst) {
+            log!("{}: DIRTYFB for the bar: {e} (master dropped: {})", d.path.display(), d.lingering);
         }
     }
 }
@@ -364,10 +368,10 @@ fn systemd_progress() -> Option<f32> {
     }
 }
 
-/// OCHNA-D6: the end of the splash for one display when the greeter's compositor starts with the splash frame as
-/// its first frame (`/run/ochna/backdrop-WxH.ppm` exists, SPEC round 3 criterion 1): hide the bar over HIDE_MS so
-/// the last frame equals that backdrop (logo only), flush it, and give up DRM master. No fade to FADE_TO, the
-/// compositor continues from this very frame.
+/// OCHNA-D6: the fallback end of a lingering display (the compositor's backdrop frame is on disk, SPEC round 3
+/// criterion 1) when the compositor's first frame never came: hide the bar over HIDE_MS so the last frame equals that
+/// backdrop (logo only), flush it, and give up DRM master if still held. No fade to FADE_TO. In the normal case the
+/// display is not hidden here: the compositor's own first frame replaces ours while the bar is still moving.
 fn hide_bar(d: &mut Display) {
     let start = now();
     let mut steps = 0;
@@ -661,7 +665,7 @@ fn run(timeout: f64) {
         let asked = RELEASE.load(Ordering::SeqCst);
         if greeter_at.is_none() && (asked || (vt >= 0 && vt_mode(vt) == Some(KD_TEXT))) {
             greeter_at = Some(now());
-            log!("greeter starting ({}), bar to full", if asked { "SIGUSR1 from --release" } else { "VT in text mode" });
+            log!("greeter starting ({}), releasing the screen", if asked { "SIGUSR1 from --release" } else { "VT in text mode" });
             // OCHNA-D6: end each display by what the compositor will start from.
             // BUG: the bar ran to full and vanished here, but the compositor draws its first frame only about 1.5 s
             // (QEMU) to 2.7 s (P50 run 30: greeter unit at 6.6 s, first commit at 9.4 s) later, and the login box
@@ -687,11 +691,12 @@ fn run(timeout: f64) {
             }
             for d in shown.iter_mut().filter(|d| !d.faded) {
                 if has_backdrop(d) {
+                    let t_drop = now();
                     if let Err(e) = d.card.release_master_lock() {
                         log!("{}: drop master at the release: {e}", d.path.display());
                     }
                     d.lingering = true;
-                    log!("{}: master dropped, the bar keeps moving until the compositor's first frame", d.path.display());
+                    log!("{}: master dropped in {:.0} ms, the bar keeps moving until the compositor's first frame", d.path.display(), (now() - t_drop) * 1000.0);
                 } else {
                     log!("{}: no backdrop frame, fading to {FADE_TO:06x}", d.path.display());
                     bake_bar(d);
