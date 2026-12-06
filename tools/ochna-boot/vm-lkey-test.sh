@@ -18,9 +18,10 @@ vm() { "$R/tools/ochna-splash/vm.sh" ssh "$@"; }
 fail=0
 check() { if vm "$2" >/dev/null 2>&1; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }
 
-DEB=$(ls "$R"/out/desktop/ochna-boot/ochna-boot_*_amd64.deb | tail -n1)
+# BOOT_DEB and SPLASH_DEB name other files, e.g. the debs of a CI run (the desktop-ochna-extras artifact).
+DEB=${BOOT_DEB:-$(ls "$R"/out/desktop/ochna-boot/ochna-boot_*_amd64.deb | tail -n1)}
 "${SCP[@]}" "$DEB" root@127.0.0.1:/tmp/ochna-boot.deb
-SPLASH_DEB=$(ls "$R"/out/desktop/ochna-splash/ochna-splash_*_amd64.deb | tail -n1)
+SPLASH_DEB=${SPLASH_DEB:-$(ls "$R"/out/desktop/ochna-splash/ochna-splash_*_amd64.deb | tail -n1)}
 "${SCP[@]}" "$SPLASH_DEB" root@127.0.0.1:/tmp/ochna-splash.deb
 vm "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /tmp/ochna-splash.deb /tmp/ochna-boot.deb 2>&1 | tail -2; mkdir -p /etc/kernel/cmdline.d; printf 'quiet loglevel=3 vt.global_cursor_default=0 drm_kms_helper.fbdev_emulation=0\n' > /etc/kernel/cmdline.d/50-splash.conf; /usr/lib/ochna/esp-sync"
 echo "== entry options before the boot"
@@ -40,7 +41,8 @@ for at in [3, 4, 5, 7, 9, 11, 13, 15]:
     if mode != 'normal' and at >= 5:
         s.sendall(b'sendkey l\n')
         time.sleep(0.3)
-    if at <= 5:
+    if at <= 5 or at in (9, 13):
+        # 3 to 5 s: the menu; 9 and 13 s: what the L boot shows (the text console and the log, SPEC criterion 5)
         s.sendall(('screendump ' + sys.argv[3] + '-' + str(at) + '.ppm\n').encode())
         time.sleep(0.4)
     s.close()

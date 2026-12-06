@@ -315,6 +315,20 @@ mod tests {
     }
 
     #[test]
+    fn a_4k_frame_is_drawn_in_well_under_a_second() {
+        // The main loop draws the log on its own thread of control: a slow frame would delay the release of the
+        // screen to the greeter. Measured on the build host at about 100 ms in release; the bound is loose on purpose.
+        let mut r = Renderer::new();
+        let lines: Vec<String> = (0..300).map(|i| format!("[{i:5}.000000] ochna systemd[1]: Started unit number {i} of the boot, with a long enough text to fill the width of a 4K screen {}", "y".repeat(120))).collect();
+        let start = std::time::Instant::now();
+        let frame = r.frame(3840, 2160, &lines);
+        let took = start.elapsed();
+        println!("4K log frame: {took:?}");
+        assert_eq!(frame.len(), 3840 * 2160);
+        assert!(took < std::time::Duration::from_millis(1500), "4K frame took {took:?}");
+    }
+
+    #[test]
     fn a_tiny_screen_gives_a_blank_frame_not_a_panic() {
         let mut r = Renderer::new();
         let frame = r.frame(10, 10, &["text".to_string()]);

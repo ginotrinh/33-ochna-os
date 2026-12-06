@@ -40,9 +40,13 @@ what it found.
 
 { dpkg -l ochna-boot ochna-splash \
     | tail -2
-  grep -a -c "L Boot with log" \
-    /usr/lib/ochna/ochna-boot.efi \
-    || echo "menu file has no L hint text"
+  echo "L hint in the menu file: $(grep -a -c \
+    'L Boot with log' \
+    /usr/lib/ochna/ochna-boot.efi) (want 1)"
+  sudo cmp /usr/lib/ochna/ochna-boot.efi \
+    /boot/efi/EFI/ochna/ochna-boot.efi \
+    && echo "menu on the ESP: same file" \
+    || echo "menu on the ESP: DIFFERENT"
   [ -e /usr/local/bin/ochna-splash ] \
     && echo "STILL THERE: hand copy" \
     || echo "gone: hand copy"
@@ -63,9 +67,9 @@ sudo mkdir -p /etc/kernel/cmdline.d
 echo drm.debug=0x04 | sudo tee \
   /etc/kernel/cmdline.d/90-debug.conf
 sudo /usr/lib/ochna/esp-sync
-echo "debug entries: $(grep -h ^options \
-  /boot/efi/loader/entries/ochna-*.conf \
-  | grep -c drm.debug)"
+sudo sh -c 'echo "debug entries: $(grep -h \
+  ^options /boot/efi/loader/entries/ochna-*.conf \
+  | grep -c drm.debug)"'
 
 
 STEP 4 (OchnaOS)
@@ -84,11 +88,16 @@ the screen shows text lines of the boot (the
 console), then the login. Log in, open
 Terminal and run this block:
 
-cat /proc/cmdline > ~/ochna-run34-l.txt
-echo "quiet: $(grep -c -w quiet \
-  /proc/cmdline)  splash-off: \
-$(grep -c ochna.splash=0 /proc/cmdline)" \
-  >> ~/ochna-run34-l.txt
+{ cat /proc/cmdline
+  echo "quiet: $(grep -c -w quiet \
+    /proc/cmdline)  splash-off: \
+$(grep -c ochna.splash=0 /proc/cmdline)"
+  echo "splash lines in the kernel log: \
+$(sudo journalctl -b -k --no-pager \
+    | grep -c 'ochna-splash:') (want 0)"
+  [ -e /dev/fb0 ] && echo "text console: yes" \
+    || echo "text console: NO (/dev/fb0)"
+} > ~/ochna-run34-l.txt 2>&1
 cat ~/ochna-run34-l.txt
 
 
@@ -114,9 +123,9 @@ and go back to Ubuntu: when the menu
 appears press an arrow key (it stops the
 5 s countdown), then pick Ubuntu 26.04.
 
-sudo rm /etc/kernel/cmdline.d/90-debug.conf
-sudo /usr/lib/ochna/esp-sync
-sudo reboot
+sudo sh -c 'rm /etc/kernel/cmdline.d/90-debug.conf
+/usr/lib/ochna/esp-sync
+reboot'
 
 
 STEP 8 (Ubuntu)
@@ -141,26 +150,39 @@ PASS when
   boot, no splash. The file shows
   "quiet: 0  splash-off: 1" and a command
   line without quiet, loglevel= and
-  drm_kms_helper.fbdev_emulation=0.
+  drm_kms_helper.fbdev_emulation=0, "want 0"
+  splash lines and "text console: yes".
 - Esc (step 6): the clip shows the log on
   screen and, after the second Esc, the
   splash back. If it does not work, write
   down how long you waited and say so.
 - No black or gray screen of more than
-  about 2 s in the clips, except the
-  panel going dark for about a second when
-  the text console starts (L only).
+  about 2 s in the Esc clip. The L boot is
+  not held to that: it starts the text
+  console, which darkens the panel for a
+  second or two, as the boot did before
+  the splash existed.
+- Esc works from about 2 s after the boot
+  starts (the keyboard driver is up by
+  then). Pressed after the login screen
+  starts it relies on the panel showing
+  drawing made without DRM master, which
+  was only weakly seen in run 32.
 
 IF IT FAILS
 -----------
 Black screen, black flash, no desktop.
 
 First try: restart, at the OchnaOS menu
-press E, press End, type a space and
-ochna.splash=0 (the screen may not show
-the end of the line), press Enter.
-Then tell Claude. Do NOT remove the
-ochna-splash package by hand.
+press the L key once. It boots with the
+text console and no splash, one key, no
+typing. Then tell Claude.
+Fallback if L does not help: press E at
+the menu, type a space and ochna.splash=0
+at the end of the line (the screen may
+not show it), press Enter.
+Do NOT remove the ochna-splash package
+by hand.
 
 If OchnaOS does not boot even then: hold
 the power button, press F12, boot Ubuntu.
