@@ -1,0 +1,55 @@
+RUN 30: apt update on the P50 (kernel 6.18.65-2ochna, desktop +ochna27).
+Each command sits on its own line: copy the line, paste it in the terminal.
+Do NOT run p50-login.sh remove or kernel/p50-i915.sh remove.
+
+STEP 1 (OchnaOS):
+Boot OchnaOS normally (do not press E), log in, open Terminal.
+
+STEP 2 (OchnaOS, takes a few minutes because of the NVIDIA module rebuild):
+Last line must be exit=0. Any other value, even 3: stop, do not reboot, tell Claude.
+
+sudo sh -c 'ochna-update; echo "exit=$?"' 2>&1 | tee ~/ochna-update.log
+
+STEP 3 (OchnaOS):
+The two numbers on the ESP line must be equal. If they differ, tell Claude before rebooting.
+
+sudo sh -c 'n=$(ls /boot/efi/loader/entries/ochna-*.conf | wc -l); f=$(grep -l fbdev_emulation=0 /boot/efi/loader/entries/ochna-*.conf | wc -l); echo "ESP entries: $n, with fbdev_emulation=0: $f"' | tee ~/ochna-run30-before.txt
+
+dpkg -l linux-image-6.18.65-ochna cosmic-comp cosmic-greeter cosmic-session | tail -5 | tee -a ~/ochna-run30-before.txt
+
+STEP 4 (OchnaOS):
+Start the 120 fps recording, then reboot. The old compositor is still in memory, so the fade is not measured this time.
+
+sudo reboot
+
+STEP 5 (menu):
+At the menu press E, add drm.debug=0x04 to the line, press Enter. Keep recording until the login screen. Keep the room quiet and say out loud when you hear a click.
+
+STEP 6 (OchnaOS, after login):
+Watch the top bar and the dock bounce. Then in Terminal run:
+
+{ uname -v; cat /proc/cmdline; lsmod | grep -c nvidia; grep -v '^#' /etc/ochna/transitions.conf; } > ~/ochna-run30-after.txt 2>&1; cat ~/ochna-run30-after.txt
+
+STEP 7 (OchnaOS):
+Log Out while Terminal is still open, then log in again.
+
+STEP 8 (OchnaOS):
+Restart. When the menu appears press an arrow key (it stops the 5 s countdown), then pick Ubuntu 26.04.
+
+STEP 9 (Ubuntu):
+Run this, then tell Claude the run is done and which clip number it is.
+
+udisksctl unmount -b /dev/sdb2 2>/dev/null; cd ~/Desktop/projects/33-ochna-os && sudo tools/ochna-splash/p50-boot-log.sh run30
+
+PASS when:
+- exit=0 and the two numbers in step 3 are equal.
+- The kernel: line has #2ochna and Dec 5.
+- kept firmware eDP link is greater than 0.
+- forcing full modeset, turn panel power off and plane 1A disabled are all 0.
+- The clip has no dark or gray frame from Enter to login.
+- Log Out fades evenly and the picture is not zoomed.
+- Frame pacing is not worse than run 29. If it is worse, suspect Mesa 26.2.4 and libdrm 2.4.134 that came with the update.
+
+IF IT FAILS (no desktop, black screen, black flash):
+Hold the power button, press F12, boot Ubuntu, run the step 9 command and send the result to Claude.
+The kernel rollback script tools/ochna-splash/p50-kernel-rollback.sh has never been run, so Claude runs it together with you.
