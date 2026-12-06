@@ -1,0 +1,48 @@
+RUN 34b: the Esc key boot (P50)
+===============================
+The L key part of run 34 passed. The Esc part
+did not run: the machine was restarted from
+the login screen a few seconds after the L
+boot, so it never reached the Esc boot.
+The test is still armed. You do two things:
+1. film the screen with the phone,
+2. at the OchnaOS menu do NOT press L:
+   just wait, or press Enter.
+Do not touch anything on the login screen.
+
+STEP 1 (menu)
+-------------
+Start the 120 fps recording. Boot OchnaOS
+the usual way (wait for the countdown, or
+press Enter). Keep filming.
+
+STEP 2 (it runs by itself)
+--------------------------
+You see the logo and bar, then for about a
+second and a half a dark screen with text
+(the log, Esc is pressed for you), then the
+splash again, then the login screen.
+Do NOT click Restart or anything else.
+About half a minute after the login screen
+the test ends. Stop the recording.
+
+STEP 3 (Ubuntu)
+---------------
+Restart: at the menu press an arrow key
+(stops the countdown), pick Ubuntu. Then:
+
+udisksctl unmount -b /dev/sdb2 2>/dev/null
+cd ~/Desktop/projects/33-ochna-os
+sudo tools/ochna-splash/p50-boot-log.sh run34b
+
+Tell Claude the clip number.
+
+IF SOMETHING GOES WRONG
+-----------------------
+- Black screen, no desktop: at the menu
+  press L (text console, no splash), then
+  tell Claude.
+- To stop the test any time (OchnaOS):
+  sudo ochna-splash-test cancel
+- Where it is now (OchnaOS):
+  sudo ochna-splash-test status
