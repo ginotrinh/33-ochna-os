@@ -681,7 +681,7 @@ fn run(timeout: f64) {
             let has_backdrop = |d: &Display| Path::new(&format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", d.w, d.frame.len() / d.w)).exists();
             if shown.iter().any(|d| !d.faded && !has_backdrop(d)) {
                 for _ in 0..200 {
-                    let fill = bar.advance(now(), now() - start, systemd_progress(), true);
+                    let fill = bar.advance(now(), now() - start, systemd_progress(), progress::Phase::Releasing);
                     for d in shown.iter_mut().filter(|d| !d.faded && !has_backdrop(d)) {
                         paint_bar(d, fill, 1.0, None);
                     }
@@ -790,7 +790,8 @@ fn run(timeout: f64) {
         // starting (the release above ends it).
         let t = now();
         if (greeter_at.is_none() || shown.iter().any(|d| d.lingering)) && t - last_paint >= 0.033 {
-            let fill = bar.advance(t, t - start, systemd_progress(), false);
+            let phase = if shown.iter().any(|d| d.lingering) { progress::Phase::Lingering } else { progress::Phase::Before };
+            let fill = bar.advance(t, t - start, systemd_progress(), phase);
             let fill_px = (shown.first().map_or(640, |d| d.bar.2) as f32 * fill) as usize;
             if fill_px != last_fill_px {
                 (last_fill_px, last_moved) = (fill_px, t);

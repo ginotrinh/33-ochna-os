@@ -1,0 +1,114 @@
+RUN 32: smoother progress bar (P50)
+====================================
+Same splash as run 31, new bar model:
+- the bar climbs in ramps, no jumps
+- it creeps while it waits for systemd
+- after the greeter starts it keeps going
+  to 99 % until the login screen takes over
+
+How to read this file:
+- Copy a command block, paste it in the
+  terminal. A line ending in \ continues
+  on the next line, paste both.
+- Run 31 passed. The old splash is still
+  installed, step 1 replaces it.
+- Do NOT run p50-login.sh remove or
+  kernel/p50-i915.sh remove.
+
+
+STEP 1 (Ubuntu)
+---------------
+Install the new splash. It rebuilds the
+OchnaOS initrd. The last lines must say
+the initrd has ochna-splash entries and
+end with "installed". Any error: stop,
+tell Claude.
+
+cd ~/Desktop/projects/33-ochna-os && \
+  sudo tools/ochna-splash/p50-install.sh install
+
+
+STEP 2 (Ubuntu)
+---------------
+Start the 120 fps recording on the phone,
+pointed at the screen. Then reboot.
+
+sudo reboot
+
+
+STEP 3 (firmware boot menu)
+---------------------------
+Pick the OchnaOS entry as usual.
+At the OchnaOS menu press E, add
+drm.debug=0x04 to the line, press Enter.
+Keep recording until the login box is
+fully shown. Note the time when you see:
+- the bar stop for a long moment
+- the bar jump
+- the bar stop growing before it vanishes
+- a black or gray flash
+
+Then log in and open Terminal if you
+like, nothing to run there this time.
+
+
+STEP 4 (OchnaOS)
+----------------
+Restart. When the menu appears press an
+arrow key (it stops the 5 s countdown),
+then pick Ubuntu 26.04.
+
+
+STEP 5 (Ubuntu)
+---------------
+Paste this block, then tell Claude the
+run is done and which clip number it is.
+
+udisksctl unmount -b /dev/sdb2 2>/dev/null
+cd ~/Desktop/projects/33-ochna-os
+sudo tools/ochna-splash/p50-boot-log.sh run32
+
+
+PASS when
+---------
+- The bar grows in smooth ramps. No step
+  bigger than about 10 % of its length
+  (run 31 had 29 % to 57 % in half a
+  second).
+- The bar stands still no longer than
+  about 0.8 s. The one allowed stop is
+  when the screen switches to the Intel
+  driver, about 5 s after the splash
+  starts (run 31: 0.7 s).
+- After the greeter starts (about 5.5 s
+  after the splash starts) the bar keeps
+  growing, from about 80 % to 99 %,
+  until it vanishes. Expected on this
+  panel: Claude measures the growth in
+  the clip.
+  If it stays frozen after that point:
+  the Intel driver does not show writes
+  made without DRM master. Not a failure,
+  it is the answer to the open question.
+- The kernel log has no "forcing full
+  modeset" and no "turn panel power off".
+- No black, gray or white frame from
+  Enter to the login box.
+
+IF IT FAILS
+-----------
+Black screen, black flash, panel goes
+off, no desktop.
+
+First try: restart, at the OchnaOS menu
+press E, add ochna.splash=0 to the line,
+press Enter. No splash starts at all.
+
+If that does not boot either: hold the
+power button, press F12, boot Ubuntu.
+Run the step 5 block first so the logs
+are saved, and send the result to Claude.
+Then take the splash off:
+
+cd ~/Desktop/projects/33-ochna-os && \
+  sudo tools/ochna-splash/p50-install.sh remove
