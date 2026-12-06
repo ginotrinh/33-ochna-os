@@ -1,0 +1,120 @@
+RUN 33: splash arrives through apt (P50)
+=========================================
+SPEC round 2 criterion 8. The splash is now
+a package (ochna-splash). ochna-update must
+bring it to this machine, replace the hand
+install, and the boot must look like run 32.
+
+How to read this file:
+- Copy a command block, paste it in the
+  terminal. A line ending in \ continues
+  on the next line, paste both.
+- The hand-installed splash is still on
+  the machine. Do NOT run p50-install.sh
+  remove before this run.
+- Do NOT run p50-login.sh remove or
+  kernel/p50-i915.sh remove.
+
+To read this in OchnaOS, get it with:
+B=https://raw.githubusercontent.com/ginotrinh
+curl -sLO $B/33-ochna-os/main/docs/test-runs/\
+run33-splash-package.txt
+
+
+STEP 1 (OchnaOS)
+----------------
+Boot OchnaOS as usual (no E). Log in, open
+Terminal. Update. It takes some minutes.
+The last line must be exit=0. Any other
+value, even 3: stop, tell Claude.
+
+sudo sh -c 'ochna-update; echo "exit=$?"' \
+  2>&1 | tee ~/ochna-update33.log
+
+
+STEP 2 (OchnaOS, same terminal)
+-------------------------------
+Check what the update did. This saves
+the answers in a file.
+
+{ dpkg -l ochna-splash linux-ochna | tail -2
+  ls /etc/initramfs-tools/hooks \
+    /usr/local/bin /usr/bin | grep ochna
+  lsinitramfs /boot/initrd.img-6.18.65-ochna \
+    | grep -c ochna-splash
+  cmp /boot/initrd.img-6.18.65-ochna \
+    /boot/efi/ochna/6.18.65-ochna/initrd.img \
+    && echo ESP-initrd-same
+} > ~/ochna-run33-before.txt 2>&1
+cat ~/ochna-run33-before.txt
+
+
+STEP 3 (OchnaOS)
+----------------
+Start the 120 fps recording on the phone,
+pointed at the screen. Then reboot.
+
+sudo reboot
+
+
+STEP 4 (firmware boot menu)
+---------------------------
+Pick the OchnaOS entry as usual.
+At the OchnaOS menu press E, add
+drm.debug=0x04 to the line, press Enter.
+Keep recording until the login box is
+fully shown. Log in.
+
+
+STEP 5 (OchnaOS)
+----------------
+Restart. When the menu appears press an
+arrow key (it stops the 5 s countdown),
+then pick Ubuntu 26.04.
+
+
+STEP 6 (Ubuntu)
+---------------
+Paste this block, then tell Claude the
+run is done and which clip number it is.
+
+udisksctl unmount -b /dev/sdb2 2>/dev/null
+cd ~/Desktop/projects/33-ochna-os
+sudo tools/ochna-splash/p50-boot-log.sh run33
+
+
+PASS when
+---------
+- ochna-update ends with exit=0 and its
+  list of changes has ochna-splash as a
+  new package and a new linux-ochna.
+- The check file shows: ochna-splash
+  installed, ochna-splash only in
+  /usr/bin (nothing in /etc/initramfs-tools
+  or /usr/local/bin), the initrd count is
+  3 or more, and ESP-initrd-same.
+- The boot looks like run 32: the bar
+  grows smoothly, vanishes when the login
+  screen takes over, no black, gray or
+  white frame.
+- The kernel log has no "forcing full
+  modeset" and no "turn panel power off".
+
+IF IT FAILS
+-----------
+Black screen, black flash, panel goes
+off, no desktop.
+
+First try: restart, at the OchnaOS menu
+press E, add ochna.splash=0 to the line,
+press Enter. No splash starts at all.
+Then in OchnaOS:
+
+sudo apt remove ochna-splash
+
+If OchnaOS does not boot even then: hold
+the power button, press F12, boot Ubuntu.
+Run the step 6 block first so the logs
+are saved, and send the result to Claude.
+Claude restores the saved initrd with you
+(build/initrd.img-6.18.65-ochna.pre-splash).
