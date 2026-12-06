@@ -61,7 +61,9 @@ static KMSG_FD: AtomicI32 = AtomicI32::new(-1);
 fn emit(line: &str) {
     let fd = KMSG_FD.load(Ordering::SeqCst);
     if fd >= 0 {
-        let rec = format!("<6>ochna-splash: {line}");
+        // The splash's own clock is inside the record: the journal stamp of a /dev/kmsg write was seen lagging the
+        // write by up to a second (QEMU), so lines are lined up against this number, not against the stamp.
+        let rec = format!("<6>ochna-splash: [{:.3}] {line}", now());
         unsafe { libc::write(fd, rec.as_ptr().cast(), rec.len()) };
     } else {
         eprintln!("[{:.3}] ochna-splash: {line}", now());
@@ -819,7 +821,12 @@ fn run(timeout: f64) {
     };
     log!("exit after {:.2} s ({why}), {} card(s) still showing the splash", now() - start, shown.len());
     // A lingering display still here never got the compositor's frame: leave the logo without a bar frozen near full.
+    // Master first: DIRTYFB, which the last paint needs, is refused without it (QEMU virtio). A compositor that holds
+    // master makes this fail; then it has the screen and this display would have been handed over already.
     for d in shown.iter_mut().filter(|d| d.lingering) {
+        if let Err(e) = d.card.acquire_master_lock() {
+            log!("{}: take master for the last frame: {e}", d.path.display());
+        }
         hide_bar(d);
     }
     for d in &shown {

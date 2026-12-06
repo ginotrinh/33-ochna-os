@@ -16,12 +16,12 @@ sudo reboot
 STEP 3 (firmware boot menu):
 Pick the OchnaOS entry as usual. At the OchnaOS menu press E, add drm.debug=0x04 to the line, press Enter. Keep recording until the login box is fully shown.
 Say out loud, or note the time, when you see: the bar appear, the bar stop for a long moment, the bar jump, the bar disappear, a black or gray flash.
-Expected: the bar shows for the first few seconds and grows. Once the greeter starts the splash gives up DRM master and can no longer flush its drawing (in QEMU the bar then froze: DIRTYFB answers Permission denied). Whether the P50 panel keeps showing the bar moving after that is what this run measures, so note the time when the bar stops. The bar stays below full and disappears at the moment the login screen takes over, a little before the login box fades in.
+Expected: the bar shows for the first few seconds and grows. Once the greeter starts the splash gives up DRM master and can no longer flush its drawing (in QEMU the bar then froze: DIRTYFB answers Permission denied). Whether the P50 panel keeps showing the bar moving after that is what this run measures, so note the time when the bar stops. After the greeter starts the fill moves very little anyway (it sat at 94 % for 4 s in QEMU), so the shine band is the only thing that shows life there. Two different stops mean two different things: a bar that stops when the screen switches from the menu picture to the splash, about when the Intel driver starts, means the splash never drew on the Intel panel and you are looking at the old picture; a bar that stops when the greeter starts is the master limit. The bar stays below full and disappears at the moment the login screen takes over, a little before the login box fades in.
 
 STEP 4 (OchnaOS, after login):
 Open Terminal and run this. It saves what the machine booted with.
 
-{ uname -v; cat /proc/cmdline; ls -la /usr/local/bin/ochna-splash /run/ochna/; } > ~/ochna-run31-after.txt 2>&1; cat ~/ochna-run31-after.txt
+{ uname -v; cat /proc/cmdline; ls -la /usr/local/bin/ochna-splash /run/ochna/; sudo sh -c 'cat /sys/kernel/debug/dri/*/i915_fbc_status /sys/kernel/debug/dri/*/i915_edp_psr_status'; } > ~/ochna-run31-after.txt 2>&1; cat ~/ochna-run31-after.txt
 
 STEP 5 (OchnaOS):
 Restart. When the menu appears press an arrow key (it stops the 5 s countdown), then pick Ubuntu 26.04.
