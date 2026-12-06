@@ -259,6 +259,9 @@ struct Display {
     /// The splash frame without the bar; the bar is drawn over it (`paint_bar`), and the fade starts from it.
     frame: Vec<u32>,
     faded: bool,
+    /// The greeter started and this display had the compositor's backdrop on disk: DRM master is given up, but the
+    /// bar keeps moving until the compositor's first frame replaces ours (`hide_bar` only if that never comes).
+    lingering: bool,
     /// Where the progress bar goes (art::bar_rect).
     bar: (usize, usize, usize, usize),
     /// Last fill (in bar pixels), visibility (0..=255) and shine drawn, to skip frames that would look the same.
@@ -546,7 +549,7 @@ fn show_on(path: &Path, card: Card, cache: &mut FrameCache) -> Result<Result<Dis
     };
     log!("{}: frame {w}x{h} by {how} on {conn:?} {crtc:?} fb {fb:?} in {:.0} ms; CRTC before: {before}", path.display(), (now() - t0) * 1000.0);
     let bar = art::bar_rect(w as usize, h as usize);
-    Ok(Ok(Display { path: path.to_path_buf(), card, crtc, fb, buffer, w: w as usize, frame, faded: false, bar, painted: None }))
+    Ok(Ok(Display { path: path.to_path_buf(), card, crtc, fb, buffer, w: w as usize, frame, faded: false, lingering: false, bar, painted: None }))
 }
 
 /// Drivers whose frame goes on by set_plane (see show_on).
@@ -659,25 +662,38 @@ fn run(timeout: f64) {
         if greeter_at.is_none() && (asked || (vt >= 0 && vt_mode(vt) == Some(KD_TEXT))) {
             greeter_at = Some(now());
             log!("greeter starting ({}), bar to full", if asked { "SIGUSR1 from --release" } else { "VT in text mode" });
-            // Run the bar to full (about 70 ms from where it is), then end each display: with the compositor's
-            // backdrop frame on disk (it starts from the splash frame) hide the bar and keep the frame; without it
-            // fade to the colour of the stock compositor's first frame.
-            for _ in 0..200 {
-                let fill = bar.advance(now(), now() - start, systemd_progress(), true);
-                for d in shown.iter_mut().filter(|d| !d.faded) {
-                    paint_bar(d, fill, 1.0, None);
+            // OCHNA-D6: end each display by what the compositor will start from.
+            // BUG: the bar ran to full and vanished here, but the compositor draws its first frame only about 1.5 s
+            // (QEMU) to 2.7 s (P50 run 30: greeter unit at 6.6 s, first commit at 9.4 s) later, and the login box
+            // some 1.5 s after that, so a still logo stood alone for several seconds: the machine looked hung.
+            // FIX: with the compositor's backdrop frame on disk (it starts from the splash frame), give up DRM master
+            // now and keep the display `lingering`: the bar keeps moving, capped below full, until the compositor's
+            // first frame replaces ours (the retain below). Without a backdrop run the bar to full and fade to the
+            // colour of the stock compositor's first frame, as before.
+            // WHY not hold master and keep painting: the compositor must be master the moment it starts (P50 run 4);
+            // writing pixels into our own dumb buffer needs no master on i915 (scanout reads the memory).
+            let has_backdrop = |d: &Display| Path::new(&format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", d.w, d.frame.len() / d.w)).exists();
+            if shown.iter().any(|d| !d.faded && !has_backdrop(d)) {
+                for _ in 0..200 {
+                    let fill = bar.advance(now(), now() - start, systemd_progress(), true);
+                    for d in shown.iter_mut().filter(|d| !d.faded && !has_backdrop(d)) {
+                        paint_bar(d, fill, 1.0, None);
+                    }
+                    if fill >= 1.0 {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(8));
                 }
-                if fill >= 1.0 {
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(8));
             }
             for d in shown.iter_mut().filter(|d| !d.faded) {
-                let backdrop = format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", d.w, d.frame.len() / d.w);
-                if Path::new(&backdrop).exists() {
-                    hide_bar(d);
+                if has_backdrop(d) {
+                    if let Err(e) = d.card.release_master_lock() {
+                        log!("{}: drop master at the release: {e}", d.path.display());
+                    }
+                    d.lingering = true;
+                    log!("{}: master dropped, the bar keeps moving until the compositor's first frame", d.path.display());
                 } else {
-                    log!("{}: no {backdrop}, fading to {FADE_TO:06x}", d.path.display());
+                    log!("{}: no backdrop frame, fading to {FADE_TO:06x}", d.path.display());
                     bake_bar(d);
                     fade(d);
                 }
@@ -766,7 +782,7 @@ fn run(timeout: f64) {
         // The bar: advance the model every tick, draw every 33 ms while a display is up and the greeter is not yet
         // starting (the release above ends it).
         let t = now();
-        if greeter_at.is_none() && t - last_paint >= 0.033 {
+        if (greeter_at.is_none() || shown.iter().any(|d| d.lingering)) && t - last_paint >= 0.033 {
             let fill = bar.advance(t, t - start, systemd_progress(), false);
             let fill_px = (shown.first().map_or(640, |d| d.bar.2) as f32 * fill) as usize;
             if fill_px != last_fill_px {
@@ -797,6 +813,10 @@ fn run(timeout: f64) {
         "timeout"
     };
     log!("exit after {:.2} s ({why}), {} card(s) still showing the splash", now() - start, shown.len());
+    // A lingering display still here never got the compositor's frame: leave the logo without a bar frozen near full.
+    for d in shown.iter_mut().filter(|d| d.lingering) {
+        hide_bar(d);
+    }
     for d in &shown {
         close_fb(d);
     }

@@ -22,6 +22,14 @@ if [ "${INITRAMFS:-0}" = 1 ]; then
     "$H/vm.sh" ssh 'k=$(uname -r); update-initramfs -u -k "$k" >/dev/null && lsinitramfs /boot/initrd.img-$k | grep -c ochna-splash && cp /boot/initrd.img-$k /boot/efi/ochna/$k/initrd.img && echo "initrd on ESP updated"'
 fi
 "$H/vm.sh" ssh 'mkdir -p /etc/systemd/system/cosmic-greeter.service.d'
+# BACKDROP=1: also install ochna-backdrop and its drop-in the way p50-login.sh does, so the greeter unit writes
+# /run/ochna/backdrop-WxH.ppm before `ochna-splash --release` runs (drop-ins run in file name order: backdrop first).
+# The splash then takes the hide-the-bar branch instead of the fade-to-colour branch, as on the P50.
+if [ "${BACKDROP:-0}" = 1 ]; then
+    "${SCP[@]}" "$H/ochna-backdrop" root@127.0.0.1:/usr/local/bin/ochna-backdrop
+    "${SCP[@]}" "$H/ochna-backdrop.conf" root@127.0.0.1:/etc/systemd/system/cosmic-greeter.service.d/ochna-backdrop.conf
+    "$H/vm.sh" ssh 'chmod 0755 /usr/local/bin/ochna-backdrop'
+fi
 "${SCP[@]}" "$H/cosmic-greeter-splash.conf" root@127.0.0.1:/etc/systemd/system/cosmic-greeter.service.d/ochna-splash.conf
 "$H/vm.sh" ssh 'systemctl daemon-reload && systemctl enable ochna-splash-test.service && systemctl reboot' || true
 mkdir -p "$RUN/frames"
@@ -31,6 +39,10 @@ echo "== primary planes while the splash runs (unit timeout 60 s)"
 "$H/vm.sh" ssh 'for d in /sys/kernel/debug/dri/*/state; do echo "$d"; grep -A3 "^plane" "$d" | grep -E "^plane|crtc=|fb=|allocated"; done'
 echo "== splash journal"
 "$H/vm.sh" ssh 'journalctl -b -o short-monotonic -u ochna-splash-test.service --no-pager | tail -20'
+echo "== ochna-splash lines in the kernel log (the initramfs start logs to /dev/kmsg)"
+"$H/vm.sh" ssh 'journalctl -b -k -o short-monotonic --no-pager | grep "ochna-splash:" | head -60'
+echo "== backdrop files and the greeter ExecStartPre order"
+"$H/vm.sh" ssh 'ls -la /run/ochna 2>&1; systemctl show cosmic-greeter.service -p ExecStartPre | grep -o "path=[^ ;]*"; journalctl -b -u cosmic-greeter -o short-monotonic --no-pager | grep -E "ochna|release" | head -20' || true
 echo "== kernel DRM"
 "$H/vm.sh" ssh 'journalctl -b -k -o short-monotonic --no-pager | grep -E "simpledrm|virtio_gpu|Console: switching|fbcon" | head -12'
 echo "== frames (time s, mean brightness, distinct from previous)"
