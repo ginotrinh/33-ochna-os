@@ -39,14 +39,31 @@ journalctl -D "$J" -b "$B" -o short-monotonic --no-pager > "$BUILD/p50-$NAME-jou
 # Trace of the patched cosmic-comp (render/ochna.rs dlog), all boots since p50-login.sh install cleared it.
 # Greeter compositor (home /var/lib/cosmic-greeter) and user sessions (/home/*), merged in uptime order.
 # OCHNA-D6: only the newest boot of each file: lines are appended in time order, so a boot starts where the
-# uptime drops. BUG: P50 run 27 merged two OchnaOS boots by uptime (the files are only cleared by
+# uptime drops by more than 1 s (two threads writing within 10 ms can land out of order). BUG: P50 run 27 merged two OchnaOS boots by uptime (the files are only cleared by
 # p50-login.sh install, and after p50-login.sh remove nothing clears them). WHY not clear the files at remove:
 # the trace of the last run would be lost if the log command had not been run first.
 for f in "$MNT/var/lib/cosmic-greeter/ochna-comp.log" "$MNT"/home/*/ochna-comp.log; do
     [ -f "$f" ] || continue
-    awk '$1 ~ /^[0-9.]+$/ { if ($1 + 0 < last) { n = 0 } last = $1 + 0 } { line[++n] = $0 } END { for (i = 1; i <= n; i++) print line[i] }' "$f"
+    awk '$1 ~ /^[0-9.]+$/ { if ($1 + 0 < last - 1.0) { n = 0 } last = $1 + 0 } { line[++n] = $0 } END { for (i = 1; i <= n; i++) print line[i] }' "$f"
 done | sort -n > "$BUILD/p50-$NAME-comp.log" || true
 [ -s "$BUILD/p50-$NAME-comp.log" ] || rm -f "$BUILD/p50-$NAME-comp.log"
+# OCHNA-D6: evidence for SPEC phase 6 round 3 criterion 5 (the P50 got kernel, cosmic-comp and cosmic-greeter by
+# apt): the installed versions, the last three apt transactions, the DKMS and kernel lines of dpkg, and the tail of
+# term.log. WHY here: the update runs in an OchnaOS boot this script does not read, and its terminal text on a
+# phone clip is not reliable.
+APT="$BUILD/p50-$NAME-apt.txt"
+{
+    echo "== installed versions (dpkg database on the OchnaOS root)"
+    dpkg-query --admindir="$MNT/var/lib/dpkg" -W -f '${Package} ${Version} ${Status}\n' \
+        linux-image-6.18.65-ochna linux-headers-6.18.65-ochna cosmic-comp cosmic-greeter cosmic-session ochna-boot ochna-update 2>&1
+    echo; echo "== apt history, last 3 transactions"
+    awk 'BEGIN { RS = ""; ORS = "\n\n" } { b[NR] = $0 } END { for (i = NR - 2; i <= NR; i++) if (i > 0) print b[i] }' "$MNT/var/log/apt/history.log" 2>&1
+    echo "== dpkg.log lines about the kernel, dkms, nvidia, cosmic and ochna (last 60)"
+    grep -E "linux-image|linux-headers|dkms|nvidia|cosmic-|ochna" "$MNT/var/log/dpkg.log" 2>&1 | tail -60
+    echo; echo "== apt term.log, last 150 lines"
+    tail -150 "$MNT/var/log/apt/term.log" 2>&1
+} > "$APT"
+sed -n '/== installed versions/,/^$/p' "$APT" | sed '$d'
 chown "${SUDO_UID:-0}:${SUDO_GID:-0}" "$BUILD"/p50-"$NAME"-*
 
 echo "boot $B: $(grep -F "$B" "$BUILD/p50-$NAME-boots.txt" | awk '{print $3, $4, $5}')"
