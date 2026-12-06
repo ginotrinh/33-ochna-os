@@ -157,7 +157,7 @@ index d2bc5ef..2effdda 100644
          let baseline = MIN_MARGIN.max(Duration::from_nanos(refresh_interval.get() / 2));
  
 diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
-index 55d23ce..ee3ae07 100644
+index 55d23ce..2383ad8 100644
 --- a/src/backend/render/mod.rs
 +++ b/src/backend/render/mod.rs
 @@ -675,8 +675,13 @@ where
@@ -240,7 +240,7 @@ index 55d23ce..ee3ae07 100644
                      FRAME_TIME_FILTER,
                      &mut |elem| {
                          elements.extend(
-@@ -1253,6 +1277,73 @@ pub struct ScreenFilterStorage {
+@@ -1253,6 +1277,78 @@ pub struct ScreenFilterStorage {
      pub state: Option<PostprocessState>,
  }
  
@@ -295,11 +295,16 @@ index 55d23ce..ee3ae07 100644
 +            snapshots.insert(name.clone(), state);
 +        }
 +        let state = snapshots.get(&name).expect("inserted above");
++        // The texture holds the output in physical pixels at buffer scale 1, so `src` is the whole texture and
++        // `size` the output's logical size. BUG: P50 run 29 passed only `size`; smithay then takes `src` equal to
++        // `size` (texture.rs src()), the top-left quarter of the 4K texture at scale 2, and the fade showed that
++        // quarter stretched over the screen. QEMU, at scale 1, could not show it.
++        let pixels = state.output_config.size;
 +        let picture = TextureRenderElement::from_texture_render_buffer(
 +            (0., 0.),
 +            &state.texture,
 +            Some(1.0),
-+            None,
++            Some(Rectangle::from_size(Size::from((pixels.w as f64, pixels.h as f64)))),
 +            Some(output.geometry().size.as_logical()),
 +            Kind::Unspecified,
 +        );
