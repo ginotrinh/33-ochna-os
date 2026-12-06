@@ -1,0 +1,46 @@
+RUN 31: boot progress bar between the menu and the login screen (ochna-splash from the initramfs, on the P50).
+Each command sits on its own line: copy the line, paste it in the terminal.
+Run 30 (apt update) already passed, so the kernel is 6.18.65-2ochna and the packages are +ochna27.
+Do NOT run p50-login.sh remove or kernel/p50-i915.sh remove.
+
+STEP 1 (Ubuntu, you are here after run 30):
+Install the splash on the OchnaOS disk. It copies the binary and the initramfs hook, rebuilds the OchnaOS initrd, and saves a copy of the old initrd in build/initrd.img-6.18.65-ochna.pre-splash. The last lines must say the initrd has ochna-splash entries and end with "installed". Any error: stop and tell Claude.
+
+cd ~/Desktop/projects/33-ochna-os && sudo tools/ochna-splash/p50-install.sh install
+
+STEP 2 (Ubuntu):
+Start the 120 fps recording on the phone, pointed at the screen, then reboot. Keep the room quiet.
+
+sudo reboot
+
+STEP 3 (firmware boot menu):
+Pick the OchnaOS entry as usual. At the OchnaOS menu press E, add drm.debug=0x04 to the line, press Enter. Keep recording until the login screen is fully shown.
+Say out loud, or note the time, when you see: the bar appear, the bar stop for a long moment, the bar jump, a black or gray flash.
+
+STEP 4 (OchnaOS, login screen):
+Log in, then open Terminal and run this. It saves what the machine booted with.
+
+{ uname -v; cat /proc/cmdline; ls -la /usr/local/bin/ochna-splash /run/ochna/; } > ~/ochna-run31-after.txt 2>&1; cat ~/ochna-run31-after.txt
+
+STEP 5 (OchnaOS):
+Restart. When the menu appears press an arrow key (it stops the 5 s countdown), then pick Ubuntu 26.04.
+
+STEP 6 (Ubuntu):
+Run this, then tell Claude the run is done and which clip number it is.
+
+udisksctl unmount -b /dev/sdb2 2>/dev/null; cd ~/Desktop/projects/33-ochna-os && sudo tools/ochna-splash/p50-boot-log.sh run31
+
+PASS when:
+- The clip shows a thin blue bar under the logo that grows from the left to full while the logo stays where it is.
+- The bar never stands still for more than 1 s, except for the shine that moves over it when it waits.
+- When the bar is full it disappears and the logo stays, without a black, gray or white frame, until the login box shows.
+- Enter at the menu to the login screen takes no more than 12.35 s (11.35 s of run 28 plus 1 s).
+- The kernel log has ochna-splash lines with "by set_plane" and "bar", and no "forcing full modeset" and no "turn panel power off".
+- kept firmware eDP link is greater than 0 and the plane 1A disabled lines come only at Log Out or Restart.
+
+IF IT FAILS (black screen, black flash, panel goes off, no desktop):
+Hold the power button, press F12, boot Ubuntu, then take the splash off with this command and send Claude the output of step 6 first.
+
+cd ~/Desktop/projects/33-ochna-os && sudo tools/ochna-splash/p50-install.sh remove
+
+If remove itself fails, the old initrd is in build/initrd.img-6.18.65-ochna.pre-splash and Claude restores it with you.
