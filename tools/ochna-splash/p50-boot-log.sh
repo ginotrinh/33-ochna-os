@@ -38,7 +38,14 @@ journalctl -D "$J" -b "$B" -k -o short-monotonic --no-pager > "$BUILD/p50-$NAME-
 journalctl -D "$J" -b "$B" -o short-monotonic --no-pager > "$BUILD/p50-$NAME-journal.log"
 # Trace of the patched cosmic-comp (render/ochna.rs dlog), all boots since p50-login.sh install cleared it.
 # Greeter compositor (home /var/lib/cosmic-greeter) and user sessions (/home/*), merged in uptime order.
-cat "$MNT/var/lib/cosmic-greeter/ochna-comp.log" "$MNT"/home/*/ochna-comp.log 2>/dev/null | sort -n > "$BUILD/p50-$NAME-comp.log" || true
+# OCHNA-D6: only the newest boot of each file: lines are appended in time order, so a boot starts where the
+# uptime drops. BUG: P50 run 27 merged two OchnaOS boots by uptime (the files are only cleared by
+# p50-login.sh install, and after p50-login.sh remove nothing clears them). WHY not clear the files at remove:
+# the trace of the last run would be lost if the log command had not been run first.
+for f in "$MNT/var/lib/cosmic-greeter/ochna-comp.log" "$MNT"/home/*/ochna-comp.log; do
+    [ -f "$f" ] || continue
+    awk '$1 ~ /^[0-9.]+$/ { if ($1 + 0 < last) { n = 0 } last = $1 + 0 } { line[++n] = $0 } END { for (i = 1; i <= n; i++) print line[i] }' "$f"
+done | sort -n > "$BUILD/p50-$NAME-comp.log" || true
 [ -s "$BUILD/p50-$NAME-comp.log" ] || rm -f "$BUILD/p50-$NAME-comp.log"
 chown "${SUDO_UID:-0}:${SUDO_GID:-0}" "$BUILD"/p50-"$NAME"-*
 
