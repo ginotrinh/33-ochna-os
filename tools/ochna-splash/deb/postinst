@@ -1,0 +1,25 @@
+#!/bin/sh
+# OCHNA-D6: ochna-splash postinst. The package owns the splash now: take away the copies that p50-install.sh and
+# p50-login.sh put on a machine by hand, then rebuild the initrd of every installed kernel so it holds the hook.
+# BUG avoided: a hand-installed hook in /etc/initramfs-tools overrides the packaged one of the same name in
+# /usr/share/initramfs-tools, so an upgrade of the package would never reach the initrd; the unit and drop-ins of the
+# test install would run a second splash and a second backdrop writer.
+# WHY remove without asking: these paths belong to the same software; rm -f on a missing file is a no-op.
+set -e
+if [ "$1" = configure ]; then
+    rm -f /etc/initramfs-tools/hooks/ochna-splash \
+          /etc/initramfs-tools/scripts/init-top/ochna-splash \
+          /etc/initramfs-tools/scripts/init-bottom/ochna-splash \
+          /usr/local/bin/ochna-splash \
+          /usr/local/bin/ochna-backdrop \
+          /etc/systemd/system/cosmic-greeter.service.d/ochna-splash.conf \
+          /etc/systemd/system/cosmic-greeter.service.d/ochna-backdrop.conf \
+          /etc/systemd/system/sysinit.target.wants/ochna-splash-test.service \
+          /etc/systemd/system/ochna-splash-test.service
+    rmdir --ignore-fail-on-non-empty /etc/systemd/system/cosmic-greeter.service.d 2>/dev/null || true
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    if command -v update-initramfs >/dev/null 2>&1; then
+        update-initramfs -u -k all || echo "ochna-splash: update-initramfs failed, the splash is not in the initrd yet; run 'update-initramfs -u -k all' as root" >&2
+    fi
+fi
+exit 0

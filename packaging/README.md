@@ -9,6 +9,8 @@ Kho `apt` của OchnaOS: `https://ginotrinh.github.io/33-ochna-os/`, suite `stab
 | `p50-nvidia/` | gói `ochna-p50-nvidia`: metapackage trỏ tới `nvidia-driver-580` của Ubuntu, không nằm trong image; cài bằng `sudo apt install ochna-p50-nvidia` |
 | `apt/build-repo.sh` | dựng và ký kho từ thư mục `.deb` |
 
+Gói `ochna-splash` (màn chờ khởi động có thanh tiến trình) dựng ở `tools/ochna-splash/build-deb.sh` trong job `extras` của workflow `desktop`. Nó tới máy đang chạy qua `Depends` mà bản `linux-ochna` do workflow `apt` dựng thêm vào (version có hậu tố `+ochna<số run>`, vì image đặt `APT::Install-Recommends "false"` nên `Recommends` không đủ). Kiểm bằng `tools/ochna-splash/vm-deb-test.sh` (thêm `hand` để thử trên máy đã cài tay).
+
 Tên gói: gói chỉ dành cho ThinkPad P50 có `p50` trong tên (`ochna-p50-<việc>`); gói chạy được trên máy khác thì không có `p50`.
 
 ## Xuất bản

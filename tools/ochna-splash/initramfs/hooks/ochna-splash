@@ -1,8 +1,15 @@
 #!/bin/sh
 # OCHNA-D6: initramfs-tools hook, puts ochna-splash and its libraries into the initramfs.
+# The binary is /usr/bin/ochna-splash from the ochna-splash package; /usr/local/bin is where p50-install.sh puts the
+# hand-installed test build. No binary: no splash, the boot goes on without it.
 PREREQ=""
 prereqs() { echo "$PREREQ"; }
 case "$1" in prereqs) prereqs; exit 0 ;; esac
 . /usr/share/initramfs-tools/hook-functions
-[ -x /usr/local/bin/ochna-splash ] || exit 0
-copy_exec /usr/local/bin/ochna-splash /bin
+for bin in /usr/bin/ochna-splash /usr/local/bin/ochna-splash; do
+    if [ -x "$bin" ]; then
+        copy_exec "$bin" /bin
+        exit 0
+    fi
+done
+exit 0

@@ -1,0 +1,12 @@
+#!/bin/sh
+# OCHNA-D6: ochna-splash postrm. After the files are gone, rebuild the initrds so none of them still starts a splash
+# whose binary no longer exists (the init-top script exits quietly without the binary, but the hook files are gone
+# too, so a fresh initrd is the clean state).
+set -e
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    if command -v update-initramfs >/dev/null 2>&1; then
+        update-initramfs -u -k all || echo "ochna-splash: update-initramfs failed; run 'update-initramfs -u -k all' as root" >&2
+    fi
+fi
+exit 0

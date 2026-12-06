@@ -4,7 +4,8 @@
 # Run as ExecStartPre of cosmic-greeter.service (ochna-backdrop.conf). Size = the connector's preferred mode
 # (first line of /sys/class/drm/cardN-*/modes), the mode cosmic-comp picks on first start.
 # Never fails the greeter: every error is logged and skipped (exit 0), cosmic-comp then keeps its own colour.
-SPLASH=${OCHNA_SPLASH:-/usr/local/bin/ochna-splash}
+# The packaged binary is /usr/bin/ochna-splash; p50-login.sh puts a test build in /usr/local/bin. PATH finds either.
+SPLASH=${OCHNA_SPLASH:-$(command -v ochna-splash || echo /usr/local/bin/ochna-splash)}
 OUT=${OCHNA_BACKDROP_DIR:-/run/ochna}
 mkdir -p "$OUT" && chmod 0755 "$OUT" || { echo "ochna-backdrop: cannot create $OUT"; exit 0; }
 for s in /sys/class/drm/card*-*/status; do
