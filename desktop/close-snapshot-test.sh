@@ -35,7 +35,7 @@ for line in sys.stdin.read().splitlines():
     s.sendall((line + '\n').encode()); time.sleep(0.15)
 time.sleep(0.5); s.close()" "$SOCK"; }
 for _ in $(seq 1 60); do "${SSH[@]}" true 2>/dev/null && break; sleep 3; done
-PKGS="linux-image-6.18.65-ochna cosmic-comp cosmic-greeter cosmic-session ochna-boot ochna-update"
+PKGS="linux-image-6.18.65-ochna linux-ochna cosmic-comp cosmic-greeter cosmic-session ochna-boot ochna-splash ochna-update"
 if [ "${UPGRADE:-0}" = 1 ]; then
     # UPGRADE=1: no hand-built binary. The VM updates itself from the published apt repository with ochna-update,
     # reboots, and the test below runs the packaged cosmic-comp (SPEC phase 6 round 3 criterion 5). What happened
@@ -46,7 +46,7 @@ if [ "${UPGRADE:-0}" = 1 ]; then
     "${SSH[@]}" 'systemctl reboot' || true
     sleep 40
     for _ in $(seq 1 60); do "${SSH[@]}" true 2>/dev/null && break; sleep 3; done
-    "${SSH[@]}" "echo '== after'; uname -vr; cat /proc/cmdline; dpkg-query -W -f '\${Package} \${Version}\n' $PKGS; cat /etc/kernel/cmdline.d/*.conf 2>/dev/null; grep -h '^options' /boot/efi/loader/entries/ochna-*.conf; ls /boot/efi/ochna" > "$R/build/upgrade-after.txt" 2>&1
+    "${SSH[@]}" "echo '== after'; uname -vr; cat /proc/cmdline; dpkg-query -W -f '\${Package} \${Version}\n' $PKGS; cat /etc/kernel/cmdline.d/*.conf 2>/dev/null; grep -h '^options' /boot/efi/loader/entries/ochna-*.conf; ls /boot/efi/ochna; echo '== splash (OCHNA-D6 criterion 8)'; echo \"initrd entries: \$(lsinitramfs /boot/initrd.img-6.18.65-ochna | grep -c ochna-splash)\"; cmp /boot/initrd.img-6.18.65-ochna /boot/efi/ochna/6.18.65-ochna/initrd.img && echo ESP-initrd-same; echo \"splash log lines this boot: \$(journalctl -b -k --no-pager | grep -c 'ochna-splash:')\"; journalctl -b -k --no-pager | grep -E 'ochna-splash: .*(by set_|handed over|exit after)' | cut -c1-200" > "$R/build/upgrade-after.txt" 2>&1
 else
     INSTALL_CMD="install -m 0755 /tmp/cosmic-comp /usr/bin/cosmic-comp &&"
     "${SCP[@]}" "${BIN:-$R/build/src/cosmic-comp/target-quick/release/cosmic-comp}" root@127.0.0.1:/tmp/

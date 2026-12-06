@@ -67,7 +67,7 @@ APT="$BUILD/p50-$NAME-apt.txt"
 apt_evidence() {
     echo "== installed versions (dpkg database on the OchnaOS root)"
     dpkg-query --admindir="$MNT/var/lib/dpkg" -W -f '${Package} ${Version} ${Status}\n' \
-        linux-image-6.18.65-ochna linux-headers-6.18.65-ochna cosmic-comp cosmic-greeter cosmic-session ochna-boot ochna-update 2>&1
+        linux-image-6.18.65-ochna linux-headers-6.18.65-ochna linux-ochna cosmic-comp cosmic-greeter cosmic-session ochna-boot ochna-splash ochna-update 2>&1
     echo; echo "== apt history, last 3 transactions"
     awk 'BEGIN { RS = ""; ORS = "\n\n" } { b[NR] = $0 } END { for (i = NR - 2; i <= NR; i++) if (i > 0) print b[i] }' "$MNT/var/log/apt/history.log" 2>&1
     echo "== dpkg.log lines about the kernel, dkms, nvidia, cosmic and ochna (last 60)"

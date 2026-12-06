@@ -29,7 +29,7 @@ The last line must be exit=0. Any other
 value, even 3: stop, tell Claude.
 
 sudo sh -c 'ochna-update; echo "exit=$?"' \
-  2>&1 | tee ~/ochna-update33.log
+  2>&1 | tee ~/ochna-update.log
 
 
 STEP 2 (OchnaOS, same terminal)
@@ -38,11 +38,13 @@ Check what the update did. This saves
 the answers in a file.
 
 { dpkg -l ochna-splash linux-ochna | tail -2
-  ls /etc/initramfs-tools/hooks \
-    /usr/local/bin /usr/bin | grep ochna
-  lsinitramfs /boot/initrd.img-6.18.65-ochna \
+  ls -d /etc/initramfs-tools/hooks/ochna-splash \
+    /usr/local/bin/ochna-splash \
+    /usr/bin/ochna-splash
+  sudo lsinitramfs \
+    /boot/initrd.img-6.18.65-ochna \
     | grep -c ochna-splash
-  cmp /boot/initrd.img-6.18.65-ochna \
+  sudo cmp /boot/initrd.img-6.18.65-ochna \
     /boot/efi/ochna/6.18.65-ochna/initrd.img \
     && echo ESP-initrd-same
 } > ~/ochna-run33-before.txt 2>&1
@@ -88,10 +90,11 @@ PASS when
 - ochna-update ends with exit=0 and its
   list of changes has ochna-splash as a
   new package and a new linux-ochna.
-- The check file shows: ochna-splash
-  installed, ochna-splash only in
-  /usr/bin (nothing in /etc/initramfs-tools
-  or /usr/local/bin), the initrd count is
+- The check file shows: ochna-splash and
+  linux-ochna both "ii", an error "No such
+  file" for the /etc/initramfs-tools and
+  /usr/local/bin paths (they are gone),
+  /usr/bin/ochna-splash listed, a count of
   3 or more, and ESP-initrd-same.
 - The boot looks like run 32: the bar
   grows smoothly, vanishes when the login
@@ -108,9 +111,11 @@ off, no desktop.
 First try: restart, at the OchnaOS menu
 press E, add ochna.splash=0 to the line,
 press Enter. No splash starts at all.
-Then in OchnaOS:
-
-sudo apt remove ochna-splash
+Then tell Claude. Do NOT remove the
+ochna-splash package by hand: apt would
+also remove linux-ochna (the kernel
+metapackage), and future kernels would
+stop arriving through ochna-update.
 
 If OchnaOS does not boot even then: hold
 the power button, press F12, boot Ubuntu.
