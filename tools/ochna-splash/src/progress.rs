@@ -169,6 +169,18 @@ mod tests {
     }
 
     #[test]
+    fn the_first_answer_of_systemd_is_a_ramp_not_a_jump() {
+        // P50 run 31 (clip #71): systemd first answered 0.369 about 2.4 s after the splash started, the target went
+        // from 0.29 to 0.57 and the old speed (0.8) drew it as 29 % to 57 % in half a second. No half second may gain
+        // more than 16 % now (MAX_SPEED 0.3 gives 15 %); this fails with MAX_SPEED 0.8.
+        let v = run(8.0, |t| (t >= 2.4).then_some(0.369));
+        let half_second = 15;
+        let worst = (half_second..v.len()).map(|i| v[i] - v[i - half_second]).fold(0.0f32, f32::max);
+        assert!(worst <= 0.16, "a half second gained {worst}");
+        assert!(v[(4.5 * 30.0) as usize] >= 0.55, "the bar did not get to systemd's level in time");
+    }
+
+    #[test]
     fn lingering_creeps_to_its_target_and_never_past_it() {
         let mut bar = Bar::new(0.0);
         let mut last = 0.0;

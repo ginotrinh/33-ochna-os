@@ -3,8 +3,16 @@ RUN 32: smoother progress bar (P50)
 Same splash as run 31, new bar model:
 - the bar climbs in ramps, no jumps
 - it creeps while it waits for systemd
-- after the greeter starts it keeps going
-  to 99 % until the login screen takes over
+- after the greeter starts it should keep
+  going to 99 % until the login screen
+  takes over (not known yet if the Intel
+  panel shows it, this run answers that)
+
+NOT fixed: the stop of about 0.6 s when
+the screen switches from the firmware
+driver to the Intel driver (about 5 s
+after the splash starts). For that time
+there is no card the splash can draw on.
 
 How to read this file:
 - Copy a command block, paste it in the
@@ -24,8 +32,9 @@ the initrd has ochna-splash entries and
 end with "installed". Any error: stop,
 tell Claude.
 
-cd ~/Desktop/projects/33-ochna-os && \
-  sudo tools/ochna-splash/p50-install.sh install
+udisksctl unmount -b /dev/sdb2 2>/dev/null
+cd ~/Desktop/projects/33-ochna-os
+sudo tools/ochna-splash/p50-install.sh install
 
 
 STEP 2 (Ubuntu)
@@ -76,20 +85,20 @@ PASS when
   (run 31 had 29 % to 57 % in half a
   second).
 - The bar stands still no longer than
-  about 0.8 s. The one allowed stop is
-  when the screen switches to the Intel
-  driver, about 5 s after the splash
-  starts (run 31: 0.7 s).
+  about 0.8 s. The one stop that is
+  still there is the driver switch
+  (run 31: 0.7 s), see the top.
 - After the greeter starts (about 5.5 s
   after the splash starts) the bar keeps
   growing, from about 80 % to 99 %,
-  until it vanishes. Expected on this
-  panel: Claude measures the growth in
-  the clip.
-  If it stays frozen after that point:
-  the Intel driver does not show writes
-  made without DRM master. Not a failure,
-  it is the answer to the open question.
+  until it vanishes. Claude measures the
+  growth in the clip.
+  If it stays frozen after that point
+  (it would stop near 80 %, lower than
+  the 92 to 95 % of run 31): the Intel
+  driver does not show writes made
+  without DRM master. Not a failure, it
+  is the answer to the open question.
 - The kernel log has no "forcing full
   modeset" and no "turn panel power off".
 - No black, gray or white frame from
