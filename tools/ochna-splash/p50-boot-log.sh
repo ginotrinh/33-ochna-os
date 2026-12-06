@@ -38,9 +38,10 @@ journalctl -D "$J" -b "$B" -k -o short-monotonic --no-pager > "$BUILD/p50-$NAME-
 journalctl -D "$J" -b "$B" -o short-monotonic --no-pager > "$BUILD/p50-$NAME-journal.log"
 # OCHNA-D6: what the user's commands wrote in OchnaOS (`ochna-update.log`, `ochna-run*.txt` in the home directory),
 # and the raw trace files, kept whole next to the newest-boot cut below so a wrong cut costs nothing.
-for f in "$MNT"/home/*/ochna-update.log "$MNT"/home/*/ochna-run*.txt "$MNT/var/lib/cosmic-greeter/ochna-comp.log" "$MNT"/home/*/ochna-comp.log; do
+for f in "$MNT"/var/lib/ochna-splash-test/report.txt "$MNT"/home/*/ochna-update.log "$MNT"/home/*/ochna-run*.txt "$MNT/var/lib/cosmic-greeter/ochna-comp.log" "$MNT"/home/*/ochna-comp.log; do
     [ -f "$f" ] || continue
     case "$f" in
+        */ochna-splash-test/report.txt) cp "$f" "$BUILD/p50-$NAME-splash-test-report.txt" || true ;;
         */ochna-comp.log) cp "$f" "$BUILD/p50-$NAME-raw-$(basename "$(dirname "$f")")-comp.log" || true ;;
         *) cp "$f" "$BUILD/p50-$NAME-$(basename "$f")" || true ;;
     esac

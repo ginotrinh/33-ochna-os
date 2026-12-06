@@ -9,6 +9,7 @@
 //! Usage: ochna-splash [--kmsg] [--timeout <seconds>] | --release | --restore-vt | --dump <width> <height> <out.ppm>
 //! Log lines go to stderr with CLOCK_MONOTONIC seconds, the clock of the kernel log.
 mod art;
+mod inject;
 mod logview;
 mod progress;
 
@@ -969,6 +970,14 @@ fn main() {
         Some("--release") => release_running_splash(),
         // The text the log view would show now (journal or kernel buffer); for checking it on a machine.
         Some("--log-dump") => print!("{}", logview::fetch_log()),
+        // For the automatic test (ochna-splash-test): press Esc on a virtual keyboard at the given seconds.
+        Some("--press-esc") if args.len() >= 2 => {
+            let times: Vec<f64> = args[1..].iter().filter_map(|a| a.parse().ok()).collect();
+            if let Err(e) = inject::press_esc_at(&times) {
+                eprintln!("ochna-splash --press-esc: {e}");
+                std::process::exit(1);
+            }
+        }
         Some("--dump") if args.len() == 4 || args.len() == 5 => {
             let (Ok(w), Ok(h)) = (args[1].parse(), args[2].parse()) else {
                 eprintln!("--dump <width> <height> <out.ppm> [<bar fill 0..1>]");

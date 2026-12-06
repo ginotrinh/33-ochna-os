@@ -25,6 +25,10 @@ mkdir -p "$WORK/usr/bin" "$WORK/usr/share/initramfs-tools/hooks" "$WORK/usr/shar
     "$WORK/usr/share/doc/$PKG" "$WORK/DEBIAN" "$OUT"
 install -m 0755 "$HERE/target/release/$PKG" "$WORK/usr/bin/$PKG"
 install -m 0755 "$HERE/ochna-backdrop" "$WORK/usr/bin/ochna-backdrop"
+# OCHNA-D6: the automatic test of the log keys (sudo ochna-splash-test) and its two units; the units stay disabled
+# until the script enables them
+install -m 0755 "$HERE/ochna-splash-test" "$WORK/usr/bin/ochna-splash-test"
+install -m 0644 "$HERE/ochna-splash-selftest.service" "$HERE/ochna-splash-selftest-early.service" "$WORK/usr/lib/systemd/system/"
 install -m 0755 "$HERE/initramfs/hooks/$PKG" "$WORK/usr/share/initramfs-tools/hooks/$PKG"
 install -m 0755 "$HERE/initramfs/scripts/init-top/$PKG" "$WORK/usr/share/initramfs-tools/scripts/init-top/$PKG"
 install -m 0755 "$HERE/initramfs/scripts/init-bottom/$PKG" "$WORK/usr/share/initramfs-tools/scripts/init-bottom/$PKG"

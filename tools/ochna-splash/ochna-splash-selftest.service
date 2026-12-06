@@ -1,0 +1,15 @@
+# OCHNA-D6: late half of `ochna-splash-test` (SPEC stage 6 round 2 criterion 5). Shipped by the ochna-splash package,
+# enabled only by `sudo ochna-splash-test`: after the greeter started it checks the boot that just ended and arms the
+# next one. Does nothing unless a test is running (no stage file, no start).
+# Not the old ochna-splash-test.service, which is the hand-install test unit of p50-install.sh and vm-test.sh.
+[Unit]
+Description=OchnaOS splash log-key test (after the greeter)
+After=multi-user.target cosmic-greeter.service
+ConditionPathExists=/var/lib/ochna-splash-test/stage
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ochna-splash-test boot
+
+[Install]
+WantedBy=multi-user.target

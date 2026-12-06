@@ -1,0 +1,145 @@
+#!/bin/sh
+# OCHNA-D6: automatic test of the splash's two log keys (SPEC stage 6 round 2 criterion 5) on the machine itself.
+# Usage: sudo ochna-splash-test            start (or show where the test is)
+#        sudo ochna-splash-test status     the stage and the report so far
+#        sudo ochna-splash-test cancel     stop the test and put the boot parameters back
+# The person at the machine films the screen and presses the L key once at the boot menu; everything else is done here:
+#   start   checks the update, switches the boot-time debug log on (drop-in in /etc/kernel/cmdline.d + esp-sync),
+#           arms the test and reboots after a countdown; at the menu the person presses L.
+#   boot 1  (after the L boot) notes the command line, the splash log lines and the text console, arms the next boot,
+#           reboots after a countdown.
+#   boot 2  a virtual keyboard presses Esc twice while the splash shows (`ochna-splash --press-esc`, started early by
+#           ochna-splash-selftest-early.service); after the boot this script counts the log view's open and close lines,
+#           puts the boot parameters back and finishes. Report: /var/lib/ochna-splash-test/report.txt.
+# The units (ochna-splash-selftest*.service) run `ochna-splash-test boot` and are enabled by `start`; `cancel` or a finished test disables them.
+set -u
+DIR=/var/lib/ochna-splash-test
+STAGE=$DIR/stage
+REPORT=$DIR/report.txt
+DEBUG_CONF=/etc/kernel/cmdline.d/90-debug.conf
+MAX_TRIES=3
+
+say() { echo "$*" | tee -a "$REPORT"; }
+stage() { cat "$STAGE" 2>/dev/null || echo none; }
+esp_sync() { /usr/lib/ochna/esp-sync >/dev/null 2>&1; }
+
+debug_on() {
+    mkdir -p /etc/kernel/cmdline.d
+    echo drm.debug=0x04 > "$DEBUG_CONF"
+    esp_sync
+}
+
+debug_off() {
+    rm -f "$DEBUG_CONF"
+    esp_sync
+}
+
+countdown_reboot() {
+    # $1 seconds, $2 what the person should do next (printed to the journal and, on a terminal, to the screen)
+    echo "ochna-splash-test: $2; rebooting in $1 s"
+    sleep "$1"
+    systemctl reboot
+}
+
+preflight() {
+    say "== preflight $(date '+%F %T')"
+    dpkg -l ochna-boot ochna-splash 2>&1 | tail -2 | tee -a "$REPORT"
+    if grep -aq 'L Boot with log' /usr/lib/ochna/ochna-boot.efi; then say "menu file has the L hint: yes"; else say "menu file has the L hint: NO (update first: sudo ochna-update)"; return 1; fi
+    if cmp -s /usr/lib/ochna/ochna-boot.efi /boot/efi/EFI/ochna/ochna-boot.efi; then say "menu on the ESP: same file"; else say "menu on the ESP: DIFFERENT (run /usr/lib/ochna/esp-sync)"; return 1; fi
+    if [ -e /usr/local/bin/ochna-splash ]; then say "hand copy in /usr/local/bin: STILL THERE"; else say "hand copy in /usr/local/bin: gone"; fi
+    n=$(lsinitramfs "/boot/initrd.img-$(uname -r)" 2>/dev/null | grep -c ochna-splash)
+    say "splash entries in the initrd: $n (want 3 or more)"
+    [ "$n" -ge 3 ] || return 1
+    [ -c /dev/uinput ] || { say "/dev/uinput is missing: the Esc test cannot run"; return 1; }
+    return 0
+}
+
+start() {
+    mkdir -p "$DIR"
+    case "$(stage)" in none | done) rm -f "$REPORT" "$DIR/tries" "$DIR/stage-esc"; ;; *) say "test already running at stage $(stage); 'status' shows it, 'cancel' stops it"; exit 0 ;; esac
+    preflight || { say "preflight failed, nothing armed"; exit 1; }
+    debug_on
+    c=$(grep -h '^options' /boot/efi/loader/entries/ochna-*.conf | grep -c 'drm.debug')
+    say "debug entries on the ESP: $c (want 1 or more)"
+    [ "$c" -ge 1 ] || { debug_off; say "could not switch the debug log on"; exit 1; }
+    echo l > "$STAGE"
+    systemctl enable ochna-splash-selftest.service ochna-splash-selftest-early.service >/dev/null 2>&1
+    echo
+    echo "Start the 120 fps recording now."
+    echo "The machine reboots in 20 seconds. At the OchnaOS menu press L ONCE (not Enter)."
+    echo "After that nothing else to do: it logs in to the greeter, reboots by itself, and repeats once with Esc."
+    countdown_reboot 20 "press L at the menu"
+}
+
+# Runs from ochna-splash-test.service after the greeter started.
+boot_stage() {
+    mkdir -p "$DIR"
+    sleep 25
+    case "$(stage)" in
+        l)
+            tries=$(cat "$DIR/tries" 2>/dev/null || echo 0)
+            say "== L boot check $(date '+%F %T')"
+            say "cmdline: $(cat /proc/cmdline)"
+            q=$(grep -c -w quiet /proc/cmdline)
+            s=$(grep -c 'ochna.splash=0' /proc/cmdline)
+            lines=$(journalctl -b -k --no-pager 2>/dev/null | grep -c 'ochna-splash:')
+            [ -e /dev/fb0 ] && fb=yes || fb=NO
+            say "quiet: $q (want 0)  splash-off: $s (want 1)  splash log lines: $lines (want 0)  text console /dev/fb0: $fb"
+            if [ "$q" = 0 ] && [ "$s" -ge 1 ]; then
+                say "RESULT L key: PASS (booted without quiet and without the splash)"
+                touch "$DIR/stage-esc"
+                echo esc > "$STAGE"
+                countdown_reboot 25 "L boot checked; the next boot presses Esc by itself"
+            else
+                tries=$((tries + 1))
+                echo "$tries" > "$DIR/tries"
+                say "RESULT L key: NOT USED this boot (the menu was left to count down?), try $tries of $MAX_TRIES"
+                if [ "$tries" -ge "$MAX_TRIES" ]; then
+                    say "RESULT L key: FAIL after $MAX_TRIES boots"
+                    touch "$DIR/stage-esc"
+                    echo esc > "$STAGE"
+                    countdown_reboot 25 "L not seen; moving on to the Esc boot"
+                else
+                    countdown_reboot 20 "press L at the menu"
+                fi
+            fi
+            ;;
+        esc)
+            say "== Esc boot check $(date '+%F %T')"
+            say "cmdline: $(cat /proc/cmdline)"
+            o=$(journalctl -b -k --no-pager 2>/dev/null | grep -c 'ochna-splash: .*log view opened')
+            c=$(journalctl -b -k --no-pager 2>/dev/null | grep -c 'ochna-splash: .*log view closed')
+            say "log view opened: $o (want 1)  closed: $c (want 1)"
+            journalctl -b -k --no-pager 2>/dev/null | grep 'ochna-splash:' | sed 's/^.*ochna-splash: //' | cut -c1-160 | tee -a "$REPORT" >/dev/null
+            if [ "$o" -ge 1 ] && [ "$c" -ge 1 ]; then say "RESULT Esc key: PASS (the log view opened and closed)"; else say "RESULT Esc key: FAIL (see the splash lines above)"; fi
+            debug_off
+            rm -f "$DIR/stage-esc"
+            echo done > "$STAGE"
+            systemctl disable ochna-splash-selftest.service ochna-splash-selftest-early.service >/dev/null 2>&1
+            say "== finished $(date '+%F %T'); debug log switched off. Restart to Ubuntu and run p50-boot-log.sh run34 to collect the logs."
+            ;;
+        *) echo "ochna-splash-test: no test running" ;;
+    esac
+}
+
+# Runs from ochna-splash-selftest-early.service in the Esc boot, as soon as the root is up.
+early_stage() {
+    [ -e "$DIR/stage-esc" ] || exit 0
+    /usr/bin/ochna-splash --press-esc ${OCHNA_ESC_TIMES:-1.4 2.9}
+}
+
+cancel() {
+    systemctl disable ochna-splash-selftest.service ochna-splash-selftest-early.service >/dev/null 2>&1
+    debug_off
+    rm -f "$STAGE" "$DIR/stage-esc" "$DIR/tries"
+    echo "test cancelled, boot parameters back"
+}
+
+case "${1:-start}" in
+    start) [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }; start ;;
+    boot) boot_stage ;;
+    early) early_stage ;;
+    status) echo "stage: $(stage)"; cat "$REPORT" 2>/dev/null ;;
+    cancel) [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }; cancel ;;
+    *) echo "usage: sudo ochna-splash-test [start|status|cancel]"; exit 2 ;;
+esac

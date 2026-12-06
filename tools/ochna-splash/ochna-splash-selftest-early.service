@@ -1,0 +1,15 @@
+# OCHNA-D6: early half of `ochna-splash-test`: in the boot that tests Esc, press Esc twice on a virtual keyboard while the
+# splash is on screen. Starts as soon as the real root and /dev are up; the file below exists only in that boot.
+[Unit]
+Description=OchnaOS splash log-key test (early, presses Esc)
+DefaultDependencies=no
+After=local-fs.target systemd-journald.socket
+Before=sysinit.target
+ConditionPathExists=/var/lib/ochna-splash-test/stage-esc
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ochna-splash-test early
+
+[Install]
+WantedBy=sysinit.target
