@@ -281,7 +281,7 @@ Done when:
 - [ ] 5. Xem log chữ khi cần: Esc trong màn chờ hiện log của journal do màn chờ tự vẽ; phím L ở menu vòng 1 vào OchnaOS có console chữ và log thay màn chờ (bỏ `quiet`, bật lại fbdev; dòng phím của menu hiện L).
 - [x] 6. Từ Enter tới khung đăng nhập không dài hơn số nền 11.35 giây quá 1 giây. — bằng chứng: lần thử 31 trên P50 (2026-12-06, clip #71 120 khung/giây, `build/p50-run31-*`): Enter khoảng 47.3 s, khung đăng nhập 58.5 s, tức khoảng 11.2 s, đo khi `drm.debug` bật (số nền 11.35 s đo khi tắt).
 - [ ] 7. Màn chờ hỏng (thiếu theme, GPU không nhận) thì máy vẫn vào greeter, không treo. Log đọc bằng phím L ở menu hoặc `journalctl -b -1` ở lần boot sau.
-- [ ] 8. Máy đã cài nhận màn chờ qua `apt upgrade`, không cần cài lại image.
+- [x] 8. Máy đã cài nhận màn chờ qua `apt upgrade`, không cần cài lại image. — bằng chứng: lần thử 33 trên P50 (2026-12-06, clip #73, `build/p50-run33-*`): `sudo ochna-update` thoát `exit=0`, danh sách thay đổi (33 thay đổi) có `Inst ochna-splash (0.1.0+ochna28)` và `Inst linux-ochna [6.18.65-2ochna] (6.18.65-2ochna+ochna13)`; sau đó `dpkg` ghi `ochna-splash` và `linux-ochna` ở trạng thái `ii`, `/etc/initramfs-tools/hooks/ochna-splash` và `/usr/local/bin/ochna-splash` không còn (bản cài tay đã bị gói thay), `/usr/bin/ochna-splash` có mặt, `lsinitramfs` đếm 3 mục màn chờ, initrd trên ESP giống `/boot`; lần boot sau đó: `set_plane` trên i915 ở 5.62 s là `[fastset]`, `forcing full modeset` 0, `turn panel power off` 0, thanh hiện từ 108.0 s tới 115.25 s trong clip rồi biến mất, logo tới khung đăng nhập 117.0 s, độ sáng quét 60 khung/giây chỉ 111.2 đến 115.6; không cần cài lại image.
 
 Ngoài phạm vi: giao diện greeter (vòng 3); màn tắt máy và khởi động lại.
 
