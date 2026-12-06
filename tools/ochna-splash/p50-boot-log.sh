@@ -41,8 +41,8 @@ journalctl -D "$J" -b "$B" -o short-monotonic --no-pager > "$BUILD/p50-$NAME-jou
 for f in "$MNT"/home/*/ochna-update.log "$MNT"/home/*/ochna-run*.txt "$MNT/var/lib/cosmic-greeter/ochna-comp.log" "$MNT"/home/*/ochna-comp.log; do
     [ -f "$f" ] || continue
     case "$f" in
-        */ochna-comp.log) cp "$f" "$BUILD/p50-$NAME-raw-$(basename "$(dirname "$f")")-comp.log" ;;
-        *) cp "$f" "$BUILD/p50-$NAME-$(basename "$f")" ;;
+        */ochna-comp.log) cp "$f" "$BUILD/p50-$NAME-raw-$(basename "$(dirname "$f")")-comp.log" || true ;;
+        *) cp "$f" "$BUILD/p50-$NAME-$(basename "$f")" || true ;;
     esac
 done
 echo "kernel: $(grep -m1 'Linux version' "$BUILD/p50-$NAME-kernel.log" | cut -c1-170)"
@@ -62,7 +62,9 @@ done | sort -n > "$BUILD/p50-$NAME-comp.log" || true
 # term.log. WHY here: the update runs in an OchnaOS boot this script does not read, and its terminal text on a
 # phone clip is not reliable.
 APT="$BUILD/p50-$NAME-apt.txt"
-{
+# A function called with `|| true`: set -e is off inside it, so a missing package, log file or match in one of the
+# commands cannot abort the script before it prints the summary below (this script runs with set -euo pipefail).
+apt_evidence() {
     echo "== installed versions (dpkg database on the OchnaOS root)"
     dpkg-query --admindir="$MNT/var/lib/dpkg" -W -f '${Package} ${Version} ${Status}\n' \
         linux-image-6.18.65-ochna linux-headers-6.18.65-ochna cosmic-comp cosmic-greeter cosmic-session ochna-boot ochna-update 2>&1
@@ -72,8 +74,9 @@ APT="$BUILD/p50-$NAME-apt.txt"
     grep -E "linux-image|linux-headers|dkms|nvidia|cosmic-|ochna" "$MNT/var/log/dpkg.log" 2>&1 | tail -60
     echo; echo "== apt term.log, last 150 lines"
     tail -150 "$MNT/var/log/apt/term.log" 2>&1
-} > "$APT"
-sed -n '/== installed versions/,/^$/p' "$APT" | sed '$d'
+}
+apt_evidence > "$APT" || true
+sed -n '/== installed versions/,/^$/p' "$APT" | sed '$d' || true
 chown "${SUDO_UID:-0}:${SUDO_GID:-0}" "$BUILD"/p50-"$NAME"-*
 
 echo "boot $B: $(grep -F "$B" "$BUILD/p50-$NAME-boots.txt" | awk '{print $3, $4, $5}')"

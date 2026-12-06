@@ -77,6 +77,14 @@ wait
 sleep 3
 "${SCP[@]}" root@127.0.0.1:/home/ochna/ochna-comp.log "$R/build/snap-session.log"
 grep "still picture" "$R/build/snap-session.log" || { echo "FAIL: no still picture logged"; exit 1; }
+CHECK_FAILED=0
+if [ "${UPGRADE:-0}" = 1 ]; then
+    # The packaged build's login transitions too (greeter fade-in and out, Panel and Dock slide, fade to black):
+    # the same per-step checks as anim-test.sh, on the traces of this boot.
+    "${SCP[@]}" root@127.0.0.1:/var/lib/cosmic-greeter/ochna-comp.log "$R/build/snap-greeter.log" || echo "no greeter trace"
+    python3 "$R/desktop/anim-log-summary.py" "$R/build/snap-greeter.log" "$R/build/snap-session.log" | grep -v '^  '
+    python3 "$R/desktop/anim-log-summary.py" --check "$R/build/snap-greeter.log" "$R/build/snap-session.log" || CHECK_FAILED=1
+fi
 python3 - "$R/build" <<'EOF'
 import sys
 from PIL import Image, ImageChops, ImageStat
@@ -92,3 +100,6 @@ ok = same < 10 and same < zoomed / 2  # run 29 bug: 18.5 vs 6.5; fixed: 3.0 to 5
 print(f"{'PASS' if ok else 'FAIL'}: mid-fade frame vs frame before {same:.1f}/255, vs stretched quarter {zoomed:.1f}/255")
 sys.exit(0 if ok else 1)
 EOF
+rc=$?
+[ "$CHECK_FAILED" = 0 ] || rc=1
+exit "$rc"
