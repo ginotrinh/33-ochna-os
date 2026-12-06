@@ -8,6 +8,7 @@
 extern crate alloc;
 
 mod boot;
+mod cmdline;
 mod entries;
 mod gfx;
 mod wc;
@@ -144,6 +145,8 @@ struct Menu {
     countdown: bool,
     edit: Option<String>,
     message: Option<String>,
+    /// The L key: boot the selected kernel with the text console and the log on screen instead of the splash.
+    text_log: bool,
 }
 
 impl Menu {
@@ -289,7 +292,7 @@ fn draw_footer(c: &mut Canvas, f: &Fonts, l: &Layout, m: &Menu, left_ms: u64, al
     let hints = if m.edit.is_some() {
         "Enter Boot with this command line   Esc Cancel"
     } else {
-        "↑↓ Select   Enter Boot   E Edit   Esc Stop"
+        "↑↓ Select   Enter Boot   L Boot with log   E Edit   Esc Stop"
     };
     let hw = Canvas::text_width(f.small, hints);
     c.text(f.small, (c.w as i32 - hw) / 2, l.hint_base, hints, MUTED, alpha);
@@ -433,7 +436,7 @@ fn main() -> Status {
         items.push(Item::Other);
     }
     items.extend([Item::Firmware, Item::Ubuntu, Item::Reboot, Item::PowerOff]);
-    let mut m = Menu { entries: found, items, sel: 0, sub: None, countdown: true, edit: None, message: None };
+    let mut m = Menu { entries: found, items, sel: 0, sub: None, countdown: true, edit: None, message: None, text_log: false };
 
     let mut c = Canvas::new(w, h);
     let f = fonts(c.s);
@@ -531,6 +534,14 @@ fn main() -> Status {
                         m.edit = Some(format!("{} {}", m.entries[k].linux, m.entries[k].options));
                     }
                 }
+                // OCHNA-D6: L boots the selected kernel with the quiet-boot parameters taken off and no splash, so the
+                // text console and the log are on the screen (SPEC round 2 criterion 5). Only on a kernel row.
+                Key::Printable(ch) if char::from(ch) == 'l' || char::from(ch) == 'L' => {
+                    if m.entry().is_some() {
+                        m.text_log = true;
+                        boot_now = true;
+                    }
+                }
                 _ => {}
             }
         }
@@ -588,8 +599,10 @@ fn act(c: &mut Canvas, gop: &mut Option<ScopedProtocol<GraphicsOutput>>, gh: uef
     if let Some(k) = m.entry() {
         let cmd = match &m.edit {
             Some(e) => e.split_once(' ').map(|(_, o)| String::from(o)).unwrap_or_default(),
+            None if m.text_log => cmdline::text_log(&m.entries[k].options),
             None => m.entries[k].options.clone(),
         };
+        m.text_log = false;
         m.countdown = false;
         transition(c, gop.as_mut().unwrap(), f, l, m, tpm);
         wc.off();

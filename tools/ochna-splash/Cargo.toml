@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 drm = "0.15.0"
+fontdue = "0.9.5"
 libc = "0.2.191"
 
 [build-dependencies]

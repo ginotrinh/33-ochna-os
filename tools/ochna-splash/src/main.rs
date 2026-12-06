@@ -9,6 +9,7 @@
 //! Usage: ochna-splash [--kmsg] [--timeout <seconds>] | --release | --restore-vt | --dump <width> <height> <out.ppm>
 //! Log lines go to stderr with CLOCK_MONOTONIC seconds, the clock of the kernel log.
 mod art;
+mod logview;
 mod progress;
 
 use drm::Device as _;
@@ -337,6 +338,56 @@ fn paint_bar(d: &mut Display, fill: f32, visible: f32, shine: Option<f32>) -> bo
 
 /// Latest `Manager.Progress` of systemd as the bits of an f32, or NO_PROGRESS while it is not known. Written by
 /// the thread of `spawn_progress_poller`, read by the main loop.
+/// OCHNA-D6: the Esc log view (logview.rs). The poller thread fetches the log twice a second only while LOG_OPEN is
+/// set; the main loop draws what it finds in LOG_TEXT. A thread, because `journalctl` can take a while to answer.
+static LOG_OPEN: AtomicBool = AtomicBool::new(false);
+static LOG_TEXT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+fn spawn_log_poller() {
+    std::thread::spawn(|| loop {
+        std::thread::sleep(Duration::from_millis(500));
+        if LOG_OPEN.load(Ordering::SeqCst) {
+            let text = logview::fetch_log();
+            if let Ok(mut slot) = LOG_TEXT.lock() {
+                *slot = text;
+            }
+        }
+    });
+}
+
+/// DIRTYFB for the whole frame (drivers that scan out from a host copy need it; ENOSYS or a refusal is not an error).
+fn flush_full(d: &Display) {
+    let full = drm::control::ClipRect::new(0, 0, d.w as u16, (d.frame.len() / d.w) as u16);
+    let _ = d.card.dirty_framebuffer(d.fb, &[full]);
+}
+
+/// Draw the log on every display; `text` empty shows a waiting line.
+fn draw_log(shown: &mut [Display], renderer: &mut logview::Renderer, text: &str) {
+    let mut lines = logview::tail_lines(text, 300);
+    if lines.is_empty() {
+        lines.push(String::from("(reading the log)"));
+    }
+    for d in shown.iter_mut() {
+        let h = d.frame.len() / d.w;
+        let px = renderer.frame(d.w, h, &lines);
+        match write_pixels(&d.card, &mut d.buffer, d.w, &px) {
+            Ok(()) => flush_full(d),
+            Err(e) => log!("{}: draw the log: {e}", d.path.display()),
+        }
+    }
+}
+
+/// Put the splash frame back on every display; the bar is painted again on the next tick (`painted` forgets it).
+fn restore_splash(shown: &mut [Display]) {
+    for d in shown.iter_mut() {
+        if let Err(e) = write_pixels(&d.card, &mut d.buffer, d.w, &d.frame) {
+            log!("{}: restore the splash: {e}", d.path.display());
+        }
+        d.painted = None;
+        flush_full(d);
+    }
+}
+
 static SYSTEMD_PROGRESS: AtomicU32 = AtomicU32::new(NO_PROGRESS);
 const NO_PROGRESS: u32 = u32::MAX;
 
@@ -641,16 +692,22 @@ fn run(timeout: f64) {
     // The progress bar (SPEC round 2 criterion 3): the model, the last time it was drawn, and the last time its fill
     // moved by a pixel (the light band shows when it has not for BAR_STALL seconds).
     spawn_progress_poller();
+    spawn_log_poller();
+    // OCHNA-D6: the Esc log view. While it is open nothing else draws on the display and the time limits do not end
+    // the splash, so a boot that sticks can be read for as long as needed.
+    let mut keys = logview::Keyboard::new();
+    let mut renderer: Option<logview::Renderer> = None;
+    let (mut log_open, mut log_shown, mut last_log_draw) = (false, String::new(), 0.0f64);
     let mut bar = progress::Bar::new(start);
     let (mut last_paint, mut last_moved, mut last_fill_px, mut last_report) = (0.0f64, start, 0usize, start);
     const BAR_STALL: f64 = 0.8;
     while !STOP.load(Ordering::SeqCst)
-        && now() - start < timeout
+        && (log_open || now() - start < timeout)
         && !(!handed.is_empty() && shown.is_empty())
         // Greeter started while the splash shows nothing on a card (P50 with fbdev off: the panel is reported only
         // when the compositor probes it): nothing to hand over, the VT already belongs to the greeter.
         && !(greeter_at.is_some() && shown.is_empty())
-        && !greeter_at.is_some_and(|t| now() - t > HANDOVER_WAIT)
+        && (log_open || !greeter_at.is_some_and(|t| now() - t > HANDOVER_WAIT))
     {
         if NEWROOT.swap(false, Ordering::SeqCst) {
             enter_new_root();
@@ -679,7 +736,7 @@ fn run(timeout: f64) {
             // WHY not hold master and keep painting: the compositor must be master the moment it starts (P50 run 4);
             // writing pixels into our own dumb buffer needs no master on i915 (scanout reads the memory).
             let has_backdrop = |d: &Display| Path::new(&format!("{BACKDROP_DIR}/backdrop-{}x{}.ppm", d.w, d.frame.len() / d.w)).exists();
-            if shown.iter().any(|d| !d.faded && !has_backdrop(d)) {
+            if !log_open && shown.iter().any(|d| !d.faded && !has_backdrop(d)) {
                 for _ in 0..200 {
                     let fill = bar.advance(now(), now() - start, systemd_progress(), progress::Phase::Releasing);
                     for d in shown.iter_mut().filter(|d| !d.faded && !has_backdrop(d)) {
@@ -692,7 +749,7 @@ fn run(timeout: f64) {
                 }
             }
             for d in shown.iter_mut().filter(|d| !d.faded) {
-                if has_backdrop(d) {
+                if has_backdrop(d) || log_open {
                     let t_drop = now();
                     if let Err(e) = d.card.release_master_lock() {
                         log!("{}: drop master at the release: {e}", d.path.display());
@@ -770,6 +827,10 @@ fn run(timeout: f64) {
                         }
                         failed.remove(&path);
                         shown.push(d);
+                        // A display that joins while the log is open (simpledrm replaced by the real GPU driver)
+                        // starts with the splash frame; the log is drawn on it at the next tick.
+                        log_shown.clear();
+                        last_log_draw = 0.0;
                     }
                     Ok(Err(card)) => {
                         if seen_waiting.insert(path.clone()) {
@@ -789,7 +850,27 @@ fn run(timeout: f64) {
         // The bar: advance the model every tick, draw every 33 ms while a display is up and the greeter is not yet
         // starting (the release above ends it).
         let t = now();
-        if (greeter_at.is_none() || shown.iter().any(|d| d.lingering)) && t - last_paint >= 0.033 {
+        // Esc toggles the log view (SPEC round 2 criterion 5); an open view redraws when the log text changed.
+        if keys.poll(t) {
+            log_open = !log_open;
+            LOG_OPEN.store(log_open, Ordering::SeqCst);
+            log!("log view {}", if log_open { "opened" } else { "closed" });
+            if log_open {
+                log_shown.clear();
+                last_log_draw = 0.0;
+            } else {
+                restore_splash(&mut shown);
+            }
+        }
+        if log_open && t - last_log_draw >= 0.5 {
+            last_log_draw = t;
+            let text = LOG_TEXT.lock().map(|s| s.clone()).unwrap_or_default();
+            if text != log_shown || log_shown.is_empty() {
+                draw_log(&mut shown, renderer.get_or_insert_with(logview::Renderer::new), &text);
+                log_shown = if text.is_empty() { String::from("\u{0}waiting") } else { text };
+            }
+        }
+        if !log_open && (greeter_at.is_none() || shown.iter().any(|d| d.lingering)) && t - last_paint >= 0.033 {
             let phase = if shown.iter().any(|d| d.lingering) { progress::Phase::Lingering } else { progress::Phase::Before };
             let fill = bar.advance(t, t - start, systemd_progress(), phase);
             let fill_px = (shown.first().map_or(640, |d| d.bar.2) as f32 * fill) as usize;
@@ -824,7 +905,7 @@ fn run(timeout: f64) {
     // A lingering display still here never got the compositor's frame: leave the logo without a bar frozen near full.
     // Master first: DIRTYFB, which the last paint needs, is refused without it (QEMU virtio). A compositor that holds
     // master makes this fail; then it has the screen and this display would have been handed over already.
-    for d in shown.iter_mut().filter(|d| d.lingering) {
+    for d in shown.iter_mut().filter(|d| d.lingering && !log_open) {
         if let Err(e) = d.card.acquire_master_lock() {
             log!("{}: take master for the last frame: {e}", d.path.display());
         }
@@ -886,6 +967,8 @@ fn main() {
             }
         }
         Some("--release") => release_running_splash(),
+        // The text the log view would show now (journal or kernel buffer); for checking it on a machine.
+        Some("--log-dump") => print!("{}", logview::fetch_log()),
         Some("--dump") if args.len() == 4 || args.len() == 5 => {
             let (Ok(w), Ok(h)) = (args[1].parse(), args[2].parse()) else {
                 eprintln!("--dump <width> <height> <out.ppm> [<bar fill 0..1>]");

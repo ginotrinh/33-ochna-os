@@ -1,0 +1,170 @@
+RUN 34: the two log keys (P50)
+===============================
+SPEC round 2 criterion 5.
+- Esc while the splash shows: the splash
+  draws the boot log, Esc again brings the
+  splash back.
+- L at the OchnaOS menu: boots with the
+  text console and the log, no splash.
+
+How to read this file:
+- Copy a command block, paste it in the
+  terminal. A line ending in \ continues
+  on the next line, paste both.
+- Do NOT run p50-login.sh remove or
+  kernel/p50-i915.sh remove.
+- Do NOT remove the ochna-splash package
+  with apt (it takes linux-ochna with it).
+
+To read this in OchnaOS, get it with:
+B=https://raw.githubusercontent.com/ginotrinh
+curl -sLO $B/33-ochna-os/main/docs/test-runs/\
+run34-log-keys.txt
+
+
+STEP 1 (OchnaOS)
+----------------
+Boot OchnaOS as usual, open Terminal and
+update. It brings the new menu (L key) and
+the new splash (Esc). The last line must be
+exit=0. Any other value: stop, tell Claude.
+
+sudo sh -c 'ochna-update; echo "exit=$?"' \
+  2>&1 | tee ~/ochna-update.log
+
+
+STEP 2 (OchnaOS, same terminal)
+-------------------------------
+Check the update. The answer says in words
+what it found.
+
+{ dpkg -l ochna-boot ochna-splash \
+    | tail -2
+  grep -a -c "L Boot with log" \
+    /usr/lib/ochna/ochna-boot.efi \
+    || echo "menu file has no L hint text"
+  [ -e /usr/local/bin/ochna-splash ] \
+    && echo "STILL THERE: hand copy" \
+    || echo "gone: hand copy"
+  echo "initrd entries: $(sudo lsinitramfs \
+    /boot/initrd.img-6.18.65-ochna \
+    | grep -c ochna-splash)"
+} > ~/ochna-run34-before.txt 2>&1
+cat ~/ochna-run34-before.txt
+
+
+STEP 3 (OchnaOS)
+----------------
+Switch the debug log on for the next boot
+(no editing at the menu, it is too long).
+The last line must say "debug entries: 1".
+
+sudo mkdir -p /etc/kernel/cmdline.d
+echo drm.debug=0x04 | sudo tee \
+  /etc/kernel/cmdline.d/90-debug.conf
+sudo /usr/lib/ochna/esp-sync
+echo "debug entries: $(grep -h ^options \
+  /boot/efi/loader/entries/ochna-*.conf \
+  | grep -c drm.debug)"
+
+
+STEP 4 (OchnaOS)
+----------------
+Start the 120 fps recording on the phone,
+pointed at the screen. Then reboot.
+
+sudo reboot
+
+
+STEP 5 (menu, test of L)
+------------------------
+At the OchnaOS menu press the L key once
+(not Enter). Expected: no logo and no bar,
+the screen shows text lines of the boot (the
+console), then the login. Log in, open
+Terminal and run this block:
+
+cat /proc/cmdline > ~/ochna-run34-l.txt
+echo "quiet: $(grep -c -w quiet \
+  /proc/cmdline)  splash-off: \
+$(grep -c ochna.splash=0 /proc/cmdline)" \
+  >> ~/ochna-run34-l.txt
+cat ~/ochna-run34-l.txt
+
+
+STEP 6 (menu, test of Esc)
+--------------------------
+Restart. At the OchnaOS menu do nothing,
+let the countdown run (or press Enter).
+When the logo and the bar show:
+1. Press Esc once. Expected: the screen
+   turns dark with text, the boot log,
+   which scrolls down by itself.
+2. Wait about 3 seconds, then press Esc
+   again. Expected: the logo and bar come
+   back and the boot goes on to the login.
+If Esc does nothing, press it a few times
+slowly and tell Claude. Log in.
+
+
+STEP 7 (OchnaOS)
+----------------
+Switch the debug log off again, restart,
+and go back to Ubuntu: when the menu
+appears press an arrow key (it stops the
+5 s countdown), then pick Ubuntu 26.04.
+
+sudo rm /etc/kernel/cmdline.d/90-debug.conf
+sudo /usr/lib/ochna/esp-sync
+sudo reboot
+
+
+STEP 8 (Ubuntu)
+---------------
+Paste this block, then tell Claude the
+run is done and which clip numbers it is.
+The log is of the Esc boot (the last one).
+
+udisksctl unmount -b /dev/sdb2 2>/dev/null
+cd ~/Desktop/projects/33-ochna-os
+sudo tools/ochna-splash/p50-boot-log.sh run34
+
+
+PASS when
+---------
+- ochna-update ends with exit=0. The check
+  file shows ochna-boot and ochna-splash
+  as "ii", a count of 1 or more for the
+  L hint text, "gone: hand copy", and 3 or
+  more initrd entries.
+- L (step 5): the clip shows text from the
+  boot, no splash. The file shows
+  "quiet: 0  splash-off: 1" and a command
+  line without quiet, loglevel= and
+  drm_kms_helper.fbdev_emulation=0.
+- Esc (step 6): the clip shows the log on
+  screen and, after the second Esc, the
+  splash back. If it does not work, write
+  down how long you waited and say so.
+- No black or gray screen of more than
+  about 2 s in the clips, except the
+  panel going dark for about a second when
+  the text console starts (L only).
+
+IF IT FAILS
+-----------
+Black screen, black flash, no desktop.
+
+First try: restart, at the OchnaOS menu
+press E, press End, type a space and
+ochna.splash=0 (the screen may not show
+the end of the line), press Enter.
+Then tell Claude. Do NOT remove the
+ochna-splash package by hand.
+
+If OchnaOS does not boot even then: hold
+the power button, press F12, boot Ubuntu.
+Run the step 8 block first so the logs are
+saved, and send the result to Claude.
+The debug log stays on until the step 7
+commands are run (harmless, only slower).

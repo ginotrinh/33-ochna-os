@@ -14,6 +14,7 @@ VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$HERE/Cargo.toml" | head -1)+och
 WORK="$ROOT/build/tools/$PKG"
 OUT="$ROOT/out/desktop/$PKG"
 
+bash "$HERE/cmdline-test.sh"
 cargo build --release --locked --manifest-path "$HERE/Cargo.toml" --target x86_64-unknown-uefi --bin ochna-boot
 bash "$ROOT/base/esp-sync-test.sh"
 rm -rf "$WORK"

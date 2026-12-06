@@ -42,6 +42,21 @@ if [ "${SPLASH_OFF:-0}" = 1 ]; then
 fi
 "$H/vm.sh" ssh 'systemctl daemon-reload && systemctl enable ochna-splash-test.service && systemctl reboot' || true
 mkdir -p "$RUN/frames"
+# ESC_AT="10,14": press Esc at these seconds after the reboot command (the splash's log view opens and closes), SPEC
+# round 2 criterion 5. The monitor takes one client at a time; vm-frames.py connects once per frame, so this fits in.
+if [ -n "${ESC_AT:-}" ]; then
+    python3 -c "
+import socket, sys, time
+t0 = time.monotonic()
+for at in sys.argv[2].split(','):
+    time.sleep(max(0.0, float(at) - (time.monotonic() - t0)))
+    s = socket.socket(socket.AF_UNIX)
+    s.connect(sys.argv[1])
+    s.sendall(b'sendkey esc\n')
+    time.sleep(0.2)
+    s.close()
+" "$RUN/mon.sock" "$ESC_AT" &
+fi
 python3 "$H/vm-frames.py" "$RUN/mon.sock" "$RUN/frames" 25 0.2 "$RUN/serial.log" > "$RUN/frames.txt"
 for _ in $(seq 1 40); do "$H/vm.sh" ssh true 2>/dev/null && break; sleep 3; done
 echo "== primary planes while the splash runs (unit timeout 60 s)"

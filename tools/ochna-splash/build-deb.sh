@@ -33,7 +33,9 @@ sed 's#/usr/local/bin/#/usr/bin/#' "$HERE/ochna-backdrop.conf" > "$WORK/usr/lib/
 chmod 0644 "$WORK"/usr/lib/systemd/system/cosmic-greeter.service.d/*.conf
 install -m 0755 "$HERE/deb/postinst" "$WORK/DEBIAN/postinst"
 install -m 0755 "$HERE/deb/postrm" "$WORK/DEBIAN/postrm"
-printf 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\nUpstream-Name: %s\nSource: https://github.com/ginotrinh/33-ochna-os\n\nFiles: *\nCopyright: OchnaOS contributors\nLicense: GPL-3.0\n On Debian systems the full text is in /usr/share/common-licenses/GPL-3.\n' "$PKG" > "$WORK/usr/share/doc/$PKG/copyright"
+# OCHNA-D6: the log view (src/logview.rs) embeds DejaVu Sans Mono from the boot menu's assets; its licence text ships here
+install -m 0644 "$ROOT/tools/ochna-boot/assets/fonts/DejaVu-copyright.txt" "$WORK/usr/share/doc/$PKG/"
+printf 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\nUpstream-Name: %s\nSource: https://github.com/ginotrinh/33-ochna-os\n\nFiles: *\nCopyright: OchnaOS contributors\nLicense: GPL-3.0\n On Debian systems the full text is in /usr/share/common-licenses/GPL-3.\n\nFiles: font embedded in usr/bin/ochna-splash\nCopyright: DejaVu fonts (Bitstream Vera license)\nLicense: Bitstream-Vera\n Full text: DejaVu-copyright.txt in this directory.\n' "$PKG" > "$WORK/usr/share/doc/$PKG/copyright"
 cat > "$WORK/DEBIAN/control" <<EOF
 Package: $PKG
 Version: $VERSION
