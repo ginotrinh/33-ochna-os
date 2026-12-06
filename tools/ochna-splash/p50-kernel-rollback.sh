@@ -32,7 +32,12 @@ mount "$DEV" "$MNT"
 trap 'umount -R "$MNT"' EXIT
 grep -q '^ID=' "$MNT/etc/os-release" || { echo "$MNT does not look like a root filesystem" >&2; exit 1; }
 mount "$ESP_DEV" "$MNT/boot/efi"
-for p in dev sys proc run; do mount --rbind "/$p" "$MNT/$p"; done
+# --make-rslave: without it the unmounts of `umount -R` in the trap can propagate back to the running Ubuntu's own
+# /dev, /sys, /proc and /run (shared mounts), which would break the session this script runs in.
+for p in dev sys proc run; do
+    mount --rbind "/$p" "$MNT/$p"
+    mount --make-rslave "$MNT/$p"
+done
 mkdir -p "$MNT/tmp/kernel-1ochna"
 cp "$DEBS"/linux-*.deb "$MNT/tmp/kernel-1ochna/"
 chroot "$MNT" sh -c 'dpkg -i /tmp/kernel-1ochna/linux-*.deb'

@@ -36,6 +36,16 @@ echo "boot $B: $([ "$n" -gt 0 ] && echo "drm.debug on" || echo "no drm.debug (no
 
 journalctl -D "$J" -b "$B" -k -o short-monotonic --no-pager > "$BUILD/p50-$NAME-kernel.log"
 journalctl -D "$J" -b "$B" -o short-monotonic --no-pager > "$BUILD/p50-$NAME-journal.log"
+# OCHNA-D6: what the user's commands wrote in OchnaOS (`ochna-update.log`, `ochna-run*.txt` in the home directory),
+# and the raw trace files, kept whole next to the newest-boot cut below so a wrong cut costs nothing.
+for f in "$MNT"/home/*/ochna-update.log "$MNT"/home/*/ochna-run*.txt "$MNT/var/lib/cosmic-greeter/ochna-comp.log" "$MNT"/home/*/ochna-comp.log; do
+    [ -f "$f" ] || continue
+    case "$f" in
+        */ochna-comp.log) cp "$f" "$BUILD/p50-$NAME-raw-$(basename "$(dirname "$f")")-comp.log" ;;
+        *) cp "$f" "$BUILD/p50-$NAME-$(basename "$f")" ;;
+    esac
+done
+echo "kernel: $(grep -m1 'Linux version' "$BUILD/p50-$NAME-kernel.log" | cut -c1-170)"
 # Trace of the patched cosmic-comp (render/ochna.rs dlog), all boots since p50-login.sh install cleared it.
 # Greeter compositor (home /var/lib/cosmic-greeter) and user sessions (/home/*), merged in uptime order.
 # OCHNA-D6: only the newest boot of each file: lines are appended in time order, so a boot starts where the

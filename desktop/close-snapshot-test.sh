@@ -5,7 +5,7 @@
 # session compositor, and compares a screendump taken mid-fade with one taken before: brightness-scaled, the
 # mid-fade frame must match the frame before better than it matches the top-left quarter stretched over the
 # screen (P50 run 29: the still picture showed that quarter).
-# Usage: DISK=<desktop qcow2> [BIN=<cosmic-comp binary>] desktop/close-snapshot-test.sh
+# Usage: DISK=<desktop qcow2> [BIN=<cosmic-comp binary>] [UPGRADE=1] desktop/close-snapshot-test.sh
 # BIN defaults to the quick build (build/src/cosmic-comp/target-quick/release/cosmic-comp).
 # Prints PASS or FAIL with both differences; exit 1 on FAIL. Screendumps: build/snap-{before,mid1,mid2}.ppm.
 set -uo pipefail
@@ -35,8 +35,23 @@ for line in sys.stdin.read().splitlines():
     s.sendall((line + '\n').encode()); time.sleep(0.15)
 time.sleep(0.5); s.close()" "$SOCK"; }
 for _ in $(seq 1 60); do "${SSH[@]}" true 2>/dev/null && break; sleep 3; done
-"${SCP[@]}" "${BIN:-$R/build/src/cosmic-comp/target-quick/release/cosmic-comp}" root@127.0.0.1:/tmp/
-"${SSH[@]}" "systemctl stop cosmic-greeter; install -m 0755 /tmp/cosmic-comp /usr/bin/cosmic-comp && mkdir -p /etc/ochna && printf 'trace = on\nclose_fade_ms = 900\n' > /etc/ochna/transitions.conf && useradd -m -s /bin/bash -G video,audio,render ochna && echo 'ochna:$PW' | chpasswd && systemctl start cosmic-greeter && echo installed"
+PKGS="linux-image-6.18.65-ochna cosmic-comp cosmic-greeter cosmic-session ochna-boot ochna-update"
+if [ "${UPGRADE:-0}" = 1 ]; then
+    # UPGRADE=1: no hand-built binary. The VM updates itself from the published apt repository with ochna-update,
+    # reboots, and the test below runs the packaged cosmic-comp (SPEC phase 6 round 3 criterion 5). What happened
+    # goes to build/upgrade-{before,run,after}.txt.
+    INSTALL_CMD="true &&"
+    "${SSH[@]}" "apt-get update -qq; echo '== Inst list of a simulated full-upgrade'; apt-get -s full-upgrade | grep '^Inst'; echo '== before'; uname -vr; dpkg-query -W -f '\${Package} \${Version}\n' $PKGS" > "$R/build/upgrade-before.txt" 2>&1
+    "${SSH[@]}" 'ochna-update; echo exit=$?' > "$R/build/upgrade-run.txt" 2>&1
+    "${SSH[@]}" 'systemctl reboot' || true
+    sleep 40
+    for _ in $(seq 1 60); do "${SSH[@]}" true 2>/dev/null && break; sleep 3; done
+    "${SSH[@]}" "echo '== after'; uname -vr; cat /proc/cmdline; dpkg-query -W -f '\${Package} \${Version}\n' $PKGS; cat /etc/kernel/cmdline.d/*.conf 2>/dev/null; grep -h '^options' /boot/efi/loader/entries/ochna-*.conf; ls /boot/efi/ochna" > "$R/build/upgrade-after.txt" 2>&1
+else
+    INSTALL_CMD="install -m 0755 /tmp/cosmic-comp /usr/bin/cosmic-comp &&"
+    "${SCP[@]}" "${BIN:-$R/build/src/cosmic-comp/target-quick/release/cosmic-comp}" root@127.0.0.1:/tmp/
+fi
+"${SSH[@]}" "systemctl stop cosmic-greeter; $INSTALL_CMD mkdir -p /etc/ochna && printf 'trace = on\nclose_fade_ms = 900\n' > /etc/ochna/transitions.conf && useradd -m -s /bin/bash -G video,audio,render ochna && echo 'ochna:$PW' | chpasswd && systemctl start cosmic-greeter && echo installed"
 sleep 25
 mon "$(python3 -c "
 import sys
@@ -46,6 +61,10 @@ sleep 30
 "${SSH[@]}" "sudo -u ochna env XDG_RUNTIME_DIR=/run/user/\$(id -u ochna) WAYLAND_DISPLAY=wayland-1 setsid cosmic-term >/dev/null 2>&1 &" ; sleep 6
 "${SSH[@]}" "uid=\$(id -u ochna); sudo -u ochna env XDG_RUNTIME_DIR=/run/user/\$uid WAYLAND_DISPLAY=wayland-1 cosmic-randr mode --scale 2 Virtual-1 1280 800; echo randr-rc=\$?"; sleep 4
 mon "screendump $R/build/snap-before.ppm"
+if [ "${UPGRADE:-0}" = 1 ]; then
+    # What the packaged compositor and greeter did, for when the screen is black (P50-like failures show here first).
+    "${SSH[@]}" "echo '== units'; systemctl is-active greetd cosmic-greeter; systemctl --failed --no-legend; echo '== processes'; pgrep -a cosmic-comp; pgrep -a cosmic-session; echo '== session user files'; ls -la /home/ochna/ochna-comp.log /var/lib/cosmic-greeter/ochna-comp.log /etc/ochna/transitions.conf 2>&1; echo '== greeter journal'; journalctl -b -u greetd -u cosmic-greeter --no-pager | tail -40; echo '== drm and gpu lines'; dmesg | grep -iE 'drm|virtio|gpu|simpledrm' | tail -25" > "$R/build/upgrade-diag.txt" 2>&1
+fi
 "${SSH[@]}" "pgrep -a -u ochna cosmic; nohup sh -c 'sleep 2; pkill -TERM -u ochna -x cosmic-comp' > /dev/null 2>&1 &"
 python3 -c "
 import socket, sys, time
