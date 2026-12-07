@@ -1,0 +1,91 @@
+RUN 35: new kernel 6.18.67 on the P50
+=====================================
+SPEC round 1 criteria 2 and 4: after the
+update the menu has a second kernel and
+Other kernels boots the old one (6.18.65).
+You type 3 short commands, film, and press
+arrow keys at the menu twice.
+
+Do NOT run p50-login.sh remove or
+kernel/p50-i915.sh remove.
+
+STEP 1 (OchnaOS, after login)
+-----------------------------
+Open Terminal. The Esc test of run 34 is
+still armed: switch it off for this run.
+
+sudo ochna-splash-test cancel
+
+STEP 2 (OchnaOS, same terminal)
+-------------------------------
+Takes a few minutes (NVIDIA module is
+rebuilt). The last line must be exit=0.
+Any other value: stop, do not reboot,
+tell Claude.
+
+sudo sh -c 'ochna-update; echo "exit=$?"'
+
+STEP 3 (OchnaOS)
+----------------
+Turn the debug log on. The second command
+must list ochna entries and vmlinuz files
+for 6.18.67 and 6.18.65.
+
+sudo sh -c 'echo drm.debug=0x04 > /etc/kernel/cmdline.d/90-debug.conf; /usr/lib/ochna/esp-sync'
+
+sudo sh -c 'ls /boot/efi/loader/entries/ ; echo; ls /boot | grep vmlinuz'
+
+STEP 4 (OchnaOS)
+----------------
+Start the 120 fps recording, then reboot.
+Keep filming to the login screen.
+
+sudo reboot
+
+STEP 5 (menu)
+-------------
+Count the OchnaOS entries: the first one
+must say 6.18.67. Do nothing, let it boot.
+Log in. Stop the recording.
+
+STEP 6 (OchnaOS, check the new kernel)
+--------------------------------------
+uname -r
+
+Now switch the debug log off, so that the
+log collector keeps THIS boot:
+
+sudo sh -c 'rm -f /etc/kernel/cmdline.d/90-debug.conf; /usr/lib/ochna/esp-sync'
+
+STEP 7 (OchnaOS, boot the old kernel)
+-------------------------------------
+Restart. At the menu press an arrow key
+(stops the countdown), pick Other kernels,
+pick the 6.18.65 entry, press Enter. Log in.
+Then run:
+
+uname -r
+
+It must print 6.18.65.
+
+STEP 8 (OchnaOS)
+----------------
+Restart. At the menu press an arrow key,
+pick Ubuntu 26.04. Then in Ubuntu:
+
+udisksctl unmount -b /dev/sdb2 2>/dev/null
+cd ~/Desktop/projects/33-ochna-os
+sudo tools/ochna-splash/p50-boot-log.sh run35
+
+Tell Claude the clip number.
+
+IF SOMETHING GOES WRONG
+-----------------------
+- Black screen, no desktop: hold the power
+  button, press F12, boot Ubuntu, run the
+  step 8 commands, tell Claude.
+- Or at the menu pick Other kernels and the
+  6.18.65 entry: that is the way back.
+- The kernel rollback script
+  tools/ochna-splash/p50-kernel-rollback.sh
+  has never been run: Claude runs it with you.
