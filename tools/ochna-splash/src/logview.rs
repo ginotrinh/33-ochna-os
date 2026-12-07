@@ -62,13 +62,15 @@ impl Keyboard {
         }
     }
 
-    /// True when an Esc press arrived since the last call. `now` is monotonic seconds.
-    pub fn poll(&mut self, now: f64) -> bool {
+    /// The input node (`eventN`) an Esc press came from since the last call, or None. `now` is monotonic seconds.
+    // OCHNA-D6: P50 run 34b toggled the log view 5 times for 2 injected presses and the log could not say which
+    // device sent the other 3; naming the node in the log line tells a real key from a stray event next time.
+    pub fn poll(&mut self, now: f64) -> Option<String> {
         if now - self.last_scan >= 1.0 {
             self.last_scan = now;
             self.scan();
         }
-        let mut pressed = false;
+        let mut pressed = None;
         let mut gone = Vec::new();
         for (name, fd) in &self.nodes {
             let mut buf = [0u8; EVENT_SIZE * 32];
@@ -76,7 +78,9 @@ impl Keyboard {
                 // SAFETY: reads into a local buffer of the length passed.
                 let n = unsafe { libc::read(fd.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) };
                 if n > 0 {
-                    pressed |= esc_pressed_in(&buf[..n as usize]);
+                    if esc_pressed_in(&buf[..n as usize]) {
+                        pressed = Some(name.clone());
+                    }
                 } else {
                     // 0 or a negative number: EAGAIN means nothing more to read, anything else (ENODEV after the
                     // device went away) drops the node so it is opened again if it comes back.

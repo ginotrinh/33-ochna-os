@@ -42,6 +42,10 @@ static RELEASE: AtomicBool = AtomicBool::new(false);
 /// has faded and given up DRM master.
 const PID_FILE: &str = "/run/ochna-splash.pid";
 const RELEASED_FILE: &str = "/run/ochna-splash.released";
+/// Seconds `--release` waits before it kills the splash. A healthy release takes 10 to 20 ms on the P50 and about
+/// 350 ms with the fade, and the splash can stall about 0.75 s while the i915 driver takes over from simpledrm, so the
+/// limit leaves room for all of them; only a broken splash costs this long.
+const RELEASE_WAIT: f64 = 3.0;
 
 extern "C" fn on_release(_: libc::c_int) {
     RELEASE.store(true, Ordering::SeqCst);
@@ -120,7 +124,7 @@ fn is_splash(comm: &str) -> bool {
     comm.trim_end() == "ochna-splash"
 }
 
-/// `--release`, run before the greeter starts: signal the running splash and wait (at most 1 s) until it has faded
+/// `--release`, run before the greeter starts: signal the running splash and wait (at most RELEASE_WAIT) until it has faded
 /// and given up DRM master. Always succeeds. A splash that does not answer is killed, because while it lives it keeps
 /// DRM master and the greeter's compositor cannot start.
 fn release_running_splash() {
@@ -133,7 +137,7 @@ fn release_running_splash() {
         return;
     }
     let start = now();
-    while now() - start < 1.0 {
+    while now() - start < RELEASE_WAIT {
         if Path::new(RELEASED_FILE).exists() || unsafe { libc::kill(pid, 0) } < 0 {
             log!("--release: splash released the screen after {:.0} ms", (now() - start) * 1000.0);
             return;
@@ -146,10 +150,10 @@ fn release_running_splash() {
     // FIX: SIGKILL it, which closes its DRM fd and frees the card, then wait until the process is gone.
     // WHY the name check: a stale pid file can name a pid that now belongs to another process.
     if !is_splash(&std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default()) {
-        log!("--release: no answer from pid {pid} within 1 s, and it is not ochna-splash; greeter starts anyway");
+        log!("--release: no answer from pid {pid} within {RELEASE_WAIT} s, and it is not ochna-splash; greeter starts anyway");
         return;
     }
-    log!("--release: no answer from pid {pid} within 1 s, killing it so the greeter gets the screen");
+    log!("--release: no answer from pid {pid} within {RELEASE_WAIT} s, killing it so the greeter gets the screen");
     // SAFETY: kill(2) with a pid just checked to be a splash process.
     unsafe { libc::kill(pid, libc::SIGKILL) };
     let killed = now();
@@ -157,6 +161,8 @@ fn release_running_splash() {
         // A zombie holds no file descriptors, so it counts as gone.
         let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
         if stat.is_empty() || stat.rsplit(')').next().is_some_and(|s| s.trim_start().starts_with('Z')) {
+            // The killed splash could not remove its own pid file; a greeter restart must not read it again.
+            let _ = std::fs::remove_file(PID_FILE);
             return;
         }
         std::thread::sleep(Duration::from_millis(10));
@@ -879,10 +885,10 @@ fn run(timeout: f64) {
         // starting (the release above ends it).
         let t = now();
         // Esc toggles the log view (SPEC round 2 criterion 5); an open view redraws when the log text changed.
-        if keys.poll(t) {
+        if let Some(node) = keys.poll(t) {
             log_open = !log_open;
             LOG_OPEN.store(log_open, Ordering::SeqCst);
-            log!("log view {}", if log_open { "opened" } else { "closed" });
+            log!("log view {} (Esc from {node})", if log_open { "opened" } else { "closed" });
             if log_open {
                 log_shown.clear();
                 last_log_draw = 0.0;

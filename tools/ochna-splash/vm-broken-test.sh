@@ -35,9 +35,13 @@ reboot_vm() {
 }
 sync_initrd() { vm 'update-initramfs -u -k all >/dev/null 2>&1; /usr/lib/ochna/esp-sync >/dev/null 2>&1'; }
 
-echo "== install $(basename "$SPLASH_DEB")"
+BOOT_DEB=${BOOT_DEB:-$(ls -t "$R"/out/desktop/ochna-boot/ochna-boot_*_amd64.deb | head -n1)}
+echo "== install $(basename "$SPLASH_DEB") and $(basename "$BOOT_DEB")"
 "${SCP[@]}" "$SPLASH_DEB" root@127.0.0.1:/tmp/ochna-splash.deb
-vm "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --reinstall /tmp/ochna-splash.deb 2>&1 | tail -1; mkdir -p /etc/kernel/cmdline.d; printf 'quiet loglevel=3 vt.global_cursor_default=0 drm_kms_helper.fbdev_emulation=0\n' > /etc/kernel/cmdline.d/50-splash.conf; /usr/lib/ochna/esp-sync >/dev/null 2>&1"
+# ochna-boot brings the current esp-sync, which reads /etc/kernel/cmdline.d; without it the VM boots without the
+# production parameters (quiet, fbdev_emulation=0) and the scenarios prove nothing about a real boot.
+"${SCP[@]}" "$BOOT_DEB" root@127.0.0.1:/tmp/ochna-boot.deb
+vm "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --reinstall /tmp/ochna-splash.deb /tmp/ochna-boot.deb 2>&1 | tail -1; mkdir -p /etc/kernel/cmdline.d; printf 'quiet loglevel=3 vt.global_cursor_default=0 drm_kms_helper.fbdev_emulation=0\n' > /etc/kernel/cmdline.d/50-splash.conf; /usr/lib/ochna/esp-sync >/dev/null 2>&1"
 
 apply() {
     case "$1" in
@@ -73,7 +77,9 @@ for s in ${@:-baseline crash hang nobackdrop nokms}; do
     bright=$(python3 -c "from PIL import Image, ImageStat; import sys; print(round(ImageStat.Stat(Image.open(sys.argv[1]).convert('L')).mean[0]))" "$R/build/splash-broken-$s.png" 2>/dev/null || echo 0)
     echo "greeter=$greeter cosmic-comp=$comp brightness=$bright"
     vm 'echo "cmdline: $(cut -d" " -f3- /proc/cmdline)"; systemctl show cosmic-greeter -p ActiveEnterTimestampMonotonic; journalctl -b --no-pager | grep -E "ochna-splash|ochna-backdrop|broken-test|cosmic-comp.*([Mm]aster|ermission)" | cut -c1-170 | tail -n 12; echo "splash still alive: $(pgrep -c -x ochna-splash)"'
-    if [ "$greeter" = active ] && [ "${comp:-0}" -ge 1 ] && [ "${bright:-0}" -ge 40 ]; then echo "PASS $s"; else echo "FAIL $s"; fail=1; fi
+    if ! vm 'grep -qw drm_kms_helper.fbdev_emulation=0 /proc/cmdline'; then
+        echo "FAIL $s: the boot did not use the production command line"; fail=1
+    elif [ "$greeter" = active ] && [ "${comp:-0}" -ge 1 ] && [ "${bright:-0}" -ge 40 ]; then echo "PASS $s"; else echo "FAIL $s"; fail=1; fi
     restore "$s"
 done
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAILED"
