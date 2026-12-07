@@ -3,8 +3,10 @@ RUN 35: new kernel 6.18.67 on the P50
 SPEC round 1 criteria 2 and 4: after the
 update the menu has a second kernel and
 Other kernels boots the old one (6.18.65).
-You type 3 short commands, film, and press
-arrow keys at the menu twice.
+You type short commands, film, and press
+arrow keys at the menu twice. Every result
+is saved in a file by the commands, so you
+only read the exit= line.
 
 Do NOT run p50-login.sh remove or
 kernel/p50-i915.sh remove.
@@ -23,7 +25,7 @@ rebuilt). The last line must be exit=0.
 Any other value: stop, do not reboot,
 tell Claude.
 
-sudo sh -c 'ochna-update; echo "exit=$?"'
+sudo sh -c 'ochna-update; echo "exit=$?"' 2>&1 | tee ~/ochna-update.log
 
 STEP 3 (OchnaOS)
 ----------------
@@ -33,7 +35,7 @@ for 6.18.67 and 6.18.65.
 
 sudo sh -c 'echo drm.debug=0x04 > /etc/kernel/cmdline.d/90-debug.conf; /usr/lib/ochna/esp-sync'
 
-sudo sh -c 'ls /boot/efi/loader/entries/ ; echo; ls /boot | grep vmlinuz'
+sudo sh -c 'ls /boot/efi/loader/entries/ ; echo; ls /boot | grep vmlinuz' | tee ~/ochna-run35-before.txt
 
 STEP 4 (OchnaOS)
 ----------------
@@ -50,7 +52,7 @@ Log in. Stop the recording.
 
 STEP 6 (OchnaOS, check the new kernel)
 --------------------------------------
-uname -r
+uname -r | tee ~/ochna-run35-new.txt
 
 Now switch the debug log off, so that the
 log collector keeps THIS boot:
@@ -64,7 +66,7 @@ Restart. At the menu press an arrow key
 pick the 6.18.65 entry, press Enter. Log in.
 Then run:
 
-uname -r
+uname -r | tee ~/ochna-run35-old.txt
 
 It must print 6.18.65.
 
