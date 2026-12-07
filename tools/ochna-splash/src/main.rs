@@ -115,8 +115,14 @@ fn enter_new_root() {
     log!("moved into the real root {root}");
 }
 
+/// True when `/proc/<pid>/comm` names the splash (the kernel adds a newline).
+fn is_splash(comm: &str) -> bool {
+    comm.trim_end() == "ochna-splash"
+}
+
 /// `--release`, run before the greeter starts: signal the running splash and wait (at most 1 s) until it has faded
-/// and given up DRM master. Always succeeds, so a missing or stuck splash never blocks the greeter.
+/// and given up DRM master. Always succeeds. A splash that does not answer is killed, because while it lives it keeps
+/// DRM master and the greeter's compositor cannot start.
 fn release_running_splash() {
     let Ok(pid) = std::fs::read_to_string(PID_FILE).map(|s| s.trim().parse::<i32>().unwrap_or(0)) else {
         log!("--release: no {PID_FILE}, no splash running");
@@ -134,7 +140,28 @@ fn release_running_splash() {
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    log!("--release: no answer from pid {pid} within 1 s, greeter starts anyway");
+    // OCHNA-D6: kill a splash that did not answer.
+    // BUG: this only logged and returned, so a stuck splash kept DRM master and cosmic-greeter failed on every restart
+    // until the unit gave up: no login screen (found by vm-broken-test.sh `hang`, SPEC round 2 criterion 7).
+    // FIX: SIGKILL it, which closes its DRM fd and frees the card, then wait until the process is gone.
+    // WHY the name check: a stale pid file can name a pid that now belongs to another process.
+    if !is_splash(&std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default()) {
+        log!("--release: no answer from pid {pid} within 1 s, and it is not ochna-splash; greeter starts anyway");
+        return;
+    }
+    log!("--release: no answer from pid {pid} within 1 s, killing it so the greeter gets the screen");
+    // SAFETY: kill(2) with a pid just checked to be a splash process.
+    unsafe { libc::kill(pid, libc::SIGKILL) };
+    let killed = now();
+    while now() - killed < 1.0 {
+        // A zombie holds no file descriptors, so it counts as gone.
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
+        if stat.is_empty() || stat.rsplit(')').next().is_some_and(|s| s.trim_start().starts_with('Z')) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    log!("--release: pid {pid} is still there 1 s after SIGKILL");
 }
 
 #[repr(C)]
