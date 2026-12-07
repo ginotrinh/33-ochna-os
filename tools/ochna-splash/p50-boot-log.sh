@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# OCHNA-D6: from Ubuntu on the P50, save the logs of the newest OchnaOS boot whose kernel command line
-# has drm.debug (a test boot made with E at the menu), so a later normal boot cannot hide it (as -b 0 did in run 6).
-# Usage: sudo tools/ochna-splash/p50-boot-log.sh [NAME]   (NAME defaults to "latest")
+# OCHNA-D6: from Ubuntu on the P50, save the logs of one OchnaOS boot: the newest one by default, with or without
+# drm.debug. A run with several boots names the one under test with BOOT, or collects right after it.
+# Usage: sudo tools/ochna-splash/p50-boot-log.sh [NAME] [BOOT]   (NAME defaults to "latest"; BOOT is a journalctl
+# offset such as -1, default 0 = the newest boot)
 # Writes build/p50-NAME-boots.txt (all boots), build/p50-NAME-kernel.log (kernel log of that boot) and
 # build/p50-NAME-journal.log (whole journal of that boot), and prints the boot id, its start time and a summary
 # of the i915 lines that decide the panel flash. Mounts the OchnaOS root read-only; changes nothing on it.
@@ -28,7 +29,12 @@ journalctl -D "$J" --list-boots --no-pager > "$BUILD/p50-$NAME-boots.txt"
 # FIX: take the last boot of --list-boots and only report whether it had drm.debug.
 # WHY not keep the drm.debug search: the boot to read is the one just tested; drm.debug is optional (SPEC phase
 # 6 round 3 criterion 3 is timed without it).
-B=$(awk 'NR > 1 {id = $2} END {print id}' "$BUILD/p50-$NAME-boots.txt")
+# OCHNA-K2: an optional second argument picks another boot (an offset such as -1, as in journalctl -b).
+# BUG: run 35 booted the new kernel and then the old one, and the collector could only read the newest, so the log of
+# the boot under test (the new kernel) was left on the disk.
+# FIX: $2 selects the line of --list-boots whose offset matches; without it the newest boot is read as before.
+# WHY not collect every boot: one test boot is what gets read, and the journals are large.
+B=$(awk -v want="${2:-0}" 'NR > 1 && $1 == want {id = $2} END {print id}' "$BUILD/p50-$NAME-boots.txt")
 [ -n "$B" ] || { echo "no boot in $J" >&2; exit 1; }
 # grep -c with || true: grep -q under pipefail can kill journalctl with SIGPIPE and read as no match.
 n=$(journalctl -D "$J" -b "$B" -k --no-pager -g 'Command line:' 2>/dev/null | grep -c 'drm\.debug' || true)

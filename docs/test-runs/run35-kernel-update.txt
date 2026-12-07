@@ -54,8 +54,9 @@ STEP 6 (OchnaOS, check the new kernel)
 --------------------------------------
 uname -r | tee ~/ochna-run35-new.txt
 
-Now switch the debug log off, so that the
-log collector keeps THIS boot:
+Now switch the debug log off. The collector
+reads the newest boot, so this boot is
+collected later with offset -1 (step 8):
 
 sudo sh -c 'rm -f /etc/kernel/cmdline.d/90-debug.conf; /usr/lib/ochna/esp-sync'
 
@@ -78,6 +79,7 @@ pick Ubuntu 26.04. Then in Ubuntu:
 udisksctl unmount -b /dev/sdb2 2>/dev/null
 cd ~/Desktop/projects/33-ochna-os
 sudo tools/ochna-splash/p50-boot-log.sh run35
+sudo tools/ochna-splash/p50-boot-log.sh run35new -1
 
 Tell Claude the clip number.
 
