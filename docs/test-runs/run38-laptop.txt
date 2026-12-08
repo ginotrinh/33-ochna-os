@@ -1,0 +1,84 @@
+RUN 38: laptop functions (P50)
+==============================
+SPEC stage 7 criterion 3. No video needed.
+The script writes everything it sees. You
+judge by eye and ear, and tell Claude what
+was fine and what was not.
+
+Skip any item you cannot do (no second
+screen, no speaker): say "not tried".
+
+PART A: UBUNTU FIRST (recommended)
+----------------------------------
+Ubuntu has never slept on this machine, so
+without this we cannot tell a P50 problem
+from an OchnaOS problem. Save your work,
+then:
+
+cd ~/Desktop/projects/33-ochna-os
+sudo sh tools/ochna-data/ochna-laptop sleep
+
+The screen goes dark and wakes by itself
+after about a minute. Then reboot into
+OchnaOS.
+
+PART B: OCHNAOS
+---------------
+Open Terminal. First line:
+
+T=~/Desktop/projects/33-ochna-os/tools/ochna-data
+
+B1. Starting report:
+
+sudo sh $T/ochna-laptop report
+
+B2. Battery: unplug the charger. The top
+bar must show the battery going on discharge.
+Then:
+
+sudo sh $T/ochna-laptop report unplugged
+
+Plug the charger back.
+
+B3. Sound: play a video in Firefox from the
+laptop speaker. Then connect the Bluetooth
+speaker and play again. Then:
+
+sudo sh $T/ochna-laptop report audio
+
+B4. Second screen (HDMI or mini DP): plug
+it in, check you see a picture, then:
+
+sudo sh $T/ochna-laptop report monitor
+
+Unplug it.
+
+B5. Sleep. Unplug any network cable so that
+Wi-Fi is tested. Close every program that
+saves into projects. Then:
+
+sudo sh $T/ochna-laptop sleep
+
+It wakes by itself after about a minute.
+Look at the screen: do you see the desktop?
+
+B6. Only if B5 worked: close the lid, count
+to 20, open it. Then:
+
+sudo sh $T/ochna-laptop report lid
+
+PART C
+------
+Restart into Ubuntu, tell Claude "run 38
+xong" and for each of: sleep, lid, Wi-Fi,
+second screen, battery, speaker, Bluetooth,
+say fine, broken, or not tried.
+
+IF IT DOES NOT WAKE
+-------------------
+Wait 2 minutes. Press the power button once.
+Still dark: hold the power button until it
+turns off, boot Ubuntu (F12), then:
+
+cd ~/Desktop/projects/33-ochna-os
+sudo tools/ochna-splash/p50-boot-log.sh run38

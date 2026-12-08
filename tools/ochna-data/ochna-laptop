@@ -1,0 +1,109 @@
+#!/bin/sh
+# OCHNA-G7: record the laptop functions of SPEC stage 7 criterion 3 and run a sleep and wake test by itself.
+# Usage: sudo sh ochna-laptop report [label]   battery, Wi-Fi, screens, panel, audio, Bluetooth, sleep support
+#        sudo sh ochna-laptop sleep            report, sleep, wake by the clock alarm after 45 s, report what came back
+# Both append to <home>/Desktop/projects/33-ochna-os/build/p50-run38-laptop.txt (the shared disk, readable from Ubuntu);
+# OCHNA_LAPTOP_REPORT names another file. SLEEP_SECONDS changes the 45 s; FORCE=1 sleeps even when the NVIDIA sleep
+# setup looks incomplete. The mechanical verdict covers waking, network and compositor; the screen is judged by eye.
+set -u
+[ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
+U=${SUDO_USER:-root}
+H=$(getent passwd "$U" | cut -d: -f6)
+OUT=${OCHNA_LAPTOP_REPORT:-$H/Desktop/projects/33-ochna-os/build/p50-run38-laptop.txt}
+mkdir -p "$(dirname "$OUT")"
+# Created for the user at once: no exit path may leave a root-owned file on the shared disk.
+[ -e "$OUT" ] || install -o "$U" -g "$(id -gn "$U")" -m 644 /dev/null "$OUT"
+
+# Synced line by line, so a hard power-off after a dark wake keeps what was already seen.
+say() { echo "$*" | tee -a "$OUT"; sync "$OUT"; }
+as_user() { sudo -u "$U" XDG_RUNTIME_DIR="/run/user/$(id -u "$U")" "$@" 2>&1; }
+
+report() {
+    say "== ochna-laptop $1 $(date '+%F %T'), kernel $(uname -r), boot id $(cat /proc/sys/kernel/random/boot_id)"
+    for s in /sys/class/power_supply/*; do
+        [ -f "$s/type" ] || continue
+        case "$(cat "$s/type")" in
+            Battery) say "battery $(basename "$s"): $(cat "$s/capacity" 2>/dev/null)% $(cat "$s/status" 2>/dev/null), full $(cat "$s/energy_full" 2>/dev/null) of design $(cat "$s/energy_full_design" 2>/dev/null)" ;;
+            Mains) say "mains $(basename "$s"): online=$(cat "$s/online" 2>/dev/null)" ;;
+        esac
+    done
+    command -v nmcli >/dev/null && say "network: $(nmcli -t -f DEVICE,TYPE,STATE device 2>/dev/null | grep -v ':loopback:' | tr '\n' ' ')"
+    screens=""
+    for c in /sys/class/drm/card*-*; do
+        [ -f "$c/status" ] && [ "$(cat "$c/status")" = connected ] && screens="$screens $(basename "$c")"
+    done
+    say "screens connected:${screens:- none}"
+    for c in /sys/class/drm/card*-eDP-*; do
+        [ -f "$c/enabled" ] && say "panel $(basename "$c"): $(cat "$c/enabled") dpms=$(cat "$c/dpms" 2>/dev/null)"
+    done
+    for b in /sys/class/backlight/*; do
+        [ -f "$b/actual_brightness" ] && say "backlight $(basename "$b"): $(cat "$b/actual_brightness") of $(cat "$b/max_brightness")"
+    done
+    command -v wpctl >/dev/null && say "audio default output: $(as_user wpctl inspect @DEFAULT_AUDIO_SINK@ | sed -n 's/.*node.description = //p' | head -n1)"
+    command -v bluetoothctl >/dev/null && say "bluetooth connected: $(timeout 5 bluetoothctl devices Connected 2>/dev/null | cut -d' ' -f3- | tr '\n' ';')"
+    say "sleep modes: $(cat /sys/power/mem_sleep 2>/dev/null)"
+    say "sleeps this boot: entry=$(dmesg | grep -c 'PM: suspend entry') exit=$(dmesg | grep -c 'PM: suspend exit')"
+    say "nvidia modules: $(awk '$1 ~ /^nvidia/ {print $1}' /proc/modules | tr '\n' ' ')"
+    say "nvidia sleep units: $(systemctl list-unit-files 'nvidia-*' --no-legend 2>/dev/null | awk '{print $1 "=" $2}' | tr '\n' ' ')"
+    say "nvidia keep video memory: $(grep -s PreserveVideoMemoryAllocations /proc/driver/nvidia/params || echo 'no nvidia driver')"
+}
+
+# With the NVIDIA driver loaded, sleeping without its video memory settings tends to end in a dark screen and a hard
+# power-off; refuse then, so the reason is known before it costs one.
+nvidia_ready() {
+    grep -qs '^nvidia ' /proc/modules || return 0
+    grep -qs 'PreserveVideoMemoryAllocations: 1' /proc/driver/nvidia/params || return 1
+    systemctl is-enabled -q nvidia-suspend.service && systemctl is-enabled -q nvidia-resume.service
+}
+
+sleep_test() {
+    report "before sleep"
+    if ! nvidia_ready && [ "${FORCE:-0}" != 1 ]; then
+        say "RESULT wake: NOT RUN (NVIDIA is loaded but its sleep units or video memory setting are missing)"
+        exit 1
+    fi
+    [ -w /sys/class/rtc/rtc0/wakealarm ] || { say "RESULT wake: NOT RUN (no clock alarm on this machine)"; exit 1; }
+    secs=${SLEEP_SECONDS:-45}
+    echo "The machine sleeps now and wakes by itself after $secs s. Do not touch it."
+    sleep 5
+    echo 0 > /sys/class/rtc/rtc0/wakealarm
+    echo "+$secs" > /sys/class/rtc/rtc0/wakealarm
+    say "going to sleep $(date '+%T')"
+    sync
+    exits_before=$(dmesg | grep -c 'PM: suspend exit')
+    systemctl suspend || { say "RESULT wake: FAIL (systemctl suspend refused)"; exit 1; }
+    woke=0
+    for _ in $(seq 1 180); do
+        sleep 1
+        [ "$(dmesg | grep -c 'PM: suspend exit')" -gt "$exits_before" ] && { woke=1; break; }
+    done
+    [ "$woke" = 1 ] || { say "RESULT wake: FAIL (the kernel never reported leaving sleep)"; exit 1; }
+    say "awake $(date '+%T')"
+    net=no
+    for i in $(seq 1 60); do
+        ping -c1 -W1 1.1.1.1 >/dev/null 2>&1 && { net="yes after about $i s"; break; }
+        sleep 1
+    done
+    say "network back: $net"
+    comp=$(pgrep -c 'cosmic-comp|gnome-shell')
+    say "compositor processes: $comp"
+    since=$(dmesg | sed -n '/PM: suspend entry/,$p')
+    display='(i915|drm|NVRM).*(error|fail|timeout)|Xid'
+    say "display errors since going to sleep: $(echo "$since" | grep -c -i -E "$display")"
+    echo "$since" | grep -i -E "$display" | head -n 6 | cut -c1-160 | tee -a "$OUT"
+    say "other kernel errors since going to sleep:"
+    echo "$since" | grep -i -E 'error|fail' | grep -v -i -E 'i915|drm|NVRM' | tail -n 6 | cut -c1-160 | tee -a "$OUT"
+    report "after wake"
+    if [ "$net" != no ] && [ "$comp" -ge 1 ]; then
+        say "RESULT wake: PASS (woke, network and compositor are back; whether the screen shows the desktop is judged by eye)"
+    else
+        say "RESULT wake: FAIL"
+    fi
+    sync
+}
+
+case "${1:-}" in
+    report) report "${2:-report}" ;;
+    sleep) sleep_test ;;
+    *) sed -n '2,7p' "$0"; exit 2 ;;
+esac
