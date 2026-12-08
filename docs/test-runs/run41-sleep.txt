@@ -43,18 +43,19 @@ sudo sh $T/ochna-laptop sleep
 HANDS OFF, log in after each wake. Wanted last
 line: RESULT wake: PASS
 
+Turn the Bluetooth speaker on before the first
+one and see whether it reconnects by itself.
+
 STEP 4 (lid)
 ------------
 Close the lid, count to 20, open it, log in.
 
 sudo sh $T/ochna-laptop report lid
 
-STEP 5 (copy the logs, same boot)
----------------------------------
-sudo journalctl -b 0 --no-pager -o short-precise > $B/p50-run41-journal.log
-sudo journalctl -k -b 0 --no-pager -o short-precise > $B/p50-run41-kernel.log
-
-Then tell Claude "run 41 xong".
+STEP 5
+------
+Tell Claude "run 41 xong". Nothing to copy:
+Claude reads the journal itself.
 
 IF THE DESKTOP DOES NOT START after STEP 1
 ------------------------------------------
@@ -68,8 +69,8 @@ Claude.
 
 IF SLEEP FAILS with the patched compositor
 ------------------------------------------
-Wait 3 minutes, copy the logs (STEP 5), then
-go back to the run 40 setup:
+Wait 3 minutes, then go back to the run 40
+setup:
 
 sudo apt install --allow-downgrades cosmic-comp=0.1+ochna31
 sudo sh $T/ochna-comp-pause on

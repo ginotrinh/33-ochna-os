@@ -246,3 +246,9 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - WHY không theo PR `#2079`: PR chỉ tạm dừng vẽ sớm hơn, không chặn các đường dò cổng; không đụng đường tạm dừng nên màn khoá vẫn được vẽ trước khi ngủ.
   - Giới hạn: thiết bị DRM cắm thêm đúng lúc đang ngủ và yêu cầu đổi cấu hình từ client chưa bị chặn.
 - 2026-12-08 Build local không sudo (`OCHNA-G7`): rootfs `ubuntu-base 26.04.1` trong user namespace ở `~/ochna-buildroot` (`tools/ochna-build/chroot-run.sh`, `tools/ochna-build/chroot-deps.sh`); `man-db` cần `dpkg-statoverride root root /var/cache/man`. Xoá thư mục là gỡ sạch.
+
+- 2026-12-08 Gói `cosmic-comp 0.1+ochna31.1` build local và thử máy ảo (`tools/ochna-build/vm-desktop.sh`, `vm-sleep-test.sh`, `OCHNA-G7`). Gói: 16 file chủ root, danh sách file và `Depends` trùng bản 31 đang cài, binary có chuỗi của patch.
+  - `PMTEST=1`, `VT=0` và `VT=1`: bản 31 dò connector 10 lần trong lúc "GPU giả đang ngủ" và không có khoá delay; bản 31.1 dò 0 lần, có khoá delay, dòng "display probing off" trước unit giả, sau khi thức dò lại được, màn khoá hiện lại.
+  - S3 của QEMU: màn đen sau khi thức ở cả hai bản, không dùng để đánh giá hình. `s2idle`: QEMU không đánh thức bằng đồng hồ hay phím, `system_powerdown` đánh thức nhưng làm hỏng phép đo.
+  - Không phủ: driver NVIDIA thật, `chvt 63` đua với driver, gập nắp.
+- 2026-12-08 Máy P50 (anh cài): `qemu-system-x86 qemu-utils ovmf python3-pil acl`, `gino` vào nhóm `systemd-journal`, ACL đọc `/var/log/journal`. Gỡ: `setfacl -R -x u:gino /var/log/journal` (thêm `-d` cho ACL mặc định), `gpasswd -d gino systemd-journal`, `apt remove --autoremove` các gói trên. Đĩa ảo ở `~/vms/ochna33`.
