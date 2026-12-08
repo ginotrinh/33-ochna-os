@@ -14,6 +14,10 @@ STEP 1 (OchnaOS, Terminal)
 --------------------------
 sudo sh $T/ochna-comp-pause off
 sudo apt install $D/cosmic-comp_0.1+ochna31.1_amd64.deb
+sudo apt-mark hold cosmic-comp
+
+The hold stops the next update from replacing
+this local build.
 
 Then restart the machine and log in.
 
@@ -61,6 +65,7 @@ IF THE DESKTOP DOES NOT START after STEP 1
 ------------------------------------------
 Press Ctrl+Alt+F3, log in, then:
 
+sudo apt-mark unhold cosmic-comp
 sudo apt install --allow-downgrades cosmic-comp=0.1+ochna31
 sudo reboot
 
@@ -72,6 +77,7 @@ IF SLEEP FAILS with the patched compositor
 Wait 3 minutes, then go back to the run 40
 setup:
 
+sudo apt-mark unhold cosmic-comp
 sudo apt install --allow-downgrades cosmic-comp=0.1+ochna31
 sudo sh $T/ochna-comp-pause on
 sudo reboot

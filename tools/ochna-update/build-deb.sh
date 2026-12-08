@@ -24,5 +24,6 @@ Section: admin
 Priority: optional
 Description: update OchnaOS from its signed apt repository
  Runs apt-get update and full-upgrade, lists what changes, keeps local configuration files.
+ --keep installs local builds and holds them; held packages are listed at every update.
 EOF
 dpkg-deb --root-owner-group --build "$WORK" "$OUT/${PKG}_${VERSION}_amd64.deb"

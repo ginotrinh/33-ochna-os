@@ -253,3 +253,5 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - Không phủ: driver NVIDIA thật, `chvt 63` đua với driver, gập nắp.
 - 2026-12-08 Máy P50 (anh cài): `qemu-system-x86 qemu-utils ovmf python3-pil acl`, `gino` vào nhóm `systemd-journal`, ACL đọc `/var/log/journal`. Gỡ: `setfacl -R -x u:gino /var/log/journal` (thêm `-d` cho ACL mặc định), `gpasswd -d gino systemd-journal`, `apt remove --autoremove` các gói trên. Đĩa ảo ở `~/vms/ochna33`.
   - Vòng ngủ thứ hai cùng boot cũng đạt: khoá delay được lấy lại, 0 lần dò. Trong lúc ngủ chỉ còn ioctl vẽ (ATOMIC, CREATEPROPBLOB, DESTROYPROPBLOB), không có GETCONNECTOR hay GETRESOURCES; chỉ một card ảo. Vòng hai thức qua đường ActivateSession (không in dòng Awake) vì phiên chưa giữ console lúc PrepareForSleep(false) tới.
+
+- 2026-12-08 `ochna-update --keep` và `--release` (`tools/ochna-update`, `OCHNA-U7`, tiêu chí 5 giai đoạn 7): cài gói tự dựng rồi `apt-mark hold`; mỗi lần cập nhật liệt kê gói đang giữ và bản kho đang có. `tools/ochna-update/vm-test.sh` 5 PASS. `ochna-update` bản đang phát hành cũng tôn trọng hold, chỉ không báo. Giữ gói có thể làm apt hoãn gói khác phụ thuộc vào bản mới hơn của nó.
