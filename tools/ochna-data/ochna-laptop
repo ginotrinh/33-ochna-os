@@ -107,7 +107,15 @@ sleep_test() {
     say "other kernel errors since going to sleep:"
     echo "$since" | grep -i -E 'error|fail' | grep -v -i -E 'i915|drm|NVRM' | tail -n 6 | cut -c1-160 | tee -a "$OUT"
     report "after wake"
-    if [ "$refused" -gt 0 ] || [ "$slept" -lt "$((secs / 2))" ]; then
+    # OCHNA-G7: a sleep that stalls before it starts must not pass.
+    # BUG: P50 run 38 printed PASS although systemd-sleep spent 60 s failing to freeze user.slice, with the screen
+    # stuck, and the machine then slept only about 3 s: the 67 s total looked like a long enough sleep.
+    # FIX: fail when the journal has the freeze failure, or when the machine came back 15 s or more after the alarm time.
+    # WHY both: the journal line names this cause, the clock also catches a stall that logs something else.
+    stalled=$(journalctl -b --since "@$start" --no-pager 2>/dev/null | grep -c 'Failed to freeze unit')
+    if [ "$stalled" -gt 0 ] || [ "$slept" -ge "$((secs + 15))" ]; then
+        say "RESULT wake: FAIL (going to sleep stalled: $stalled freeze failures, away $slept s for a $secs s alarm)"
+    elif [ "$refused" -gt 0 ] || [ "$slept" -lt "$((secs / 2))" ]; then
         say "RESULT wake: FAIL (the machine did not stay asleep)"
     elif [ "$net" != no ] && [ "$comp" -ge 1 ]; then
         say "RESULT wake: PASS (woke, network and compositor are back; whether the screen shows the desktop is judged by eye)"
