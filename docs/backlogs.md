@@ -39,3 +39,10 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Trên OchnaOS hiện thiếu (kiểm 2026-12-03 từ Ubuntu, đọc dpkg của `sdb2`): `tailscale`, Go (không cần nếu chép file chạy đã build), `~/.local/bin/sni-split-proxy`, linger của user `gino` (`sudo loginctl enable-linger gino`).
 - Điểm cần quyết: P50 khởi động kép nên OchnaOS là một máy Tailscale riêng với IP khác bản Ubuntu; máy khách (macOS, Android, iOS) đang trỏ vào IP Tailscale của Ubuntu sẽ không qua proxy khi P50 chạy OchnaOS, trừ khi đổi cách trỏ.
 - Liên quan HANDOFF mục 15 (chuyển chỗ làm việc hằng ngày sang OchnaOS).
+
+### OCHNA-A005: đồng hồ trên OchnaOS hiện giờ UTC
+
+- Loại: lỗi nhỏ. Trạng thái: chờ làm (thấy 2026-12-08).
+- Ảnh anh chụp lúc 09:33 giờ máy cho thấy thanh trên của OchnaOS ghi `2:33 AM`, lệch đúng 7 giờ: múi giờ đang là UTC. Màn đăng nhập cũng hiện giờ UTC (clip #80, #81).
+- Chỉnh tay trên máy đã cài: `sudo timedatectl set-timezone Asia/Ho_Chi_Minh` (chưa thử trên P50).
+- Việc cần quyết khi làm: trình cài `ochna-install` có hỏi múi giờ hay đặt mặc định không (chưa kiểm hiện nó làm gì).
