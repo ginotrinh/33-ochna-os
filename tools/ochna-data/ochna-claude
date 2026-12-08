@@ -1,0 +1,88 @@
+#!/bin/sh
+# OCHNA-G7: give Claude Code on OchnaOS the same user-level setup it has on Ubuntu (SPEC stage 7 criterion 2).
+# The two systems keep separate settings: this copies them once from Ubuntu's home, which ochna-data mounts at
+# /mnt/ubuntu-home, and links the gaos commands, agents, skills and output style from the shared projects folder.
+# Usage (as yourself, no sudo):
+#   sh ochna-claude setup    git identity, ~/.claude settings, CLAUDE.md and hooks, gaos links and required hooks
+#   sh ochna-claude check    report what is in place; appends to 33-ochna-os/build/p50-run37-claude.txt
+# OCHNA_UBUNTU_HOME and OCHNA_PROJECTS override the two source paths (used to try the script on Ubuntu).
+set -eu
+UH=${OCHNA_UBUNTU_HOME:-/mnt/ubuntu-home/$(id -un)}
+P=${OCHNA_PROJECTS:-$HOME/Desktop/projects}
+G=$P/0-gaos
+C=$HOME/.claude
+
+die() { echo "ochna-claude: $*" >&2; exit 1; }
+[ "$(id -u)" != 0 ] || die "run without sudo"
+[ -d "$G/.claude" ] || die "$G not found; run the ochna-data setup first"
+
+setup() {
+    [ -f "$UH/.claude/settings.json" ] || die "$UH/.claude/settings.json not found"
+    for key in user.name user.email; do
+        value=$(git config -f "$UH/.gitconfig" "$key" || true)
+        [ -n "$value" ] && git config --global "$key" "$value"
+    done
+    mkdir -p "$C"
+    [ -f "$C/settings.json" ] && cp "$C/settings.json" "$C/settings.json.before-ochna-claude"
+    # Plugin folders that do not exist here (a left-over temporary path on Ubuntu) are dropped from the copy.
+    python3 - "$UH/.claude/settings.json" "$C/settings.json" <<'PY'
+import json, os, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+dirs = data.get("env", {}).get("CLAUDE_CODE_PLUGIN_DIRS")
+if dirs:
+    data["env"]["CLAUDE_CODE_PLUGIN_DIRS"] = os.pathsep.join(d for d in dirs.split(os.pathsep) if os.path.isdir(d))
+with open(sys.argv[2], "w", encoding="utf-8") as out:
+    json.dump(data, out, indent=2, ensure_ascii=False)
+PY
+    [ -f "$UH/.claude/CLAUDE.md" ] && cp "$UH/.claude/CLAUDE.md" "$C/CLAUDE.md"
+    if [ -d "$UH/.claude/hooks" ]; then mkdir -p "$C/hooks" && cp -a "$UH/.claude/hooks/." "$C/hooks/"; fi
+    bash "$G/utils/install.sh" >/dev/null
+    python3 "$G/utils/deploy-required-hooks.py" >/dev/null
+    echo "ochna-claude: setup done. Now run: sh $0 check"
+}
+
+check() {
+    out=$P/33-ochna-os/build
+    mkdir -p "$out"
+    this_run=$(mktemp)
+    {
+        echo "== ochna-claude check $(date '+%F %T'), kernel $(uname -r)"
+        bad=0
+        claude_bin=$(command -v claude || echo "$HOME/.local/bin/claude")
+        if [ -x "$claude_bin" ]; then echo "claude: $("$claude_bin" --version 2>&1 | head -n1)"; else echo "claude: NOT FOUND"; bad=1; fi
+        echo "claude signed in: $([ -f "$C/.credentials.json" ] && echo yes || echo no)"
+        if git -C "$G" var GIT_AUTHOR_IDENT >/dev/null 2>&1; then echo "git identity: yes"; else echo "git identity: NO"; bad=1; fi
+        for t in python3 bash git gh ssh; do command -v "$t" >/dev/null || { echo "missing tool: $t"; bad=1; }; done
+        for d in commands agents skills output-styles; do
+            total=0; broken=0
+            for l in "$C/$d"/*; do
+                [ -e "$l" ] || [ -L "$l" ] || continue
+                total=$((total + 1))
+                [ -e "$l" ] || broken=$((broken + 1))
+            done
+            echo "$d: $total, broken links: $broken"
+            [ "$broken" = 0 ] || bad=1
+        done
+        python3 - "$C/settings.json" <<'PY' || bad=1
+import json, os, re, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+commands = [h.get("command", "") for v in data.get("hooks", {}).values() for m in v for h in m.get("hooks", [])]
+missing = sorted({p for c in commands for p in re.findall(r'"(/[^"]+)"', c) if not os.path.isfile(p)})
+print(f"hooks wired: {len(commands)}, missing files: {len(missing)}")
+for p in missing:
+    print(f"  missing: {p}")
+print(f"output style: {data.get('outputStyle')}")
+sys.exit(1 if missing or not commands else 0)
+PY
+        if echo '{}' | bash "$G/.claude/hooks/session-start.sh" >/dev/null 2>&1; then echo "session-start hook runs: yes"; else echo "session-start hook runs: NO"; bad=1; fi
+        if [ "$bad" = 0 ]; then echo "RESULT claude: PASS"; else echo "RESULT claude: FAIL"; fi
+    } 2>&1 | tee "$this_run"
+    cat "$this_run" >> "$out/p50-run37-claude.txt"
+    grep -q '^RESULT claude: PASS' "$this_run"
+}
+
+case "${1:-}" in
+    setup) setup ;;
+    check) check ;;
+    *) sed -n '2,9p' "$0"; exit 2 ;;
+esac

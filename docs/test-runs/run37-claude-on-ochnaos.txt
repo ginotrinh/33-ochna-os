@@ -1,0 +1,45 @@
+RUN 37: git name and Claude Code on OchnaOS
+===========================================
+SPEC stage 7 criteria 1 and 2. No video.
+The scripts are on the shared disk, so there
+is nothing to download.
+
+STEP 1 (OchnaOS, Terminal)
+--------------------------
+T=~/Desktop/projects/33-ochna-os/tools/ochna-data
+sh $T/ochna-claude setup
+
+STEP 2 (same terminal)
+----------------------
+sh $T/ochna-claude check
+
+The last line must be: RESULT claude: PASS
+
+STEP 3 (same terminal)
+----------------------
+sh od check
+
+The line "git identity in gaos" must show
+your name and email-set=yes.
+
+STEP 4 (same terminal)
+----------------------
+cd ~/Desktop/projects/0-gaos && claude
+
+If it asks you to sign in, sign in. Then
+type this and press Enter:
+
+/gaos-init
+
+It should answer like on Ubuntu (Lucina
+voice, health report). Take one photo of
+that answer, then leave with /exit.
+
+STEP 5
+------
+Restart into Ubuntu and tell Claude
+"run 37 xong" (the photo helps).
+
+IF A STEP FAILS
+---------------
+Stop there, take a photo, tell Claude.
