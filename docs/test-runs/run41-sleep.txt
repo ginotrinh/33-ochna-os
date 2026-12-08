@@ -25,6 +25,17 @@ systemctl is-enabled ochna-comp-pause.service
 Wanted: 0.1+ochna31.1, and "not-found" (or an
 error saying the unit does not exist).
 
+systemd-inhibit --list | grep cosmic-comp
+
+Wanted: a line with "sleep" and "delay". The old
+compositor has none. No line: the patch is not
+working, stop here and tell Claude.
+
+A sleep only counts when, in the journal, "Going
+to sleep, display probing off" comes before
+"Starting nvidia-suspend.service" and there is no
+"refusing to freeze".
+
 STEP 3 (sleep, 3 times)
 -----------------------
 sudo sh $T/ochna-laptop sleep
@@ -51,6 +62,9 @@ Press Ctrl+Alt+F3, log in, then:
 
 sudo apt install --allow-downgrades cosmic-comp=0.1+ochna31
 sudo reboot
+
+No text login either: boot Ubuntu (F12) and tell
+Claude.
 
 IF SLEEP FAILS with the patched compositor
 ------------------------------------------
