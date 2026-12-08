@@ -61,7 +61,7 @@ rehearse)
     # Separates "the pause breaks the desktop" from "suspend still fails": no NVIDIA suspend, no sleep.
     H=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)
     OUT=$H/Desktop/projects/33-ochna-os/build/p50-run40-rehearsal.txt
-    [ -e "$OUT" ] || install -o "${SUDO_USER:-root}" -m 644 /dev/null "$OUT"
+    [ -e "$OUT" ] || install -o "${SUDO_USER:-root}" -g "$(id -gn "${SUDO_USER:-root}")" -m 644 /dev/null "$OUT"
     say() { echo "$*" | tee -a "$OUT"; sync "$OUT"; }
     vt=$(fgconsole)
     systemctl stop ochna-comp-rehearse.timer 2>/dev/null || true
