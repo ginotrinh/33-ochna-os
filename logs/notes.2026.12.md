@@ -252,3 +252,4 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - S3 của QEMU: màn đen sau khi thức ở cả hai bản, không dùng để đánh giá hình. `s2idle`: QEMU không đánh thức bằng đồng hồ hay phím, `system_powerdown` đánh thức nhưng làm hỏng phép đo.
   - Không phủ: driver NVIDIA thật, `chvt 63` đua với driver, gập nắp.
 - 2026-12-08 Máy P50 (anh cài): `qemu-system-x86 qemu-utils ovmf python3-pil acl`, `gino` vào nhóm `systemd-journal`, ACL đọc `/var/log/journal`. Gỡ: `setfacl -R -x u:gino /var/log/journal` (thêm `-d` cho ACL mặc định), `gpasswd -d gino systemd-journal`, `apt remove --autoremove` các gói trên. Đĩa ảo ở `~/vms/ochna33`.
+  - Vòng ngủ thứ hai cùng boot cũng đạt: khoá delay được lấy lại, 0 lần dò. Trong lúc ngủ chỉ còn ioctl vẽ (ATOMIC, CREATEPROPBLOB, DESTROYPROPBLOB), không có GETCONNECTOR hay GETRESOURCES; chỉ một card ảo. Vòng hai thức qua đường ActivateSession (không in dòng Awake) vì phiên chưa giữ console lúc PrepareForSleep(false) tới.

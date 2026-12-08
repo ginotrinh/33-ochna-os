@@ -47,7 +47,9 @@ cat > "$W/fake-gpu" <<'EOF'
 n() { grep -c MODE_GETCONNECTOR /root/comp.strace; }
 case "$1" in
 pre)
-    a=$(n); udevadm trigger --action=change --subsystem-match=drm; sleep 3; b=$(n)
+    a=$(n); from=$(wc -l < /root/comp.strace); udevadm trigger --action=change --subsystem-match=drm; sleep 3; b=$(n)
+    logger -t fake-gpu "ioctls while asleep: $(tail -n +$((from + 1)) /root/comp.strace |
+        grep -oE 'DRM_IOCTL_[A-Z0-9_]+' | sort | uniq -c | tr -s ' ' | tr '\n' ' ')"
     logger -t fake-gpu "probes while asleep: $((b - a))"
     [ -f /root/vt-mode ] && { fgconsole > /run/fake-vt; chvt 63; }
     ;;
@@ -85,32 +87,37 @@ check "desktop session has a compositor" "$([ -n "$pid" ] && echo 1)"
     sleep 2; udevadm trigger --action=change --subsystem-match=drm; sleep 3"
 before=$("${SSH[@]}" 'grep -c MODE_GETCONNECTOR /root/comp.strace')
 check "awake, a display event makes it probe ($before probes)" "$([ "${before:-0}" -gt 0 ] && echo 1)"
-echo "delay lock: $("${SSH[@]}" 'systemd-inhibit --list --no-pager | grep -c "cosmic-comp.*sleep.*delay"')"
 
-if [ "${PMTEST:-0}" = 1 ]; then
-    # The kernel's test mode suspends up to freezing the processes, waits 5 s and resumes by itself: the virtual GPU
-    # keeps its state, so the screenshot after waking shows whether the picture came back.
-    "${SSH[@]}" 'echo freezer > /sys/power/pm_test; systemctl suspend --no-block'
-    sleep 30
-    check "the kernel ran a suspend cycle" "$("${SSH[@]}" 'journalctl -b -k | grep -q "PM: suspend exit" && echo 1')"
-else
-    "${SSH[@]}" 'systemctl suspend --no-block'
-    state=""
-    for _ in $(seq 1 30); do sleep 2; state=$(mon "info status"); echo "$state" | grep -q suspended && break; done
-    check "the VM went to sleep" "$(echo "$state" | grep -q suspended && echo 1)"
-    mon "system_wakeup" >/dev/null
-    sleep 20
-fi
-asleep=$("${SSH[@]}" 'journalctl -b -t fake-gpu -o cat | tail -n1')
-check "no probe while asleep ($asleep)" "$([ "$asleep" = "probes while asleep: 0" ] && echo 1)"
-a=$("${SSH[@]}" 'grep -c MODE_GETCONNECTOR /root/comp.strace')
-"${SSH[@]}" 'udevadm trigger --action=change --subsystem-match=drm; sleep 3'
-b=$("${SSH[@]}" 'grep -c MODE_GETCONNECTOR /root/comp.strace')
-check "awake again, a display event makes it probe ($((b - a)) probes)" "$([ "$((b - a))" -gt 0 ] && echo 1)"
+lock() { "${SSH[@]}" 'systemd-inhibit --list --no-pager | grep -c "cosmic-comp.*sleep.*delay"'; }
+for cycle in 1 2; do
+    echo "--- sleep $cycle"
+    check "holds the delay lock before sleeping" "$([ "$(lock)" = 1 ] && echo 1)"
+    if [ "${PMTEST:-0}" = 1 ]; then
+        # The kernel's test mode suspends up to freezing the processes, waits 5 s and resumes by itself: the virtual GPU
+        # keeps its state, so the screenshot after waking shows whether the picture came back.
+        "${SSH[@]}" 'echo freezer > /sys/power/pm_test; systemctl suspend --no-block'
+        sleep 30
+        check "the kernel ran suspend cycle $cycle" "$([ "$("${SSH[@]}" 'journalctl -b -k | grep -c "PM: suspend exit"')" = "$cycle" ] && echo 1)"
+    else
+        "${SSH[@]}" 'systemctl suspend --no-block'
+        state=""
+        for _ in $(seq 1 30); do sleep 2; state=$(mon "info status"); echo "$state" | grep -q suspended && break; done
+        check "the VM went to sleep" "$(echo "$state" | grep -q suspended && echo 1)"
+        mon "system_wakeup" >/dev/null
+        sleep 20
+    fi
+    asleep=$("${SSH[@]}" 'journalctl -b -t fake-gpu -o cat | tail -n1')
+    check "no probe while asleep ($asleep)" "$([ "$asleep" = "probes while asleep: 0" ] && echo 1)"
+    a=$("${SSH[@]}" 'grep -c MODE_GETCONNECTOR /root/comp.strace')
+    "${SSH[@]}" 'udevadm trigger --action=change --subsystem-match=drm; sleep 3'
+    b=$("${SSH[@]}" 'grep -c MODE_GETCONNECTOR /root/comp.strace')
+    check "awake again, a display event makes it probe ($((b - a)) probes)" "$([ "$((b - a))" -gt 0 ] && echo 1)"
+    check "holds the delay lock again after waking" "$([ "$(lock)" = 1 ] && echo 1)"
+done
 check "same compositor process survived" "$("${SSH[@]}" "kill -0 $pid && echo 1")"
 mon "sendkey shift" >/dev/null
 sleep 3
 shot vm-sleep-after
 "${SSH[@]}" 'echo "console after wake: $(cat /sys/class/tty/tty0/active)"; loginctl list-sessions --no-legend; systemctl is-system-running'
-"${SSH[@]}" 'journalctl -b -o short-precise --no-pager | grep -E "display probing|Starting fake-gpu|fake-gpu\[|PM: suspend (entry|exit)|panicked|Unrecoverable" | cut -c1-170'
+"${SSH[@]}" 'journalctl -b -o short-precise --no-pager | grep -E "display probing|Starting fake-gpu\.|fake-gpu\[|PM: suspend (entry|exit)|panicked|Unrecoverable" | cut -c1-170'
 exit "$bad"

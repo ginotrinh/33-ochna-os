@@ -1,7 +1,7 @@
 RUN 41: sleep with the patched compositor (P50)
 ===============================================
-SPEC stage 7 criterion 3. Do it AFTER the run
-40 repeats. One change against run 40: the pause
+SPEC stage 7 criterion 3. The order for tonight
+is in HANDOFF. One change against run 40: the pause
 units are off and cosmic-comp 0.1+ochna31.1 does
 not probe displays while the machine sleeps.
 The run 39 drop-in stays.
