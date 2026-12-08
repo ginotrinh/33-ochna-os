@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# OCHNA-U8: in a VM acting as an installed machine, the published ochna-update brings in ochna-desktop, and a new user
-# can type Vietnamese Telex in the terminal.
-# Usage: packaging/desktop/vm-test.sh <ochna-update.deb> <ochna-desktop.deb>   needs the disk of vm-desktop.sh
+# OCHNA-U8: in a VM acting as an installed machine, the published ochna-update upgrades the theme, which brings in
+# ochna-desktop, and a new user can type Vietnamese Telex in the terminal.
+# Usage: packaging/desktop/vm-test.sh <ochna-aero-theme.deb> <ochna-desktop.deb>   needs the disk of vm-desktop.sh
 set -uo pipefail
 R=$(cd "$(dirname "$0")/../.." && pwd)
 V=$HOME/vms/ochna33

@@ -14,7 +14,8 @@ OUT="$ROOT/out/desktop/$PKG"
 OWN=(cosmic-app-library cosmic-applets cosmic-bg cosmic-comp cosmic-files cosmic-greeter cosmic-greeter-daemon cosmic-icons)
 OWN+=(cosmic-idle cosmic-launcher cosmic-notifications cosmic-osd cosmic-osk cosmic-panel cosmic-randr cosmic-screenshot)
 OWN+=(cosmic-session cosmic-settings cosmic-settings-daemon cosmic-term cosmic-wallpapers cosmic-workspaces pop-launcher)
-OWN+=(xdg-desktop-portal-cosmic adw-gtk3 ochna-aero-theme ochna-icons-whitesur)
+# ochna-aero-theme is not listed: it depends on this package.
+OWN+=(xdg-desktop-portal-cosmic adw-gtk3 ochna-icons-whitesur)
 OWN+=(fcitx5 fcitx5-unikey fcitx5-config-qt fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt5 fcitx5-frontend-qt6)
 DEPENDS="$( { grep -vE '^[[:space:]]*(#|$)' "$ROOT/desktop/packages.txt"; printf '%s\n' "${OWN[@]}"; } | sort -u | paste -sd, - | sed 's/,/, /g')"
 

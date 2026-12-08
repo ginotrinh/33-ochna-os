@@ -260,3 +260,5 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - `ochna-update` `Depends` gói này, nên máy đã cài nhận nó ở lần cập nhật kế tiếp bằng bản updater đang chạy. Gói đóng trong job `extras` của `desktop.yml` vì image và kho cần nó cùng đợt.
   - `packaging/desktop/vm-test.sh` 5 PASS: update cài `ochna-desktop` và `fcitx5-unikey` (73 thay đổi), user mới có `fcitx5` chạy, gõ `tieengs` trong cosmic-term ra `tiếng`. Kho thử phải có `Origin: OchnaOS`, không thì pin 900 giữ bản cũ.
   - Chưa thử: CI `desktop` với gói mới, dựng image bằng `base/build.sh`. Người dùng đã có cấu hình fcitx5 riêng thì cấu hình của họ thắng.
+
+- 2026-12-08 Anh quyết (`OCHNA-G7`): `ochna-desktop` do `ochna-aero-theme` kéo (máy không desktop vẫn có `ochna-update` được, backlog 7); `docs/SPEC.md` tiêu chí 4 sửa giờ bản tin 21:00 thành 07:00 theo anh; portal và bản tin chuyển sang OchnaOS (chép unit từ Ubuntu, đặt stamp trước khi bật để timer không chạy bù ngay), proxy, Tailscale, SSH tạm tắt.

@@ -8,7 +8,7 @@ Kho `apt` của OchnaOS: `https://ginotrinh.github.io/33-ochna-os/`, suite `stab
 | `linux-ochna/` | metapackage trỏ tới kernel mới nhất |
 | `p50-nvidia/` | gói `ochna-p50-nvidia`: metapackage trỏ tới `nvidia-driver-580` của Ubuntu, không nằm trong image; cài bằng `sudo apt install ochna-p50-nvidia` |
 | `apt/build-repo.sh` | dựng và ký kho từ thư mục `.deb` |
-| `desktop/` | gói `ochna-desktop`: metapackage của desktop kèm bộ gõ Telex (fcitx5, Unikey); `ochna-update` phụ thuộc nó; kiểm bằng `desktop/vm-test.sh` |
+| `desktop/` | gói `ochna-desktop`: metapackage của desktop kèm bộ gõ Telex (fcitx5, Unikey); `ochna-aero-theme` phụ thuộc nó; kiểm bằng `desktop/vm-test.sh` |
 
 Gói tự dựng trên máy: `sudo ochna-update --keep <file.deb>` cài và giữ; `sudo ochna-update --release <gói>` nhả để nhận bản của kho.
 

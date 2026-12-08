@@ -69,7 +69,7 @@ jobs:
             desktop/theme/build.sh
             desktop/icons/build.sh
             tools/ochna-update/build-deb.sh
-            # OCHNA-U8: ochna-update depends on it, so it ships with the same run
+            # OCHNA-U8: the theme depends on it, so it ships with the same run
             packaging/desktop/build.sh
             tools/ochna-install/build-deb.sh
             # OCHNA-D6: the boot splash (progress bar, initramfs hook); reaches machines through the linux-ochna Depends
