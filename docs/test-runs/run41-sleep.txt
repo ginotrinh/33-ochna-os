@@ -1,0 +1,62 @@
+RUN 41: sleep with the patched compositor (P50)
+===============================================
+SPEC stage 7 criterion 3. Do it AFTER the run
+40 repeats. One change against run 40: the pause
+units are off and cosmic-comp 0.1+ochna31.1 does
+not probe displays while the machine sleeps.
+The run 39 drop-in stays.
+
+T=~/Desktop/projects/33-ochna-os/tools/ochna-data
+B=~/Desktop/projects/33-ochna-os/build
+D=~/Desktop/projects/33-ochna-os/out/desktop/cosmic-comp
+
+STEP 1 (OchnaOS, Terminal)
+--------------------------
+sudo sh $T/ochna-comp-pause off
+sudo apt install $D/cosmic-comp_0.1+ochna31.1_amd64.deb
+
+Then restart the machine and log in.
+
+STEP 2 (check)
+--------------
+dpkg-query -W cosmic-comp
+systemctl is-enabled ochna-comp-pause.service
+
+Wanted: 0.1+ochna31.1, and "not-found" (or an
+error saying the unit does not exist).
+
+STEP 3 (sleep, 3 times)
+-----------------------
+sudo sh $T/ochna-laptop sleep
+
+HANDS OFF, log in after each wake. Wanted last
+line: RESULT wake: PASS
+
+STEP 4 (lid)
+------------
+Close the lid, count to 20, open it, log in.
+
+sudo sh $T/ochna-laptop report lid
+
+STEP 5 (copy the logs, same boot)
+---------------------------------
+sudo journalctl -b 0 --no-pager -o short-precise > $B/p50-run41-journal.log
+sudo journalctl -k -b 0 --no-pager -o short-precise > $B/p50-run41-kernel.log
+
+Then tell Claude "run 41 xong".
+
+IF THE DESKTOP DOES NOT START after STEP 1
+------------------------------------------
+Press Ctrl+Alt+F3, log in, then:
+
+sudo apt install --allow-downgrades cosmic-comp=0.1+ochna31
+sudo reboot
+
+IF SLEEP FAILS with the patched compositor
+------------------------------------------
+Wait 3 minutes, copy the logs (STEP 5), then
+go back to the run 40 setup:
+
+sudo apt install --allow-downgrades cosmic-comp=0.1+ochna31
+sudo sh $T/ochna-comp-pause on
+sudo reboot

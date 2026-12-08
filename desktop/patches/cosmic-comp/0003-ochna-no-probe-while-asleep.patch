@@ -1,0 +1,211 @@
+diff --git a/src/backend/kms/device.rs b/src/backend/kms/device.rs
+index c58450b..7f01ef6 100644
+--- a/src/backend/kms/device.rs
++++ b/src/backend/kms/device.rs
+@@ -289,7 +289,9 @@ impl State {
+     }
+ 
+     pub fn device_changed(&mut self, dev: dev_t) -> Result<Vec<Output>> {
+-        if !self.backend.kms().session.is_active() {
++        // OCHNA-G7: probing a connector of a sleeping GPU can hang in the kernel and abort the suspend
++        let kms = self.backend.kms();
++        if !kms.session.is_active() || kms.asleep {
+             return Ok(Vec::new());
+         }
+ 
+@@ -655,6 +657,10 @@ impl State {
+     }
+ 
+     pub fn refresh_output_config(&mut self) -> Result<()> {
++        // OCHNA-G7: applying a configuration probes connectors too; waking up refreshes again
++        if matches!(&self.backend, crate::state::BackendData::Kms(kms) if kms.asleep) {
++            return Ok(());
++        }
+         self.common.config.read_outputs(
+             &mut self.common.output_configuration_state,
+             &mut self.backend,
+diff --git a/src/backend/kms/mod.rs b/src/backend/kms/mod.rs
+index e23db12..3b50f34 100644
+--- a/src/backend/kms/mod.rs
++++ b/src/backend/kms/mod.rs
+@@ -83,6 +83,8 @@ pub struct KmsState {
+ 
+     pub syncobj_state: Option<DrmSyncobjState>,
+     pub dmabuf_global: Option<DmabufGlobal>,
++    // OCHNA-G7: set between logind "about to sleep" and "awake"; connectors are not probed while set
++    pub asleep: bool,
+ }
+ 
+ pub struct KmsGuard<'a> {
+@@ -115,6 +117,8 @@ pub fn init_backend(
+         .handle()
+         .insert_source(notifier, move |event, &mut (), state| match event {
+             SessionEvent::ActivateSession => {
++                // OCHNA-G7: the console comes back only after the GPU driver has resumed
++                state.backend.kms().asleep = false;
+                 state.resume_session(
+                     dispatcher.clone(),
+                     state.common.event_loop_handle.clone(),
+@@ -141,6 +145,7 @@ pub fn init_backend(
+ 
+         syncobj_state: None,
+         dmabuf_global: None,
++        asleep: false,
+     });
+ 
+     // manually add already present gpus
+diff --git a/src/dbus/logind.rs b/src/dbus/logind.rs
+index 53e3b2c..c4c0a0e 100644
+--- a/src/dbus/logind.rs
++++ b/src/dbus/logind.rs
+@@ -1,7 +1,10 @@
+ use std::os::fd::OwnedFd;
+ 
+ use anyhow::{Context, Result};
+-use logind_zbus::manager::{InhibitType::HandleLidSwitch, ManagerProxy};
++use logind_zbus::manager::{
++    InhibitType::{HandleLidSwitch, Sleep},
++    ManagerProxy,
++};
+ 
+ use crate::state::Common;
+ 
+@@ -22,6 +25,14 @@ pub fn inhibit_lid(common: &Common) -> Result<OwnedFd> {
+     Ok(fd.into())
+ }
+ 
++// OCHNA-G7: a "delay" lock makes logind wait until the compositor has seen "about to sleep"
++pub async fn delay_sleep(manager: &ManagerProxy<'_>) -> zbus::Result<OwnedFd> {
++    let fd = manager
++        .inhibit(Sleep, "cosmic-comp", "Stop probing displays", "delay")
++        .await?;
++    Ok(fd.into())
++}
++
+ pub fn lid_closed(common: &Common) -> Result<bool> {
+     futures_executor::block_on(async {
+         let conn = common.dbus_state.system_conn().await?;
+diff --git a/src/dbus/mod.rs b/src/dbus/mod.rs
+index 7c3791c..119d45b 100644
+--- a/src/dbus/mod.rs
++++ b/src/dbus/mod.rs
+@@ -113,6 +113,15 @@ async fn init_session(state: &DBusState) -> zbus::Result<()> {
+ async fn init_system(state: &DBusState) -> zbus::Result<()> {
+     let conn = state.system_conn().await?.clone();
+     let evlh = state.0.evlh.clone();
++    #[cfg(feature = "logind")]
++    {
++        let (conn, evlh) = (conn.clone(), evlh.clone());
++        state.spawn(async move {
++            if let Err(err) = sleep_task(conn, evlh).await {
++                warn!(?err, "Failed to watch system sleep");
++            }
++        });
++    }
+     state.spawn(async move {
+         if let Err(err) = power_hot_plug_task(conn, evlh).await {
+             tracing::warn!(?err, "Failed to initialize dbus handlers");
+@@ -121,6 +130,67 @@ async fn init_system(state: &DBusState) -> zbus::Result<()> {
+     Ok(())
+ }
+ 
++fn rescan_outputs(state: &mut State) {
++    let nodes = match &mut state.backend {
++        BackendData::Kms(kms) => {
++            kms.drm_devices.keys().cloned().collect::<Vec<_>>()
++        }
++        _ => Vec::new(),
++    };
++    let mut added = Vec::new();
++    for node in nodes {
++        match state.device_changed(node.dev_id()) {
++            Ok(outputs) => added.extend(outputs),
++            Err(err) => {
++                tracing::error!(?err, "Failed to update drm device {}.", node)
++            }
++        }
++    }
++    if let Err(err) = state.refresh_output_config() {
++        warn!("Unable to load output config: {}", err);
++        if !added.is_empty() {
++            for output in added {
++                output.config_mut().enabled = OutputState::Disabled;
++            }
++            if let Err(err) = state.refresh_output_config() {
++                error!("Unrecoverable config error: {}", err);
++            }
++        }
++    }
++}
++
++// OCHNA-G7: no connector probe from "about to sleep" until "awake"
++#[cfg(feature = "logind")]
++async fn sleep_task(conn: zbus::Connection, evlh: LoopHandle<'static, State>) -> Result<()> {
++    let manager = logind_zbus::manager::ManagerProxy::new(&conn).await?;
++    let stream = manager.receive_prepare_for_sleep().await?;
++    let mut delay = Some(logind::delay_sleep(&manager).await?);
++    let source = StreamSource::new(stream)?;
++    evlh.insert_source(source, move |signal, _, state| {
++        let Some(Ok(start)) = signal.map(|s| s.args().map(|args| args.start)) else {
++            return;
++        };
++        if let BackendData::Kms(kms) = &mut state.backend {
++            kms.asleep = start;
++        }
++        // warn level so the line reaches the journal: it is the proof of ordering in a sleep test
++        if start {
++            warn!("Going to sleep, display probing off");
++            drop(delay.take());
++        } else {
++            warn!("Awake, display probing on");
++            match futures_executor::block_on(logind::delay_sleep(&manager)) {
++                Ok(fd) => delay = Some(fd),
++                Err(err) => warn!(?err, "Failed to take the sleep delay lock again"),
++            }
++            rescan_outputs(state);
++        }
++    })
++    .map_err(|InsertError { error, .. }| error)
++    .with_context(|| "Failed to add sleep signals to event_loop")?;
++    Ok(())
++}
++
+ async fn power_hot_plug_task(
+     conn: zbus::Connection,
+     evlh: LoopHandle<'static, State>,
+@@ -129,34 +199,7 @@ async fn power_hot_plug_task(
+         Ok(power_daemon) => {
+             if let Ok(stream) = power_daemon.receive_hot_plug_detect().await {
+                 let source = StreamSource::new(stream).unwrap();
+-                evlh.insert_source(source, |_, _, state| {
+-                    let nodes = match &mut state.backend {
+-                        BackendData::Kms(kms) => {
+-                            kms.drm_devices.keys().cloned().collect::<Vec<_>>()
+-                        }
+-                        _ => Vec::new(),
+-                    };
+-                    let mut added = Vec::new();
+-                    for node in nodes {
+-                        match state.device_changed(node.dev_id()) {
+-                            Ok(outputs) => added.extend(outputs),
+-                            Err(err) => {
+-                                tracing::error!(?err, "Failed to update drm device {}.", node)
+-                            }
+-                        }
+-                    }
+-                    if let Err(err) = state.refresh_output_config() {
+-                        warn!("Unable to load output config: {}", err);
+-                        if !added.is_empty() {
+-                            for output in added {
+-                                output.config_mut().enabled = OutputState::Disabled;
+-                            }
+-                            if let Err(err) = state.refresh_output_config() {
+-                                error!("Unrecoverable config error: {}", err);
+-                            }
+-                        }
+-                    }
+-                })
++                evlh.insert_source(source, |_, _, state| rescan_outputs(state))
+                 .map_err(|InsertError { error, .. }| error)
+                 .with_context(|| "Failed to add channel to event_loop")?;
+             }

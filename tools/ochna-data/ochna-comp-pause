@@ -1,9 +1,5 @@
 #!/bin/sh
 # OCHNA-G7: stop cosmic-comp while the NVIDIA driver is suspended (trial workaround, P50 run 40).
-# BUG: P50 run 39: cosmic-comp sat in D state in drm_mode_getconnector on the NVIDIA card, the kernel could not freeze
-# it, and both sleep attempts aborted after 20 s (same trace as pop-os/cosmic-comp issue 3179).
-# FIX: SIGSTOP the compositor before nvidia-suspend.service and SIGCONT it after nvidia-resume.service.
-# WHY: a stopped process cannot ask the suspended driver for its connectors; it needs no rebuild and "off" undoes it.
 # Usage: sudo sh ochna-comp-pause on|off|rehearse    DESTDIR=<dir> only writes the unit files there (for checks).
 # rehearse: same pause and console switch as a sleep, without sleeping; appends to <home>/.../build/p50-run40-rehearsal.txt.
 set -eu
@@ -80,7 +76,7 @@ rehearse)
     systemctl stop ochna-comp-rehearse.timer 2>/dev/null || true
     ;;
 *)
-    sed -n '2,8p' "$0"
+    sed -n '2,4p' "$0"
     exit 2
     ;;
 esac
