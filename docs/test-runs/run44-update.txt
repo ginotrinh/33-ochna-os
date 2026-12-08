@@ -4,7 +4,9 @@ Build 32 is published. This machine holds a local
 cosmic-comp, so release it first. Simulated here:
 35 packages upgraded, 1 new (ochna-desktop), none
 removed. The boot menu and splash packages are among
-them.
+them. ochna-desktop runs no scripts and only sets
+Telex defaults for new users, so expect no visible
+change from it.
 
 Save your work first.
 
@@ -16,7 +18,14 @@ sudo ochna-update
 Wanted last line: ochna-update: done
 Anything else: stop, do not restart, tell Claude.
 
-Then restart the machine and log in.
+Before restarting:
+
+dpkg-query -W cosmic-comp
+
+Wanted: 0.1+ochna32. Otherwise stop and tell Claude.
+
+Then restart the machine and log in. The restart
+ends the Claude session; open a new one later.
 
 STEP 2 (check)
 --------------
@@ -38,11 +47,23 @@ T=~/Desktop/projects/33-ochna-os/tools/ochna-data
 sudo sh $T/ochna-laptop sleep
 
 Wanted last line: RESULT wake: PASS
-Then close the lid, count to 20, open it, log in.
+
+Then, with the speaker connected, close the lid,
+count to 20, open it and log in. Wait 60 seconds
+without touching the speaker, note whether it came
+back, and run:
+
+sudo sh $T/ochna-laptop report lid
 
 STEP 4
 ------
 Tell Claude "run 44 xong".
+
+IF THE SCREEN STAYS DARK AFTER A SLEEP
+--------------------------------------
+Wait 2 minutes, press the power button ONCE and
+wait 30 seconds. Still dead: hold it and start
+OchnaOS again.
 
 IF THE DESKTOP DOES NOT START
 -----------------------------
