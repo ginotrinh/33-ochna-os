@@ -86,7 +86,7 @@ index 53e3b2c..c4c0a0e 100644
      futures_executor::block_on(async {
          let conn = common.dbus_state.system_conn().await?;
 diff --git a/src/dbus/mod.rs b/src/dbus/mod.rs
-index 7c3791c..119d45b 100644
+index 7c3791c..53ffa5a 100644
 --- a/src/dbus/mod.rs
 +++ b/src/dbus/mod.rs
 @@ -113,6 +113,15 @@ async fn init_session(state: &DBusState) -> zbus::Result<()> {
@@ -105,7 +105,7 @@ index 7c3791c..119d45b 100644
      state.spawn(async move {
          if let Err(err) = power_hot_plug_task(conn, evlh).await {
              tracing::warn!(?err, "Failed to initialize dbus handlers");
-@@ -121,6 +130,67 @@ async fn init_system(state: &DBusState) -> zbus::Result<()> {
+@@ -121,6 +130,76 @@ async fn init_system(state: &DBusState) -> zbus::Result<()> {
      Ok(())
  }
  
@@ -141,6 +141,8 @@ index 7c3791c..119d45b 100644
 +// OCHNA-G7: no connector probe from "about to sleep" until "awake"
 +#[cfg(feature = "logind")]
 +async fn sleep_task(conn: zbus::Connection, evlh: LoopHandle<'static, State>) -> Result<()> {
++    use smithay::backend::session::Session as _;
++
 +    let manager = logind_zbus::manager::ManagerProxy::new(&conn).await?;
 +    let stream = manager.receive_prepare_for_sleep().await?;
 +    let mut delay = Some(logind::delay_sleep(&manager).await?);
@@ -149,19 +151,26 @@ index 7c3791c..119d45b 100644
 +        let Some(Ok(start)) = signal.map(|s| s.args().map(|args| args.start)) else {
 +            return;
 +        };
-+        if let BackendData::Kms(kms) = &mut state.backend {
-+            kms.asleep = start;
-+        }
-+        // warn level so the line reaches the journal: it is the proof of ordering in a sleep test
++        // warn level so the lines reach the journal: the first is the proof of ordering in a sleep test
 +        if start {
++            if let BackendData::Kms(kms) = &mut state.backend {
++                kms.asleep = true;
++            }
 +            warn!("Going to sleep, display probing off");
 +            drop(delay.take());
-+        } else {
++            return;
++        }
++        match futures_executor::block_on(logind::delay_sleep(&manager)) {
++            Ok(fd) => delay = Some(fd),
++            Err(err) => warn!(?err, "Failed to take the sleep delay lock again"),
++        }
++        // Without the console the GPU may not be ready; ActivateSession then clears the flag and rescans
++        let BackendData::Kms(kms) = &mut state.backend else {
++            return;
++        };
++        if kms.session.is_active() {
++            kms.asleep = false;
 +            warn!("Awake, display probing on");
-+            match futures_executor::block_on(logind::delay_sleep(&manager)) {
-+                Ok(fd) => delay = Some(fd),
-+                Err(err) => warn!(?err, "Failed to take the sleep delay lock again"),
-+            }
 +            rescan_outputs(state);
 +        }
 +    })
@@ -173,7 +182,7 @@ index 7c3791c..119d45b 100644
  async fn power_hot_plug_task(
      conn: zbus::Connection,
      evlh: LoopHandle<'static, State>,
-@@ -129,34 +199,7 @@ async fn power_hot_plug_task(
+@@ -129,34 +208,7 @@ async fn power_hot_plug_task(
          Ok(power_daemon) => {
              if let Ok(stream) = power_daemon.receive_hot_plug_detect().await {
                  let source = StreamSource::new(stream).unwrap();

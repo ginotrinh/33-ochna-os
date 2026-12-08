@@ -242,7 +242,7 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - `ochna-comp-pause`: BUG như lần 39; FIX dừng compositor trong lúc driver ngủ; WHY không cần build lại và `off` gỡ được. Chỉ là cách tạm.
 - 2026-12-08 `desktop/patches/cosmic-comp/0003-ochna-no-probe-while-asleep.patch` (`OCHNA-G7`, anh chọn sửa trong compositor thay vì đóng gói cách tạm):
   - BUG: dò connector (udev đổi, áp cấu hình màn) chạy đua với driver NVIDIA đang ngủ, tiến trình kẹt D và hỏng suspend.
-  - FIX: cờ `asleep` bật theo `PrepareForSleep`, `device_changed` và `refresh_output_config` bỏ qua khi cờ bật; khoá `delay` của logind để cờ bật trước khi `nvidia-suspend` chạy; thức dậy (`ActivateSession` hoặc `PrepareForSleep(false)`) thì tắt cờ và quét lại.
+  - FIX: cờ `asleep` bật theo `PrepareForSleep`, `device_changed` và `refresh_output_config` bỏ qua khi cờ bật; khoá `delay` của logind để cờ bật trước khi `nvidia-suspend` chạy; thức dậy thì `ActivateSession` tắt cờ và quét lại; `PrepareForSleep(false)` chỉ làm vậy khi phiên đang giữ console.
   - WHY không theo PR `#2079`: PR chỉ tạm dừng vẽ sớm hơn, không chặn các đường dò cổng; không đụng đường tạm dừng nên màn khoá vẫn được vẽ trước khi ngủ.
   - Giới hạn: thiết bị DRM cắm thêm đúng lúc đang ngủ và yêu cầu đổi cấu hình từ client chưa bị chặn.
-- 2026-12-08 Build local không sudo (`OCHNA-G7`): rootfs `ubuntu-base 26.04.1` trong user namespace ở `~/ochna-buildroot` (`tmp/chroot-run.sh`, `tmp/chroot-deps.sh`); `man-db` cần `dpkg-statoverride root root /var/cache/man`. Xoá thư mục là gỡ sạch.
+- 2026-12-08 Build local không sudo (`OCHNA-G7`): rootfs `ubuntu-base 26.04.1` trong user namespace ở `~/ochna-buildroot` (`tools/ochna-build/chroot-run.sh`, `tools/ochna-build/chroot-deps.sh`); `man-db` cần `dpkg-statoverride root root /var/cache/man`. Xoá thư mục là gỡ sạch.
