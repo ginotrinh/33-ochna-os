@@ -19,7 +19,7 @@ Package: $PKG
 Version: $VERSION
 Architecture: amd64
 Maintainer: OchnaOS <ochna@localhost>
-Depends: apt, ochna-archive-keyring
+Depends: apt, ochna-archive-keyring, ochna-desktop
 Section: admin
 Priority: optional
 Description: update OchnaOS from its signed apt repository

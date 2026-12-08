@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Fcitx 5
+Comment=Input method, Vietnamese Telex
+Exec=/usr/bin/fcitx5
+OnlyShowIn=COSMIC;

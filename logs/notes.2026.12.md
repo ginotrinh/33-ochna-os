@@ -255,3 +255,8 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - Vòng ngủ thứ hai cùng boot cũng đạt: khoá delay được lấy lại, 0 lần dò. Trong lúc ngủ chỉ còn ioctl vẽ (ATOMIC, CREATEPROPBLOB, DESTROYPROPBLOB), không có GETCONNECTOR hay GETRESOURCES; chỉ một card ảo. Vòng hai thức qua đường ActivateSession (không in dòng Awake) vì phiên chưa giữ console lúc PrepareForSleep(false) tới.
 
 - 2026-12-08 `ochna-update --keep` và `--release` (`tools/ochna-update`, `OCHNA-U7`, tiêu chí 5 giai đoạn 7): cài gói tự dựng rồi `apt-mark hold`; mỗi lần cập nhật liệt kê gói đang giữ và bản kho đang có. `tools/ochna-update/vm-test.sh` 5 PASS. `ochna-update` bản đang phát hành cũng tôn trọng hold, chỉ không báo. Giữ gói có thể làm apt hoãn gói khác phụ thuộc vào bản mới hơn của nó.
+
+- 2026-12-08 `ochna-desktop` (`packaging/desktop`, `OCHNA-U8`, tiêu chí 6 giai đoạn 7): metapackage 51 phụ thuộc (gói desktop OchnaOS, `desktop/packages.txt`, fcitx5 và Unikey) kèm `/usr/lib/environment.d/90-ochna-fcitx5.conf`, `/etc/xdg/autostart/org.fcitx.Fcitx5.desktop`, `/etc/xdg/fcitx5/profile` chép từ cấu hình đang dùng trên P50 (Telex bật sẵn, Ctrl+Space đổi).
+  - `ochna-update` `Depends` gói này, nên máy đã cài nhận nó ở lần cập nhật kế tiếp bằng bản updater đang chạy. Gói đóng trong job `extras` của `desktop.yml` vì image và kho cần nó cùng đợt.
+  - `packaging/desktop/vm-test.sh` 5 PASS: update cài `ochna-desktop` và `fcitx5-unikey` (73 thay đổi), user mới có `fcitx5` chạy, gõ `tieengs` trong cosmic-term ra `tiếng`. Kho thử phải có `Origin: OchnaOS`, không thì pin 900 giữ bản cũ.
+  - Chưa thử: CI `desktop` với gói mới, dựng image bằng `base/build.sh`. Người dùng đã có cấu hình fcitx5 riêng thì cấu hình của họ thắng.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # OCHNA-U7: in a VM, a package installed with `ochna-update --keep` survives an update that offers a higher version.
-# Usage: tools/ochna-update/vm-test.sh <ochna-update.deb> <cosmic-comp.deb>   needs the disk of vm-desktop.sh
+# Usage: tools/ochna-update/vm-test.sh <ochna-update.deb> <cosmic-comp.deb> <ochna-desktop.deb>   needs the disk of vm-desktop.sh
 set -uo pipefail
 V=$HOME/vms/ochna33
 KEY=$HOME/.ssh/id_ed25519
@@ -22,9 +22,10 @@ trap 'kill "$(cat "$V/update.pid" 2>/dev/null)" 2>/dev/null || true' EXIT
 for _ in $(seq 1 60); do "${SSH[@]}" true 2>/dev/null && break; sleep 3; done
 scp "${OPTS[@]}" -P 2238 "$1" root@127.0.0.1:/root/ochna-update.deb
 scp "${OPTS[@]}" -P 2238 "$2" root@127.0.0.1:/root/local.deb
+scp "${OPTS[@]}" -P 2238 "$3" root@127.0.0.1:/root/ochna-desktop.deb
 # A flat repository with the same package one build higher, like the next published build would be.
 "${SSH[@]}" 'export DEBIAN_FRONTEND=noninteractive
-    apt-get update -qq && apt-get install -y -qq dpkg-dev /root/ochna-update.deb >/dev/null 2>&1
+    apt-get update -qq && apt-get install -y -qq dpkg-dev /root/ochna-update.deb /root/ochna-desktop.deb >/dev/null 2>&1
     mkdir -p /root/repo && dpkg-deb -R /root/local.deb /root/next && sed -i "s/^Version: .*/Version: 0.1+ochna99/" /root/next/DEBIAN/control
     dpkg-deb --root-owner-group -b /root/next /root/repo/next.deb >/dev/null && (cd /root/repo && dpkg-scanpackages . > Packages 2>/dev/null)
     echo "deb [trusted=yes] file:/root/repo ./" > /etc/apt/sources.list.d/next.list'
