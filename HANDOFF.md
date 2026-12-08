@@ -2,6 +2,13 @@
 
 ## NEXT ACTION
 
+22. ⏳ **Bàn giao phiên 2026-12-08: giai đoạn 7 (dùng OchnaOS hằng ngày), đọc mục này trước** — anh đang chuyển sang dùng OchnaOS; marker việc `OCHNA-G7` còn mở.
+    - Đang chờ anh: run 38 lượt hai (`docs/test-runs/run38-laptop.txt`): cài `kbd`, chạy lại bài ngủ, gập nắp, về Ubuntu báo "run 38 xong".
+    - Em sau run 38: đọc `build/p50-run38-laptop.txt`. Ngủ đạt thì publish gói NVIDIA có `kbd` (`gh workflow run apt -f kernel_release=6.18.67 -f desktop_run=47872679717`, kiểm `status` và `conclusion` riêng, kiểm Pages có `ochna-p50-nvidia 2026.12.08`). Không đạt thì lấy journal của `nvidia-suspend.service` (anh chạy `sudo tools/ochna-splash/p50-boot-log.sh run38` trên Ubuntu). Rồi ghi 6 trạng thái cho tiêu chí 3: pin đạt, loa và Bluetooth đạt, màn ngoài chưa thử, ngủ, gập máy, Wi-Fi sau khi thức; cái không đạt anh quyết có chặn không.
+    - Giai đoạn 7 còn lại: tiêu chí 4 (dịch vụ trên Ubuntu: `news-radar-nightly` 21:00, `gaos-portal`, `sni-split-proxy`, Tailscale, SSH: chuyển hay chấp nhận tắt, anh quyết), tiêu chí 5 (build local bị kho đè, backlog 4), tiêu chí 6 (metapackage `ochna-desktop`, chưa có mã; gồm bộ gõ fcitx5 đang cấu hình tay).
+    - Giai đoạn 8 (anh duyệt 2026-12-08): làm SAU khi giai đoạn 7 đạt. Nhớ: `ochna-install` chỉ cài nguyên ổ và xoá sạch, cài lên NVMe sẽ mất `/home`; cần sao lưu trước và viết chế độ cài giữ `p4` (`OCHNA-A006`).
+    - Chờ anh khi rảnh: danh sách chỗ chỉnh cho vòng 4 desktop; trình cài đặt múi giờ (`OCHNA-A005`); `os-release` ghi Ubuntu (`OCHNA-A007`).
+    - Dặn: đừng cho Ubuntu hibernate (OchnaOS gắn `/home` của nó); lỗi nháy log Esc của lần 34b nếu gặp lại anh sẽ báo (dòng log giờ ghi `Esc from eventN`); clip cũ trong `~/Downloads` (`IMG_0074`, `0075`, `0080`, `0081`) chưa dọn.
 1. ✅ **XONG 2026-11-27 (Lucina):** build không BTF 1:25:35, `kernel/vm-test.sh` 4 PASS (`c6a928a`) ~~**Build thử kernel ở máy anh, boot trong máy ảo Ubuntu 26.04**~~
 2. ✅ **XONG 2026-11-28 (Lucina):** anh chọn giữ BTF và nén zstd; build 1:46:13, đỉnh 23.0 GiB, VM test 4 PASS, hết `bpf-restrict-fs` (`b52c8ed`) ~~**Đo build có BTF rồi anh chốt giữ BTF**~~
 3. ✅ **XONG 2026-11-28 (Lucina):** run `46082094150` đạt cả 4 job, Release `v6.18.65-ochna`; 2 run trước hỏng NVIDIA vì gói headers thiếu `Depends` (sửa `OCHNA-K10`) ~~**Đọc kết quả lần chạy tay đầu tiên của workflow `kernel`**~~
