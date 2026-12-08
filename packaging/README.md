@@ -8,6 +8,9 @@ Kho `apt` của OchnaOS: `https://ginotrinh.github.io/33-ochna-os/`, suite `stab
 | `linux-ochna/` | metapackage trỏ tới kernel mới nhất |
 | `p50-nvidia/` | gói `ochna-p50-nvidia`: metapackage trỏ tới `nvidia-driver-580` của Ubuntu, không nằm trong image; cài bằng `sudo apt install ochna-p50-nvidia` |
 | `apt/build-repo.sh` | dựng và ký kho từ thư mục `.deb` |
+| `desktop/` | gói `ochna-desktop`: metapackage của desktop kèm bộ gõ Telex (fcitx5, Unikey); `ochna-update` phụ thuộc nó; kiểm bằng `desktop/vm-test.sh` |
+
+Gói tự dựng trên máy: `sudo ochna-update --keep <file.deb>` cài và giữ; `sudo ochna-update --release <gói>` nhả để nhận bản của kho.
 
 Gói `ochna-splash` (màn chờ khởi động có thanh tiến trình) dựng ở `tools/ochna-splash/build-deb.sh` trong job `extras` của workflow `desktop`. Nó tới máy đang chạy qua `Depends` mà bản `linux-ochna` do workflow `apt` dựng thêm vào (version có hậu tố `+ochna<số run>`, vì image đặt `APT::Install-Recommends "false"` nên `Recommends` không đủ). Kiểm bằng `tools/ochna-splash/vm-deb-test.sh` (thêm `hand` để thử trên máy đã cài tay).
 
