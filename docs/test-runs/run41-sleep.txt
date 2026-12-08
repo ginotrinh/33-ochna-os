@@ -25,7 +25,8 @@ sudo apt-mark hold cosmic-comp
 The hold stops the next update from replacing
 this local build.
 
-Then restart the machine and log in.
+Then restart the machine and log in. In the new
+Terminal, paste the T=, B= and D= lines again.
 
 STEP 2 (check)
 --------------
