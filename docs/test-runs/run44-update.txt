@@ -1,0 +1,57 @@
+RUN 44: update the P50 from the published repository
+====================================================
+Build 32 is published. This machine holds a local
+cosmic-comp, so release it first. Simulated here:
+35 packages upgraded, 1 new (ochna-desktop), none
+removed. The boot menu and splash packages are among
+them.
+
+Save your work first.
+
+STEP 1 (OchnaOS, Terminal)
+--------------------------
+sudo apt-mark unhold cosmic-comp
+sudo ochna-update
+
+Wanted last line: ochna-update: done
+Anything else: stop, do not restart, tell Claude.
+
+Then restart the machine and log in.
+
+STEP 2 (check)
+--------------
+dpkg-query -W cosmic-comp ochna-p50-nvidia ochna-desktop
+systemd-inhibit --list | grep cosmic-comp
+
+Wanted: 0.1+ochna32, 2026.12.08, ochna-desktop
+present, and a "sleep ... delay" line.
+
+F=/etc/systemd/system/systemd-suspend.service.d/50-ochna-no-freeze.conf
+sudo rm $F.off
+systemctl show systemd-suspend.service -p DropInPaths
+
+Wanted: a path under /usr/lib/.
+
+STEP 3 (sleep and lid)
+----------------------
+T=~/Desktop/projects/33-ochna-os/tools/ochna-data
+sudo sh $T/ochna-laptop sleep
+
+Wanted last line: RESULT wake: PASS
+Then close the lid, count to 20, open it, log in.
+
+STEP 4
+------
+Tell Claude "run 44 xong".
+
+IF THE DESKTOP DOES NOT START
+-----------------------------
+Press Ctrl+Alt+F3, log in, then:
+
+D=~/Desktop/projects/33-ochna-os/out/desktop/cosmic-comp
+sudo apt install --allow-downgrades $D/cosmic-comp_0.1+ochna31.1_amd64.deb
+sudo apt-mark hold cosmic-comp
+sudo reboot
+
+No text login or no boot at all: boot Ubuntu (F12)
+and tell Claude.
