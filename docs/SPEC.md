@@ -386,6 +386,25 @@ Done when (phác thảo):
 
 Ngoài phạm vi: chỉnh giao diện desktop (giai đoạn 6 vòng 4, làm sau khi chuyển), bộ gõ tự viết (`OCHNA-A003`).
 
+## Giai đoạn 8: OchnaOS thay Ubuntu trên ổ NVMe (phác thảo, CHỜ ANH DUYỆT)
+
+Cái gì: OchnaOS chạy từ ổ NVMe, đúng chỗ các phân vùng hệ thống của Ubuntu; phân vùng dữ liệu `/home` giữ nguyên; bản OchnaOS trên ổ SATA thành đường cứu hộ.
+
+Vì sao: anh chọn hướng này ngày 2026-12-08 (đưa lên ổ nhanh hơn mà vẫn có đường lui). Nó thay câu "Ubuntu giữ nguyên làm chỗ cứu hộ" của giai đoạn 7 sau khi giai đoạn 7 đạt.
+
+Điều kiện trước: giai đoạn 7 đạt.
+
+Ràng buộc đã đo: chỗ trống lấy được khi bỏ Ubuntu là ba phân vùng đứng trước `/home` (1 GB, 111.8 GB, 9.3 GB), khoảng 122 GB; `ochna-install` hiện chỉ cài lên nguyên một ổ và xoá sạch ổ đó.
+
+Done when (phác thảo):
+- [ ] 1. Có bản sao lưu dữ liệu `/home` trên một ổ khác và đã đọc lại kiểm đúng, trước khi đụng vào ổ NVMe.
+- [ ] 2. Trình cài cài được vào chỗ các phân vùng của Ubuntu mà không đụng phân vùng dữ liệu: nói rõ phân vùng nào sẽ bị xoá, hỏi xác nhận, từ chối khi bố cục đĩa không đúng như đã khai. Thử ở máy ảo với đĩa mô phỏng bố cục P50, dữ liệu còn nguyên từng byte.
+- [ ] 3. P50 boot OchnaOS từ NVMe, thấy dữ liệu, các tiêu chí giai đoạn 7 vẫn đạt.
+- [ ] 4. Bản OchnaOS trên ổ SATA vẫn boot được và có hướng dẫn ngắn để cứu bản trên NVMe.
+- [ ] 5. Menu boot không còn mục trỏ tới Ubuntu.
+
+Ngoài phạm vi: gộp phần trống vào phân vùng dữ liệu; dùng `/home` của Ubuntu làm thư mục nhà của OchnaOS (quyết riêng khi tới).
+
 ## Các giai đoạn sau (phác thảo)
 
 - **4, đóng gói:** ISO hoặc image, trình cài, kho `apt` có ký, lệnh cập nhật.
