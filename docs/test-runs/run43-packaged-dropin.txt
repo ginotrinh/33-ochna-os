@@ -1,0 +1,44 @@
+RUN 43: sleep with the drop-in from the package (P50)
+=====================================================
+Before publishing. The new ochna-p50-nvidia brings
+the setting under /usr/lib. The hand-placed file in
+/etc has the same name and hides it, so it is moved
+aside first.
+
+Save your work first.
+
+STEP 1 (OchnaOS, Terminal)
+--------------------------
+P=~/Desktop/projects/33-ochna-os/out/packaging
+F=/etc/systemd/system/systemd-suspend.service.d/50-ochna-no-freeze.conf
+T=~/Desktop/projects/33-ochna-os/tools/ochna-data
+
+sudo apt install $P/ochna-p50-nvidia_2026.12.08_all.deb
+sudo mv $F $F.off
+sudo systemctl daemon-reload
+systemctl show systemd-suspend.service -p DropInPaths -p Environment
+
+Wanted: DropInPaths starts with /usr/lib/ and
+Environment has FREEZE_USER_SESSIONS=false.
+Anything else: run PUT IT BACK and tell Claude.
+
+STEP 2 (one sleep)
+------------------
+sudo sh $T/ochna-laptop sleep
+
+HANDS OFF, lid open. Log in after the wake.
+
+Wanted last line: RESULT wake: PASS
+Then tell Claude "run 43 xong".
+
+PUT IT BACK (after a FAIL or a hang)
+------------------------------------
+F=/etc/systemd/system/systemd-suspend.service.d/50-ochna-no-freeze.conf
+sudo mv $F.off $F
+sudo systemctl daemon-reload
+
+IF THE SCREEN STAYS DARK
+------------------------
+Wait 2 minutes, press the power button ONCE and
+wait 30 seconds. Still dead: hold it, start OchnaOS
+again, then PUT IT BACK.
