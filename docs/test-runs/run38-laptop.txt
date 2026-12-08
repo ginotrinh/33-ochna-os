@@ -1,78 +1,55 @@
 RUN 38: laptop functions (P50)
 ==============================
 SPEC stage 7 criterion 3. No video needed.
-The script writes everything it sees. You
-judge by eye and ear, and tell Claude what
-was fine and what was not.
 
-Skip any item you cannot do (no second
-screen, no speaker): say "not tried".
+DONE, do not repeat:
+- Ubuntu sleep and wake (the reference).
+- OchnaOS: battery, speaker, Bluetooth.
+- Second screen: not tried (none here).
 
-PART A: UBUNTU FIRST (recommended)
-----------------------------------
-Ubuntu has never slept on this machine, so
-without this we cannot tell a P50 problem
-from an OchnaOS problem. Save your work,
-then:
+LEFT: sleep and lid, on OchnaOS.
+Sleep failed the first time: the NVIDIA
+card refused. The likely cause is a missing
+package, installed in step 1.
 
-cd ~/Desktop/projects/33-ochna-os
-sudo sh tools/ochna-data/ochna-laptop sleep
-
-The screen goes dark and wakes by itself
-after about a minute. Then reboot into
-OchnaOS.
-
-PART B: OCHNAOS
----------------
-Open Terminal. First line:
-
+STEP 1 (OchnaOS, Terminal)
+--------------------------
 T=~/Desktop/projects/33-ochna-os/tools/ochna-data
+sudo apt-get install -y kbd
 
-B1. Starting report:
+If apt says the package cannot be found:
 
-sudo sh $T/ochna-laptop report
+sudo apt-get update
+sudo apt-get install -y kbd
 
-B2. Battery: unplug the charger. The top
-bar must show the battery going on discharge.
-Then:
-
-sudo sh $T/ochna-laptop report unplugged
-
-Plug the charger back.
-
-B3. Sound: play a video in Firefox from the
-laptop speaker. Then connect the Bluetooth
-speaker and play again. Then:
-
-sudo sh $T/ochna-laptop report audio
-
-B4. Second screen (HDMI or mini DP): plug
-it in, check you see a picture, then:
-
-sudo sh $T/ochna-laptop report monitor
-
-Unplug it.
-
-B5. Sleep. Unplug any network cable so that
-Wi-Fi is tested. Close every program that
-saves into projects. Then:
+STEP 2 (sleep)
+--------------
+Close every program that saves into
+projects. Unplug any network cable. Then:
 
 sudo sh $T/ochna-laptop sleep
 
-It wakes by itself after about a minute.
-Look at the screen: do you see the desktop?
+The screen must stay dark for about 45 s,
+then wake by itself. The last line must be:
+RESULT wake: PASS
+Also look: do you see the screen again (the
+lock screen is fine), and can you log in?
 
-B6. Only if B5 worked: close the lid, count
-to 20, open it. Then:
+If it says FAIL or wakes after a few
+seconds: take a photo and skip to STEP 4.
+
+STEP 3 (lid, only after a PASS)
+-------------------------------
+Close the lid, count to 20, open it, log in.
+Then:
 
 sudo sh $T/ochna-laptop report lid
 
-PART C
+STEP 4
 ------
 Restart into Ubuntu, tell Claude "run 38
-xong" and for each of: sleep, lid, Wi-Fi,
-second screen, battery, speaker, Bluetooth,
-say fine, broken, or not tried.
+xong" and say for sleep, lid and Wi-Fi after
+waking: fine, broken, or not tried.
 
 IF IT DOES NOT WAKE
 -------------------
