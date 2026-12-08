@@ -12,6 +12,12 @@ D=~/Desktop/projects/33-ochna-os/out/desktop/cosmic-comp
 
 STEP 1 (OchnaOS, Terminal)
 --------------------------
+sha256sum $D/cosmic-comp_0.1+ochna31.1_amd64.deb
+
+Wanted, the build the VM tests covered:
+07fd914aa91073d7e2046435d88db596
+45dd3b8cf1ca56c5aecdcd238a297c3c
+
 sudo sh $T/ochna-comp-pause off
 sudo apt install $D/cosmic-comp_0.1+ochna31.1_amd64.deb
 sudo apt-mark hold cosmic-comp

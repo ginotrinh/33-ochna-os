@@ -42,4 +42,8 @@ check "update says the package is held and what the repository has" \
 check "update exits 0 or 3 ($rc)" "$([ "$rc" = 0 ] || [ "$rc" = 3 ] && echo 1)"
 "${SSH[@]}" 'ochna-update --release cosmic-comp; ochna-update 2>&1 | grep -E "^ochna-update:|Inst cosmic-comp" | head -n 8'
 check "after --release the update takes the repository build" "$([ "$(have)" = 0.1+ochna99 ] && echo 1)"
+# A local build made with the default number +ochna0 is below every published one: --keep must downgrade and keep it.
+"${SSH[@]}" 'dpkg-deb -R /root/local.deb /root/zero && sed -i "s/^Version: .*/Version: 0.1+ochna0/" /root/zero/DEBIAN/control &&
+    dpkg-deb --root-owner-group -b /root/zero /root/zero.deb >/dev/null && ochna-update --keep /root/zero.deb >/dev/null 2>&1; ochna-update >/dev/null 2>&1'
+check "a +ochna0 build is installed by --keep and survives the update" "$([ "$(have)" = 0.1+ochna0 ] && echo 1)"
 exit "$bad"
