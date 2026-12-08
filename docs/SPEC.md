@@ -366,6 +366,24 @@ Done when (phác thảo):
 
 Điều kiện trước: backlog 4 (bản build ở máy bị kho đè).
 
+## Giai đoạn 7: dùng OchnaOS làm máy hằng ngày (phác thảo, CHỜ ANH DUYỆT)
+
+Cái gì: P50 boot OchnaOS và làm được hết việc đang làm trên Ubuntu; Ubuntu giữ nguyên làm chỗ cứu hộ.
+
+Vì sao: anh chọn hướng này ngày 2026-12-01 và nhắc lại 2026-12-08, kèm ý muốn chỉnh OchnaOS ngay trên máy đang dùng.
+
+Đã đạt trước giai đoạn này: công cụ làm việc cài tay (git, gh, nodejs, Claude Code, Firefox, 2026-12-03); gõ Telex bằng fcitx5 và Unikey ở Firefox và Terminal (2026-12-04); cập nhật kernel qua `ochna-update` có DKMS NVIDIA build lại và nạp (2026-12-07).
+
+Done when (phác thảo):
+- [ ] 1. Mở, sửa và commit được các project đang nằm trên đĩa Ubuntu từ OchnaOS, chỉ có một bản dữ liệu, Ubuntu vẫn dùng được bản đó.
+- [ ] 2. Một phiên Claude Code mở ở gaos trên OchnaOS có đủ hook, skill và memory như trên Ubuntu.
+- [ ] 3. Các chức năng laptop thử thật trên P50: ngủ và thức dậy khi gập máy, Wi-Fi tự nối lại, màn ngoài, pin hiện đúng, loa và Bluetooth. Cái nào không đạt thì ghi lỗi và anh quyết có chặn việc chuyển không.
+- [ ] 4. Mỗi dịch vụ đang chạy trên Ubuntu (bản tin 21:00 `news-radar-nightly`, `gaos-portal`, `sni-split-proxy`, Tailscale, SSH) có quyết định: chuyển sang OchnaOS và chạy được, hoặc chấp nhận tắt khi đang ở OchnaOS.
+- [ ] 5. Gói tự dựng hay tự chỉnh trên máy không bị `ochna-update` ghi đè (`HANDOFF.md` backlog 4), là điều kiện để chỉnh trên máy đang dùng.
+- [ ] 6. Gói mới thêm vào OchnaOS tới được máy đã cài qua `ochna-update` (metapackage `ochna-desktop`), gồm cả bộ gõ đang cấu hình tay.
+
+Ngoài phạm vi: chỉnh giao diện desktop (giai đoạn 6 vòng 4, làm sau khi chuyển), bộ gõ tự viết (`OCHNA-A003`).
+
 ## Các giai đoạn sau (phác thảo)
 
 - **4, đóng gói:** ISO hoặc image, trình cài, kho `apt` có ký, lệnh cập nhật.
