@@ -377,8 +377,8 @@ Vì sao: anh chọn hướng này ngày 2026-12-01 và nhắc lại 2026-12-08, 
 Đã đạt trước giai đoạn này: công cụ làm việc cài tay (git, gh, nodejs, Claude Code, Firefox, 2026-12-03); gõ Telex bằng fcitx5 và Unikey ở Firefox và Terminal (2026-12-04); cập nhật kernel qua `ochna-update` có DKMS NVIDIA build lại và nạp (2026-12-07).
 
 Done when (phác thảo):
-- [ ] 1. Mở, sửa và commit được các project đang nằm trên đĩa Ubuntu từ OchnaOS, chỉ có một bản dữ liệu, Ubuntu vẫn dùng được bản đó.
-- [ ] 2. Một phiên Claude Code mở ở gaos trên OchnaOS có đủ hook, skill và memory như trên Ubuntu.
+- [x] 1. Mở, sửa và commit được các project đang nằm trên đĩa Ubuntu từ OchnaOS, chỉ có một bản dữ liệu, Ubuntu vẫn dùng được bản đó. — bằng chứng: P50 2026-12-08 lần thử 36 và 37 (`build/p50-run36-data.txt`): `Desktop/projects` là bind của `/dev/nvme0n1p4`, còn sau khởi động lại, commit thử viết từ OchnaOS đọc được từ Ubuntu và mọi file vẫn uid 1000; `git identity` có tên và email, `gh` đã đăng nhập, `ssh -T` đúng tài khoản; phiên Claude trên OchnaOS ghi `git push --dry-run` không lỗi.
+- [x] 2. Một phiên Claude Code mở ở gaos trên OchnaOS có đủ hook, skill và memory như trên Ubuntu. — bằng chứng: lần thử 37 (`build/p50-run37-claude.txt`: `RESULT claude: PASS`, 14 command, 11 agent, 21 skill, 0 liên kết hỏng, 25 hook với 0 file thiếu, output style Gino); phiên `/gaos-init` 3a66bfea trên host `ochna-p50` chạy được và ghi log vào `0-gaos/logs/` (`logs/quota/ochna-p50/`, response log 2026-12-08). Memory của gaos nằm trong repo nên dùng chung; việc phiên có nạp auto memory không được kiểm riêng.
 - [ ] 3. Các chức năng laptop thử thật trên P50: ngủ và thức dậy khi gập máy, Wi-Fi tự nối lại, màn ngoài, pin hiện đúng, loa và Bluetooth. Cái nào không đạt thì ghi lỗi và anh quyết có chặn việc chuyển không.
 - [ ] 4. Mỗi dịch vụ đang chạy trên Ubuntu (bản tin 21:00 `news-radar-nightly`, `gaos-portal`, `sni-split-proxy`, Tailscale, SSH) có quyết định: chuyển sang OchnaOS và chạy được, hoặc chấp nhận tắt khi đang ở OchnaOS.
 - [ ] 5. Gói tự dựng hay tự chỉnh trên máy không bị `ochna-update` ghi đè (`HANDOFF.md` backlog 4), là điều kiện để chỉnh trên máy đang dùng.
@@ -386,7 +386,9 @@ Done when (phác thảo):
 
 Ngoài phạm vi: chỉnh giao diện desktop (giai đoạn 6 vòng 4, làm sau khi chuyển), bộ gõ tự viết (`OCHNA-A003`).
 
-## Giai đoạn 8: OchnaOS thay Ubuntu trên ổ NVMe (phác thảo, CHỜ ANH DUYỆT)
+## Giai đoạn 8: OchnaOS thay Ubuntu trên ổ NVMe
+
+Duyệt: giai đoạn 8, 2026-12-08.
 
 Cái gì: OchnaOS chạy từ ổ NVMe, đúng chỗ các phân vùng hệ thống của Ubuntu; phân vùng dữ liệu `/home` giữ nguyên; bản OchnaOS trên ổ SATA thành đường cứu hộ.
 
