@@ -3,6 +3,12 @@
 ## NEXT ACTION
 
 22. ⏳ **Bàn giao phiên 2026-12-08: giai đoạn 7 (dùng OchnaOS hằng ngày), đọc mục này trước** — anh đang chuyển sang dùng OchnaOS; marker việc `OCHNA-G7` còn mở.
+    - **Làm tiếp từ 2026-12-09, theo thứ tự** (chi tiết ở các gạch bên dưới):
+    - (1) Anh chạy run 44 (`docs/test-runs/run44-update.txt`), mở phiên mới nhắn "run 44 xong"; đọc journal, kiểm tiêu chí 5 và 6 rồi mới tick.
+    - (2) Tiêu chí 3 còn: thử màn ngoài; loa sau lần gập nắp (run 44 bước 3); anh quyết cú giật khi thức có chặn không (em nghiêng không chặn).
+    - (3) Tiêu chí 4: bản tin 07:00 trên OchnaOS đã chạy thật chưa (cần đã đăng nhập, máy ngủ thì chạy bù khi thức).
+    - (4) Xin anh push các commit ghi chép đang ở máy (repo public).
+    - (5) Để sau, anh chưa chọn: thử bỏ `chvt` để hết giật (có rủi ro treo); hibernate; dựng image có desktop để `nvidia-vm-test.sh` xanh hết.
     - 2026-12-08 23:05 run 41 (boot `bdcf55a8`, `cosmic-comp 0.1+ochna31.1` giữ bằng hold, `ochna-comp-pause` not-found, drop-in `50-ochna-no-freeze.conf` còn): ngủ ĐẠT 2/2 (1 lần `ochna-laptop sleep` 49 s, 1 lần gập nắp khoảng 78 s), cả hai có "display probing off" trước `nvidia-suspend`, không có `refusing to freeze`. Run sheet đòi 3 lần ngủ cộng gập nắp, mới làm 1 cộng 1.
     - Sáu trạng thái cho tiêu chí 3 (chưa tick): ngủ đạt 2/2; gập máy đạt 1/1; Wi-Fi tự nối lại đạt 2/2; pin hiện đúng đạt (lượt trước); loa và Bluetooth phát được (lượt trước) nhưng loa `LES-105` mất kết nối khi ngủ (loa không tắt): sau lần ngủ bằng lệnh tự nối lại sau 23 s (journal 22:59:52); sau lần gập nắp anh thấy tự nối sau khoảng 30 s nhưng journal từ 23:01:37 tới 23:10 không có lần nối nào, cần xem lại ở lần ngủ sau; màn ngoài chưa thử.
     - Không phải do bản vá (boot trước cũng có): `Unable to clear state: DRM access error`, `Failed to destroy old mode property blob`, `greeter:account setuid failed`. Anh kể lần gập nắp: mở lên màn tối đen (không rõ có giật không), đơ một chút, hiện màn đăng nhập, đăng nhập được.
