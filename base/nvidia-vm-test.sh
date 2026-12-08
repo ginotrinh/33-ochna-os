@@ -90,5 +90,7 @@ check "running kernel is $KREL" "[ \"\$(uname -r)\" = '$KREL' ]"
 check "nvidia module present for the running kernel" "modinfo -k \$(uname -r) nvidia"
 check "nouveau not loaded" "! lsmod | grep -q '^nouveau'"
 check "cosmic-greeter active" "systemctl is-active --quiet cosmic-greeter"
+# OCHNA-G7: ask systemd for the value it resolves, so a drop-in in a wrong directory also fails here
+check "suspend does not freeze the user session" "systemctl show systemd-suspend.service -p Environment | grep -q 'SYSTEMD_SLEEP_FREEZE_USER_SESSIONS=false'"
 [ "$fail" = 0 ] && log "all checks passed" || log "some checks failed"
 exit "$fail"

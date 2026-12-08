@@ -5,6 +5,8 @@
 # It ships /usr/bin/ochna-p50-nvidia-check (files/), the desktop-session check of SPEC stage 5 round 1.
 # OCHNA-G7: kbd is a dependency because nvidia-sleep.sh calls fgconsole and chvt; Ubuntu always has them, this image
 # does not, and without them the script stops before telling the driver, so the kernel cannot suspend (error -5).
+# OCHNA-G7: files/ also carries a systemd-suspend drop-in that keeps systemd from freezing the user session (reason in
+# the file itself).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
