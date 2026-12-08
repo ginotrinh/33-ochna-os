@@ -46,6 +46,8 @@ report() {
     say "nvidia modules: $(awk '$1 ~ /^nvidia/ {print $1}' /proc/modules | tr '\n' ' ')"
     say "nvidia sleep units: $(systemctl list-unit-files 'nvidia-*' --no-legend 2>/dev/null | awk '{print $1 "=" $2}' | tr '\n' ' ')"
     say "nvidia keep video memory: $(grep -s PreserveVideoMemoryAllocations /proc/driver/nvidia/params || echo 'no nvidia driver')"
+    # nvidia-sleep.sh switches the console with these (package kbd); without them it stops before telling the driver.
+    say "console tools for nvidia sleep: chvt=$(command -v chvt || echo missing) fgconsole=$(command -v fgconsole || echo missing)"
 }
 
 # With the NVIDIA driver loaded, sleeping without its video memory settings tends to end in a dark screen and a hard
@@ -53,13 +55,14 @@ report() {
 nvidia_ready() {
     grep -qs '^nvidia ' /proc/modules || return 0
     grep -qs 'PreserveVideoMemoryAllocations: 1' /proc/driver/nvidia/params || return 1
+    command -v chvt >/dev/null && command -v fgconsole >/dev/null || return 1
     systemctl is-enabled -q nvidia-suspend.service && systemctl is-enabled -q nvidia-resume.service
 }
 
 sleep_test() {
     report "before sleep"
     if ! nvidia_ready && [ "${FORCE:-0}" != 1 ]; then
-        say "RESULT wake: NOT RUN (NVIDIA is loaded but its sleep units or video memory setting are missing)"
+        say "RESULT wake: NOT RUN (NVIDIA is loaded but its sleep units, video memory setting or console tools (package kbd) are missing)"
         exit 1
     fi
     [ -w /sys/class/rtc/rtc0/wakealarm ] || { say "RESULT wake: NOT RUN (no clock alarm on this machine)"; exit 1; }
@@ -71,6 +74,8 @@ sleep_test() {
     say "going to sleep $(date '+%T')"
     sync
     exits_before=$(dmesg | grep -c 'PM: suspend exit')
+    lines_before=$(dmesg | wc -l)
+    start=$(date +%s)
     systemctl suspend || { say "RESULT wake: FAIL (systemctl suspend refused)"; exit 1; }
     woke=0
     for _ in $(seq 1 180); do
@@ -79,6 +84,14 @@ sleep_test() {
     done
     [ "$woke" = 1 ] || { say "RESULT wake: FAIL (the kernel never reported leaving sleep)"; exit 1; }
     say "awake $(date '+%T')"
+    # OCHNA-G7: a refused sleep must not pass.
+    # BUG: P50 run 38 printed PASS twice although the NVIDIA driver refused to suspend (error -5) and the machine came
+    # back after 6 s: the kernel logs "suspend exit" for a failed attempt too.
+    # FIX: fail when the kernel says a device refused, or when the machine was back before half of the alarm time.
+    # WHY both: the message names the cause, the clock also catches an early wake that logs nothing.
+    refused=$(dmesg | tail -n +"$((lines_before + 1))" | grep -c -E 'failed to suspend|Some devices failed to suspend')
+    slept=$(($(date +%s) - start))
+    say "away for $slept s, devices refusing to suspend: $refused"
     net=no
     for i in $(seq 1 60); do
         ping -c1 -W1 1.1.1.1 >/dev/null 2>&1 && { net="yes after about $i s"; break; }
@@ -87,14 +100,16 @@ sleep_test() {
     say "network back: $net"
     comp=$(pgrep -c 'cosmic-comp|gnome-shell')
     say "compositor processes: $comp"
-    since=$(dmesg | sed -n '/PM: suspend entry/,$p')
+    since=$(dmesg | tail -n +"$((lines_before + 1))")
     display='(i915|drm|NVRM).*(error|fail|timeout)|Xid'
     say "display errors since going to sleep: $(echo "$since" | grep -c -i -E "$display")"
     echo "$since" | grep -i -E "$display" | head -n 6 | cut -c1-160 | tee -a "$OUT"
     say "other kernel errors since going to sleep:"
     echo "$since" | grep -i -E 'error|fail' | grep -v -i -E 'i915|drm|NVRM' | tail -n 6 | cut -c1-160 | tee -a "$OUT"
     report "after wake"
-    if [ "$net" != no ] && [ "$comp" -ge 1 ]; then
+    if [ "$refused" -gt 0 ] || [ "$slept" -lt "$((secs / 2))" ]; then
+        say "RESULT wake: FAIL (the machine did not stay asleep)"
+    elif [ "$net" != no ] && [ "$comp" -ge 1 ]; then
         say "RESULT wake: PASS (woke, network and compositor are back; whether the screen shows the desktop is judged by eye)"
     else
         say "RESULT wake: FAIL"
