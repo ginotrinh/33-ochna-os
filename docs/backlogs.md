@@ -46,3 +46,9 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Ảnh anh chụp lúc 09:33 giờ máy cho thấy thanh trên của OchnaOS ghi `2:33 AM`, lệch đúng 7 giờ: múi giờ đang là UTC. Màn đăng nhập cũng hiện giờ UTC (clip #80, #81).
 - Chỉnh tay trên máy đã cài: `sudo timedatectl set-timezone Asia/Ho_Chi_Minh` (đã chạy được trên P50).
 - Việc cần quyết khi làm: trình cài `ochna-install` có hỏi múi giờ hay đặt mặc định không (chưa kiểm hiện nó làm gì).
+
+### OCHNA-A006: bỏ hẳn Ubuntu trên P50
+
+- Loại: việc về sau. Trạng thái: chưa làm (anh hỏi 2026-12-08); chỉ làm sau khi SPEC giai đoạn 7 đạt và đã dùng OchnaOS ổn một thời gian.
+- Bố cục đĩa (đọc 2026-12-08 từ Ubuntu): NVMe 1 TB có `p1` ESP của Ubuntu 1 GB, `p2` `/` 111.8 GB, `p3` `/tmp` 9.3 GB, `p4` `/home` 809 GB; OchnaOS ở SATA SSD 477 GB với ESP riêng (`sdb1`), nên xoá Ubuntu không đụng đường boot của OchnaOS.
+- Thứ tự: giữ `p4` làm phân vùng dữ liệu; chuyển dịch vụ, khoá SSH, `~/.claude` và cấu hình cần giữ; sao lưu `p4` (ổ HDD 1.8 TB đang có); làm USB cứu hộ; rồi mới xoá `p1` tới `p3` và mục Ubuntu trong menu. Xoá phân vùng là việc không lấy lại được, anh duyệt riêng lúc đó.
