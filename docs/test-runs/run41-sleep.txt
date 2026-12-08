@@ -63,6 +63,20 @@ Close the lid, count to 20, open it, log in.
 
 sudo sh $T/ochna-laptop report lid
 
+MORE SLEEPS (after the first round of run 41)
+---------------------------------------------
+Speaker on and connected. Two sleeps by command,
+then one by lid:
+
+T=~/Desktop/projects/33-ochna-os/tools/ochna-data
+sudo sh $T/ochna-laptop sleep
+
+For the lid: close it, count to 20, open it.
+
+After every wake, log in and wait 60 seconds
+without touching the speaker. Note whether it
+reconnected. Then tell Claude.
+
 STEP 5
 ------
 Tell Claude "run 41 xong". Nothing to copy:
