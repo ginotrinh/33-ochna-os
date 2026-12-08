@@ -1,0 +1,22 @@
+RUN 41b: does the console switch cause the wake flash?
+======================================================
+No sleep, no reboot, nothing is changed. The
+NVIDIA sleep script moves to console 63 before
+sleeping and back after waking. This does the same
+move while the machine stays awake.
+
+STEP 1 (OchnaOS, Terminal)
+--------------------------
+sudo sh -c 'chvt 63; sleep 3; chvt 1'
+
+Watch the screen. It goes away for 3 seconds and
+comes back.
+
+STEP 2
+------
+Tell Claude what you saw when it came back: grey,
+a black jump, or straight to your windows.
+
+IF THE DESKTOP DOES NOT COME BACK
+---------------------------------
+Press Ctrl+Alt+F1.
