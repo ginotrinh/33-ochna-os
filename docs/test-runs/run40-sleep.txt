@@ -52,6 +52,12 @@ STEP 4 (lid, only after a PASS)
 Close the lid, count to 20, open it, log in.
 
 sudo sh $T/ochna-laptop report lid
+B=~/Desktop/projects/33-ochna-os/build
+sudo journalctl -k -b 0 --no-pager > $B/p50-run40-kernel.log
+sudo journalctl -b 0 --no-pager > $B/p50-run40-journal.log
+
+The two copies are the only proof of the lid
+sleep, so run them in the same boot.
 
 IF THE SCREEN STAYS FROZEN
 --------------------------
