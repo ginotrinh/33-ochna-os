@@ -62,7 +62,7 @@ setup() {
     systemctl daemon-reload
     mountpoint -q "$MNT" || mount "$MNT" || die "could not mount $MNT"
     mountpoint -q "$DST" || mount "$DST" || die "could not mount $DST"
-    echo "ochna-data: $DST is the folder on Ubuntu's disk ($(ls -A "$DST" | wc -l) entries). Now run: sh ochna-data check"
+    echo "ochna-data: $DST is the folder on Ubuntu's disk ($(ls -A "$DST" | wc -l) entries). Now run: sh $0 check"
 }
 
 check() {

@@ -20,14 +20,9 @@ STEP 2 (OchnaOS)
 sudo sh od setup
 
 The last line must say "is the folder on
-Ubuntu's disk". If it says the folder
-"already has files", you have your own
-projects folder here: run the line below,
-then run setup again.
-
-mv ~/Desktop/projects ~/Desktop/projects-local
-
-Any other message: stop and tell Claude.
+Ubuntu's disk": go on to step 3.
+Any other message: stop and tell Claude
+(see IF SETUP REFUSES at the end).
 
 STEP 3 (OchnaOS)
 ----------------
@@ -51,6 +46,14 @@ Restart into Ubuntu (menu: arrow key, then
 Ubuntu 26.04) and tell Claude "run 36 xong".
 Claude reads the result from the shared
 disk, nothing to collect.
+
+IF SETUP REFUSES
+----------------
+Only when it says the folder "already has
+files" (you have your own projects folder
+here), move it away and run setup again:
+
+mv ~/Desktop/projects ~/Desktop/projects-local
 
 TO UNDO (OchnaOS)
 -----------------
