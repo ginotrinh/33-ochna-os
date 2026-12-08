@@ -1,0 +1,59 @@
+RUN 36: use Ubuntu's projects from OchnaOS
+==========================================
+SPEC stage 7 criterion 1. No video needed.
+OchnaOS mounts Ubuntu's /home partition and
+shows only Desktop/projects from it. One
+copy of the data.
+
+NEVER hibernate Ubuntu from now on. Use
+Restart or Power off only.
+
+STEP 1 (OchnaOS, Terminal)
+--------------------------
+Get the script:
+
+U=https://raw.githubusercontent.com/ginotrinh/33-ochna-os/main
+curl -fsSLo od $U/tools/ochna-data/ochna-data
+
+STEP 2 (OchnaOS)
+----------------
+sudo sh od setup
+
+The last line must say "is the folder on
+Ubuntu's disk". If it says the folder
+"already has files", you have your own
+projects folder here: run the line below,
+then run setup again.
+
+mv ~/Desktop/projects ~/Desktop/projects-local
+
+Any other message: stop and tell Claude.
+
+STEP 3 (OchnaOS)
+----------------
+sh od check
+
+The last line must be: RESULT data: PASS
+
+STEP 4 (OchnaOS)
+----------------
+Restart normally, log in to OchnaOS again,
+then:
+
+ls ~/Desktop/projects
+sh od check
+
+Both must work again.
+
+STEP 5
+------
+Restart into Ubuntu (menu: arrow key, then
+Ubuntu 26.04) and tell Claude "run 36 xong".
+Claude reads the result from the shared
+disk, nothing to collect.
+
+TO UNDO (OchnaOS)
+-----------------
+sudo sh od remove
+
+The data stays on Ubuntu's disk.

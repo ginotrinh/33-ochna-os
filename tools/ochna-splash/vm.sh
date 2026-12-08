@@ -27,6 +27,7 @@ start)
         -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2236-:22 \
         -smbios type=11,value="io.systemd.credential:ssh.authorized_keys.root=$(cat "$KEY.pub")" \
         -monitor unix:"$dir/mon.sock",server,nowait -serial file:"$dir/serial.log" \
+        ${VM_EXTRA:-} \
         -daemonize -pidfile "$dir/qemu.pid"
     for _ in $(seq 1 60); do "${SSH[@]}" true 2>/dev/null && { echo "up: $dir"; exit 0; }; sleep 3; done
     echo "no SSH after 180 s: $dir" >&2; exit 1 ;;

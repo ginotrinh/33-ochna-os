@@ -366,7 +366,9 @@ Done when (phác thảo):
 
 Điều kiện trước: backlog 4 (bản build ở máy bị kho đè).
 
-## Giai đoạn 7: dùng OchnaOS làm máy hằng ngày (phác thảo, CHỜ ANH DUYỆT)
+## Giai đoạn 7: dùng OchnaOS làm máy hằng ngày
+
+Duyệt: giai đoạn 7, 2026-12-08. Quyết định (anh, 2026-12-08): dữ liệu project lấy bằng cách gắn phân vùng `/home` của Ubuntu vào OchnaOS, một bản dữ liệu, cấu hình hai hệ không trộn.
 
 Cái gì: P50 boot OchnaOS và làm được hết việc đang làm trên Ubuntu; Ubuntu giữ nguyên làm chỗ cứu hộ.
 

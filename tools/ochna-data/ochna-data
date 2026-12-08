@@ -1,0 +1,117 @@
+#!/bin/sh
+# OCHNA-G7: share the projects folder that lives on Ubuntu's /home partition with OchnaOS (SPEC stage 7 criterion 1).
+# One copy of the data: the partition is mounted at /mnt/ubuntu-home and only <home>/Desktop/projects is bind mounted
+# from it, so every path is the same on both systems and the two systems keep their own settings.
+# Usage: sudo sh ochna-data setup     add the two fstab lines and mount now
+#        sh ochna-data check          as the user: prove read, write and git commit; saves the result next to the data
+#        sudo sh ochna-data remove    unmount and take the fstab lines out again
+# OCHNA_DATA_UUID names another partition (the default is the /home partition of the P50's NVMe).
+# Never hibernate Ubuntu while this is set up: mounting a hibernated file system from here would corrupt it.
+set -eu
+UUID=${OCHNA_DATA_UUID:-ba1631bb-1e37-495a-ac93-a22499dff8f6}
+MNT=/mnt/ubuntu-home
+FSTAB=${OCHNA_FSTAB:-/etc/fstab}
+TAG="# ochna-data"
+
+die() { echo "ochna-data: $*" >&2; exit 1; }
+need_root() { [ "$(id -u)" = 0 ] || die "run with sudo"; }
+
+user_vars() {
+    # The user whose folder is shared: the one who called sudo, or the caller itself.
+    U=${SUDO_USER:-$(id -un)}
+    [ "$U" != root ] || die "run it with sudo from your own account, not from a root shell"
+    H=$(getent passwd "$U" | cut -d: -f6)
+    [ -n "$H" ] || die "no home directory for user $U"
+    SRC=$MNT/$U/Desktop/projects
+    DST=$H/Desktop/projects
+}
+
+setup() {
+    need_root
+    user_vars
+    dev=/dev/disk/by-uuid/$UUID
+    [ -e "$dev" ] || die "partition with UUID $UUID not found"
+    mkdir -p "$MNT"
+    mounted_here=0
+    if ! mountpoint -q "$MNT"; then
+        # Read-only first: nothing is written to Ubuntu's partition until every check has passed.
+        mount -o ro "$dev" "$MNT"
+        mounted_here=1
+    fi
+    cleanup() { if [ "$mounted_here" = 1 ]; then umount "$MNT" 2>/dev/null || true; fi; }
+    [ -d "$SRC" ] || { cleanup; die "$SRC does not exist on that partition"; }
+    owner=$(stat -c %u "$SRC")
+    [ "$owner" = "$(id -u "$U")" ] || { cleanup; die "$SRC belongs to uid $owner, but $U is uid $(id -u "$U") here"; }
+    # Mounting over a folder with files would hide them without a word.
+    if [ -d "$DST" ] && ! mountpoint -q "$DST" && [ -n "$(ls -A "$DST")" ]; then
+        cleanup
+        die "$DST already has files; move them away first"
+    fi
+    cleanup
+
+    install -d -o "$U" -g "$(id -gn "$U")" "$H/Desktop" "$DST"
+    [ -f "$FSTAB" ] || : > "$FSTAB"
+    if ! grep -q "$TAG" "$FSTAB"; then
+        cp "$FSTAB" "$FSTAB.before-ochna-data"
+        {
+            # nofail: a missing or broken disk must never stop OchnaOS from booting.
+            echo "UUID=$UUID $MNT ext4 noatime,nofail,x-systemd.device-timeout=30s 0 0 $TAG"
+            echo "$SRC $DST none bind,nofail,x-systemd.requires-mounts-for=$MNT 0 0 $TAG"
+        } >> "$FSTAB"
+    fi
+    systemctl daemon-reload
+    mountpoint -q "$MNT" || mount "$MNT" || die "could not mount $MNT"
+    mountpoint -q "$DST" || mount "$DST" || die "could not mount $DST"
+    echo "ochna-data: $DST is the folder on Ubuntu's disk ($(ls -A "$DST" | wc -l) entries). Now run: sh ochna-data check"
+}
+
+check() {
+    user_vars
+    mountpoint -q "$DST" || die "$DST is not mounted"
+    out=$DST/33-ochna-os/build
+    mkdir -p "$out"
+    report=$out/p50-run36-data.txt
+    this_run=$(mktemp)
+    {
+        echo "== ochna-data check $(date '+%F %T'), booted $(uptime -s), boot id $(cat /proc/sys/kernel/random/boot_id)"
+        echo "system: $(. /etc/os-release && echo "$PRETTY_NAME"), kernel $(uname -r), user $U uid $(id -u)"
+        findmnt -rn -o TARGET,SOURCE,OPTIONS "$MNT"
+        findmnt -rn -o TARGET,SOURCE,OPTIONS "$DST"
+        echo "entries: $(ls "$DST" | tr '\n' ' ')"
+        command -v git >/dev/null || { echo "RESULT data: FAIL (git is not installed)"; exit 1; }
+        echo "gaos last commit: $(git -C "$DST/0-gaos" log --oneline -1 2>&1 | cut -c1-80)"
+        # A throw-away repository under build/ (ignored by git) proves write and commit without touching real history.
+        scratch=$(mktemp -d "$out/ochna-data-check.XXXXXX")
+        git init -q "$scratch"
+        date > "$scratch/written-on-ochnaos.txt"
+        git -C "$scratch" add written-on-ochnaos.txt
+        git -C "$scratch" -c user.name=ochna-data -c user.email=ochna-data@localhost commit -q -m "written on OchnaOS"
+        echo "scratch commit: $(git -C "$scratch" log --oneline -1) in $scratch"
+        # Report only: a real commit needs this system's own git identity, and a push needs its own credentials; both
+        # live in each system's home, which is not shared. Empty or failing lines are findings for later, not a FAIL.
+        echo "git identity in gaos: name='$(git -C "$DST/0-gaos" config user.name || true)' email-set=$(git -C "$DST/0-gaos" config user.email >/dev/null && echo yes || echo no)"
+        echo "git status in gaos: exit $(git -C "$DST/0-gaos" status --porcelain >/dev/null 2>&1; echo $?)"
+        echo "gh signed in: $(command -v gh >/dev/null && { gh auth status >/dev/null 2>&1 && echo yes || echo no; } || echo 'gh not found')"
+        echo "RESULT data: PASS"
+    } 2>&1 | tee "$this_run"
+    # Appended, so the run before a reboot stays as evidence next to the run after it.
+    cat "$this_run" >> "$report"
+    grep -q '^RESULT data: PASS' "$this_run"
+}
+
+remove() {
+    need_root
+    user_vars
+    if mountpoint -q "$DST"; then umount "$DST" || die "$DST is busy; close what uses it and run again"; fi
+    if mountpoint -q "$MNT"; then umount "$MNT" || die "$MNT is busy; close what uses it and run again"; fi
+    [ -f "$FSTAB" ] && sed -i "/$TAG\$/d" "$FSTAB"
+    systemctl daemon-reload
+    echo "ochna-data: removed; the data stays on Ubuntu's disk"
+}
+
+case "${1:-}" in
+    setup) setup ;;
+    check) check ;;
+    remove) remove ;;
+    *) sed -n '2,10p' "$0"; exit 2 ;;
+esac
