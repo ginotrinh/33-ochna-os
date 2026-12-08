@@ -1,0 +1,65 @@
+RUN 42: sleep without the hand-placed drop-in (P50)
+===================================================
+SPEC stage 7 criterion 3. Same patched compositor
+as run 41. One change: systemd freezes the user
+session again before sleeping (its default).
+
+Save your work first. A failed sleep can end in a
+forced power off.
+
+STEP 1 (OchnaOS, Terminal)
+--------------------------
+F=/etc/systemd/system/systemd-suspend.service.d/50-ochna-no-freeze.conf
+T=~/Desktop/projects/33-ochna-os/tools/ochna-data
+
+sudo mv $F $F.off
+sudo systemctl daemon-reload
+systemctl show systemd-suspend.service -p Environment
+
+Wanted: "Environment=" with nothing after it.
+
+STEP 2 (sleep by command, first time)
+-------------------------------------
+sudo sh $T/ochna-laptop sleep
+
+HANDS OFF, lid open. It wakes by itself after
+about 45 s. Log in.
+
+Wanted last line: RESULT wake: PASS
+
+FAIL: stop here, run STEP "PUT IT BACK", then tell
+Claude.
+
+STEP 3
+------
+Only after a PASS: run the STEP 2 command two more
+times.
+
+STEP 4 (lid, no command)
+------------------------
+Speaker on and connected. Close the lid, count to
+20, open it, log in. Wait 60 seconds without
+touching the speaker and note whether it came
+back. Then:
+
+sudo sh $T/ochna-laptop report lid
+
+STEP 5
+------
+Tell Claude "run 42 xong". Leave the file as it is
+(.off).
+
+PUT IT BACK (after a FAIL or a hang)
+------------------------------------
+F=/etc/systemd/system/systemd-suspend.service.d/50-ochna-no-freeze.conf
+sudo mv $F.off $F
+sudo systemctl daemon-reload
+
+IF THE SCREEN STAYS DARK
+------------------------
+Wait 2 minutes. Then press the power button ONCE,
+briefly: a slow sleep can outlast the alarm, and
+the machine is only asleep. Wait 30 seconds.
+
+Still dead: hold the power button, start OchnaOS
+again, then PUT IT BACK.
