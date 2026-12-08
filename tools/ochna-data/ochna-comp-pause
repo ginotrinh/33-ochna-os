@@ -1,0 +1,86 @@
+#!/bin/sh
+# OCHNA-G7: stop cosmic-comp while the NVIDIA driver is suspended (trial workaround, P50 run 40).
+# BUG: P50 run 39: cosmic-comp sat in D state in drm_mode_getconnector on the NVIDIA card, the kernel could not freeze
+# it, and both sleep attempts aborted after 20 s (same trace as pop-os/cosmic-comp issue 3179).
+# FIX: SIGSTOP the compositor before nvidia-suspend.service and SIGCONT it after nvidia-resume.service.
+# WHY: a stopped process cannot ask the suspended driver for its connectors; it needs no rebuild and "off" undoes it.
+# Usage: sudo sh ochna-comp-pause on|off|rehearse    DESTDIR=<dir> only writes the unit files there (for checks).
+# rehearse: same pause and console switch as a sleep, without sleeping; appends to <home>/.../build/p50-run40-rehearsal.txt.
+set -eu
+D=${DESTDIR:-}/etc/systemd/system
+PAUSE=ochna-comp-pause.service
+RESUME=ochna-comp-resume.service
+[ -n "${DESTDIR:-}" ] || [ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
+
+case "${1:-}" in
+on)
+    mkdir -p "$D"
+    # The timer thaws the compositor if the resume unit never runs, so a bad trial does not need a power-off.
+    cat > "$D/$PAUSE" <<'EOF'
+[Unit]
+Description=OchnaOS: stop cosmic-comp while the NVIDIA driver suspends
+Before=nvidia-suspend.service
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/systemctl stop ochna-comp-thaw.timer
+ExecStart=-/usr/bin/systemd-run --unit=ochna-comp-thaw --collect --timer-property=AccuracySec=1s --on-active=120 /usr/bin/pkill -CONT -x cosmic-comp
+ExecStart=-/usr/bin/pkill -STOP -x cosmic-comp
+# SIGSTOP is asynchronous and "-" hides a missed match: wait, then record the state. A trial counts only with "T" here.
+ExecStart=-/bin/sh -c 'sleep 1; { ps -o pid=,stat= -C cosmic-comp || echo no-cosmic-comp; } | logger -t ochna-comp-pause'
+
+[Install]
+WantedBy=systemd-suspend.service
+EOF
+    cat > "$D/$RESUME" <<'EOF'
+[Unit]
+Description=OchnaOS: continue cosmic-comp after the NVIDIA driver resumes
+After=systemd-suspend.service nvidia-resume.service
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/pkill -CONT -x cosmic-comp
+# A fallback timer left running would thaw the compositor in the middle of the next sleep.
+ExecStart=-/usr/bin/systemctl stop ochna-comp-thaw.timer
+
+[Install]
+WantedBy=systemd-suspend.service
+EOF
+    [ -n "${DESTDIR:-}" ] && exit 0
+    systemctl daemon-reload
+    systemctl enable "$PAUSE" "$RESUME"
+    echo "ON: $(systemctl is-enabled "$PAUSE" "$RESUME" | tr '\n' ' ')"
+    ;;
+off)
+    [ -n "${DESTDIR:-}" ] || systemctl disable "$PAUSE" "$RESUME" || true
+    rm -f "$D/$PAUSE" "$D/$RESUME"
+    [ -n "${DESTDIR:-}" ] || systemctl daemon-reload
+    echo "OFF"
+    ;;
+rehearse)
+    # Separates "the pause breaks the desktop" from "suspend still fails": no NVIDIA suspend, no sleep.
+    H=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)
+    OUT=$H/Desktop/projects/33-ochna-os/build/p50-run40-rehearsal.txt
+    [ -e "$OUT" ] || install -o "${SUDO_USER:-root}" -m 644 /dev/null "$OUT"
+    say() { echo "$*" | tee -a "$OUT"; sync "$OUT"; }
+    vt=$(fgconsole)
+    systemctl stop ochna-comp-rehearse.timer 2>/dev/null || true
+    # The watchdog is armed before anything stops, and lives in systemd so it survives a closed terminal.
+    systemd-run --unit=ochna-comp-rehearse --collect --timer-property=AccuracySec=1s --on-active=30 /bin/sh -c "pkill -CONT -x cosmic-comp; chvt $vt"
+    say "== rehearsal $(date '+%F %T'), console $vt"
+    pkill -STOP -x cosmic-comp
+    sleep 1
+    say "stopped: $(ps -o pid=,stat= -C cosmic-comp | tr '\n' ' ')"
+    start=$(date +%s)
+    chvt 63
+    sleep 3
+    chvt "$vt"
+    pkill -CONT -x cosmic-comp
+    say "back after $(($(date +%s) - start)) s: $(ps -o pid=,stat= -C cosmic-comp | tr '\n' ' ')"
+    systemctl stop ochna-comp-rehearse.timer 2>/dev/null || true
+    ;;
+*)
+    sed -n '2,8p' "$0"
+    exit 2
+    ;;
+esac

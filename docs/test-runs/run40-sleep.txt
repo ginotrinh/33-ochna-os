@@ -1,0 +1,69 @@
+RUN 40: sleep with the compositor paused (P50)
+==============================================
+SPEC stage 7 criterion 3. No video, no reboot
+needed. One change against run 39: cosmic-comp
+is stopped while the NVIDIA driver sleeps. The
+run 39 drop-in stays in place.
+
+STEP 1 (OchnaOS, Terminal)
+--------------------------
+T=~/Desktop/projects/33-ochna-os/tools/ochna-data
+sudo sh $T/ochna-comp-pause on
+systemctl show systemd-suspend -p Environment
+
+Wanted: "ON: enabled enabled" and
+SYSTEMD_SLEEP_FREEZE_USER_SESSIONS=false
+
+STEP 1b (rehearsal, no sleep)
+-----------------------------
+sudo sh $T/ochna-comp-pause rehearse
+
+The screen switches to black text for 3 s and
+comes back. Wanted: "stopped:" shows a T, and
+"back after" is under 10 s. A watchdog restores
+everything after 30 s. If the desktop does not
+come back or it took longer: do not do STEP 2,
+run UNDO and tell Claude.
+
+STEP 2 (sleep)
+--------------
+Save your work. Unplug any network cable.
+
+sudo sh $T/ochna-laptop sleep
+
+HANDS OFF. The picture may freeze for a few
+seconds, that is the pause. The screen must go
+dark and wake by itself about 45 s later.
+
+After login the last line must be:
+RESULT wake: PASS
+
+STEP 3 (copy the logs, same boot)
+---------------------------------
+B=~/Desktop/projects/33-ochna-os/build
+sudo journalctl -k -b 0 --no-pager > $B/p50-run40-kernel.log
+sudo journalctl -b 0 --no-pager > $B/p50-run40-journal.log
+
+Then tell Claude "run 40 xong" and say whether
+the screen went dark, and how Wi-Fi is.
+
+STEP 4 (lid, only after a PASS)
+-------------------------------
+Close the lid, count to 20, open it, log in.
+
+sudo sh $T/ochna-laptop report lid
+
+IF THE SCREEN STAYS FROZEN
+--------------------------
+Wait 3 minutes without typing: a timer lets the
+compositor continue after 2 minutes. Still
+frozen: press the power button once. Still
+nothing: hold it until the machine turns off,
+boot OchnaOS again, then run STEP 1's first
+line and:
+
+sudo sh $T/ochna-comp-pause off
+
+UNDO
+----
+sudo sh $T/ochna-comp-pause off
