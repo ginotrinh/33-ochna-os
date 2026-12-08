@@ -1,0 +1,64 @@
+RUN 39: sleep without the 60 s stall (P50)
+==========================================
+SPEC stage 7 criterion 3. No video needed.
+One change only: systemd stops freezing
+your programs before it suspends.
+
+STEP 1 (OchnaOS, Terminal)
+--------------------------
+T=~/Desktop/projects/33-ochna-os/tools/ochna-data
+D=/etc/systemd/system/systemd-suspend.service.d
+sudo mkdir -p $D
+printf '[Service]\nEnvironment=SYSTEMD_SLEEP_FREEZE_USER_SESSIONS=false\n' | sudo tee $D/50-ochna-no-freeze.conf
+sudo systemctl daemon-reload
+systemctl show systemd-suspend -p Environment
+
+The last line must show
+SYSTEMD_SLEEP_FREEZE_USER_SESSIONS=false
+
+STEP 2 (sleep)
+--------------
+Close every program that saves into
+projects. Unplug any network cable. Then:
+
+sudo sh $T/ochna-laptop sleep
+
+HANDS OFF once it starts. The lock screen
+may show first, that is not a logout. The
+screen must go dark within about 15 s and
+wake by itself about 45 s later. Only then
+type your password.
+
+After login the last line must be:
+RESULT wake: PASS
+
+If it never goes dark: wait 2 minutes
+without typing, then go to STEP 4.
+
+STEP 3 (lid, only after a PASS)
+-------------------------------
+Close the lid, count to 20, open it, log in.
+Then:
+
+sudo sh $T/ochna-laptop report lid
+
+STEP 4
+------
+Restart into Ubuntu and run:
+
+sudo ~/Desktop/projects/33-ochna-os/tools/ochna-splash/p50-boot-log.sh run39
+
+Then tell Claude "run 39 xong" and say for
+sleep, lid and Wi-Fi after waking: fine,
+broken, or not tried.
+
+IF IT DOES NOT WAKE
+-------------------
+Wait 2 minutes. Press the power button once.
+Still dark: hold the power button until it
+turns off, boot Ubuntu (F12), then STEP 4.
+
+UNDO (only if asked)
+--------------------
+sudo rm /etc/systemd/system/systemd-suspend.service.d/50-ochna-no-freeze.conf
+sudo systemctl daemon-reload

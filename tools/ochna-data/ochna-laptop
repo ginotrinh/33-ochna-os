@@ -76,6 +76,8 @@ sleep_test() {
     exits_before=$(dmesg | grep -c 'PM: suspend exit')
     lines_before=$(dmesg | wc -l)
     start=$(date +%s)
+    # Kernel log stamp for "suspend asked now"; the verdict measures the time to fall asleep from it.
+    echo "ochna-laptop sleep marker" > /dev/kmsg
     systemctl suspend || { say "RESULT wake: FAIL (systemctl suspend refused)"; exit 1; }
     woke=0
     for _ in $(seq 1 180); do
@@ -109,13 +111,25 @@ sleep_test() {
     report "after wake"
     # OCHNA-G7: a sleep that stalls before it starts must not pass.
     # BUG: P50 run 38 printed PASS although systemd-sleep spent 60 s failing to freeze user.slice, with the screen
-    # stuck, and the machine then slept only about 3 s: the 67 s total looked like a long enough sleep.
-    # FIX: fail when the journal has the freeze failure, or when the machine came back 15 s or more after the alarm time.
-    # WHY both: the journal line names this cause, the clock also catches a stall that logs something else.
+    # stuck, and the machine then slept only about 3 s: only the 67 s total was looked at.
+    # FIX: split the total. Kernel log stamps stop while asleep, so "entry - marker" is the time to fall asleep and
+    # "total - (exit - marker)" is the time really asleep. Fail on more than 15 s to fall asleep, less than half of
+    # the alarm time asleep, a freeze failure or a refusing device.
+    # WHY not the total alone: the alarm is set at the start, so a 30 s stall gives the same total as a good sleep.
     stalled=$(journalctl -b --since "@$start" --no-pager 2>/dev/null | grep -c 'Failed to freeze unit')
-    if [ "$stalled" -gt 0 ] || [ "$slept" -ge "$((secs + 15))" ]; then
-        say "RESULT wake: FAIL (going to sleep stalled: $stalled freeze failures, away $slept s for a $secs s alarm)"
-    elif [ "$refused" -gt 0 ] || [ "$slept" -lt "$((secs / 2))" ]; then
+    times=$(echo "$since" | awk -F'[][]' -v total="$slept" '
+        /ochna-laptop sleep marker/ { m = $2 + 0 }
+        /PM: suspend entry/ { e = $2 + 0 }
+        /PM: suspend exit/ { x = $2 + 0 }
+        END { if (m && e && x) printf "%d %d", e - m, total - (x - m) }')
+    fall=${times% *}
+    asleep=${times#* }
+    say "seconds to fall asleep: ${fall:-unknown}, seconds really asleep: ${asleep:-unknown}, freeze failures: $stalled"
+    if [ -z "$times" ]; then
+        say "RESULT wake: FAIL (the kernel log has no sleep times)"
+    elif [ "$stalled" -gt 0 ] || [ "$fall" -gt 15 ]; then
+        say "RESULT wake: FAIL (going to sleep stalled)"
+    elif [ "$refused" -gt 0 ] || [ "$asleep" -lt "$((secs / 2))" ]; then
         say "RESULT wake: FAIL (the machine did not stay asleep)"
     elif [ "$net" != no ] && [ "$comp" -ge 1 ]; then
         say "RESULT wake: PASS (woke, network and compositor are back; whether the screen shows the desktop is judged by eye)"
