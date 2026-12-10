@@ -23,7 +23,7 @@
     - 2026-12-10 23:55 anh duyệt vá applet: `desktop/patches/cosmic-applets/0002-ochna-bluetooth-adapter-resume.patch`, gói `out/desktop/cosmic-applets/cosmic-applets_1.11.0+ochna32.1_amd64.deb` (build local, chưa cài, chưa push). `tools/ochna-build/bt-applet-test.sh`: bản 32 FAIL, bản 32.1 PASS. Chờ anh chạy `docs/test-runs/run46-bt-applet.txt`; anh nhắn "run 46 xong" thì đọc dòng `bluetooth:` trong journal. Đạt rồi mới chạy lại đủ bộ tiêu chí 3 (và bước 5 `--keep` của run 45 còn nợ). `--keep` đang giữ `cosmic-applets`: nhả bằng `--release` khi build trên repo đã có patch.
     - **Làm tiếp, theo thứ tự** (Done when ở `docs/SPEC.md` giai đoạn 7; chi tiết ở các gạch bên dưới):
     - (1) ✅ run 46 và 47 đạt, tiêu chí 3 và 5 đã tick; việc còn nghi ở `docs/backlogs.md` `OCHNA-A008` tới `A010`.
-    - (2) Tiêu chí 4: bản tin chạy một lượt mỗi ngày (kiểm sau 07:00 ngày 2026-12-11); `claude-tips-weekly` trên OchnaOS cần Chrome đăng nhập Reddit ở cổng 9222, chưa có. Bước Reddit của bản tin hằng ngày cũng bỏ qua trên OchnaOS vì cùng lý do; anh quyết dựng Chrome trên OchnaOS hay chấp nhận thiếu.
+    - (2) Tiêu chí 4 (đổi 2026-12-11): bản tin một lượt mỗi ngày (kiểm sau 07:00) và tin Reddit hằng ngày trong bản tin. Chờ anh cài Chromium snap và đăng nhập Reddit (hồ sơ `~/snap/chromium/common/reddit-profile`, cổng 9222). Sau đó: chạy `news-radar-nightly.py --reddit-only`, và cho Chromium tự mở khi đăng nhập máy.
     - (3) Tiêu chí 8: backlog 12 (xrdb, watcher `CosmicTk`/`CosmicTheme`, locale).
     - (4) Push chỉ khi anh bảo (repo public).
     - (5) Để sau, anh chưa chọn: thử bỏ `chvt` để hết giật (có rủi ro treo); hibernate; dựng image có desktop để `nvidia-vm-test.sh` xanh hết.
