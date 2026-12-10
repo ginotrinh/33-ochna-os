@@ -3,6 +3,7 @@
 ## NEXT ACTION
 
 23. ⏳ **Audit lại OchnaOS và chốt SPEC một lần, rồi mới làm tiếp** — anh quyết 2026-12-10 sau khi nghe nhận xét thứ tự ưu tiên lệch: giai đoạn 6 làm chuyển cảnh 3D và kính Liquid Glass trước khi các chức năng máy hằng ngày (ngủ, gập nắp, dịch vụ) chắc chạy, nên giai đoạn 7 đáng ra đến sớm hơn. Việc: đọc lại mọi giai đoạn trong `docs/SPEC.md`, xếp lại theo "máy hằng ngày chạy ổn trước, đồ chơi sau", chốt SPEC một lần (kèm dòng `Duyệt:` theo luật SPEC), rồi mới tiếp tục các việc ở mục 22. Anh chưa nói lúc nào làm; chờ anh gọi. Việc chuyển cảnh và kính còn lại (giai đoạn 6 vòng 4, backlog 17, 19) giữ nguyên, chưa làm.
+    - 2026-12-10 audit xong, đề xuất ở `logs/notes.2026.12.md` (mục "Audit và đề xuất xếp lại"), chờ anh duyệt; `docs/SPEC.md` và `CLAUDE.md` chưa sửa.
 22. ⏳ **Bàn giao phiên 2026-12-08: giai đoạn 7 (dùng OchnaOS hằng ngày), đọc mục này trước** — anh đang chuyển sang dùng OchnaOS; marker việc `OCHNA-G7` còn mở.
     - **Làm tiếp từ 2026-12-09, theo thứ tự** (chi tiết ở các gạch bên dưới):
     - (1) Anh chạy run 44 (`docs/test-runs/run44-update.txt`), mở phiên mới nhắn "run 44 xong"; đọc journal, kiểm tiêu chí 5 và 6 rồi mới tick.

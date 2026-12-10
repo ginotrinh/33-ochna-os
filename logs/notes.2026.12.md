@@ -262,3 +262,17 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - Chưa thử: CI `desktop` với gói mới, dựng image bằng `base/build.sh`. Người dùng đã có cấu hình fcitx5 riêng thì cấu hình của họ thắng.
 
 - 2026-12-08 Anh quyết (`OCHNA-G7`): `ochna-desktop` do `ochna-aero-theme` kéo (máy không desktop vẫn có `ochna-update` được, backlog 7); `docs/SPEC.md` tiêu chí 4 sửa giờ bản tin 21:00 thành 07:00 theo anh; portal và bản tin chuyển sang OchnaOS (chép unit từ Ubuntu, đặt stamp trước khi bật để timer không chạy bù ngay), proxy, Tailscale, SSH tạm tắt.
+
+- 2026-12-10 Audit và đề xuất xếp lại (HANDOFF mục 23), CHỜ ANH DUYỆT. File liên quan: `docs/SPEC.md`, `CLAUDE.md`, `HANDOFF.md`.
+  - Máy lúc 21:38 (boot 21:30, một lần boot): 0 unit hỏng; `/` dùng 6%, ESP 32%; kernel 6.18.67 và 6.18.65; múi giờ đúng; không có swap. Lỗi mức `err` đều đã biết: watcher `CosmicTk`/`CosmicTheme`, `ParserError(InvalidLanguage)`, `pam_env` thiếu `/etc/default/locale` (backlog 12), vài lỗi Bluetooth lẻ. Chưa có `/etc/locale.conf`.
+  - Run 44 chưa chạy: `cosmic-comp 0.1+ochna31.1` còn hold, chưa có `ochna-desktop`.
+  - Dịch vụ: Ubuntu bật `gaos-portal`, `sni-split-proxy`, `news-radar-nightly.timer`, `claude-tips-weekly.timer`; OchnaOS bật `gaos-portal`, `news-radar-nightly.timer`. `claude-tips-weekly` không có trong tiêu chí 4. `news-radar-nightly` bật ở cả hai hệ, ngày 2026-12-10 chạy 07:00 (Ubuntu) và chạy bù 21:30 (OchnaOS).
+  - Thứ tự giai đoạn còn lại đã đúng hướng (7, rồi 8; vòng 4 làm sau khi chuyển). Chỗ lệch: `CLAUDE.md` luật 12 (đi theo đường khởi động); lỗi chức năng nằm chung vòng giao diện (backlog 12, 19); tiêu chí 3 chưa đếm được.
+  - Đề xuất thứ tự: giai đoạn 7, giai đoạn 8, giai đoạn 6 vòng 4.
+  - Đề xuất tiêu chí 3: sau một lần boot mới, 3 lần ngủ bằng lệnh và 2 lần gập nắp, lần nào cũng không lỗi freeze, Wi-Fi tự nối, loa tự nối trong 60 giây; pin hiện đúng; màn ngoài không có màn thì ghi "chưa thử", không chặn; cú giật khi thức không chặn, chuyển thành backlog.
+  - Đề xuất tiêu chí 4: bản tin mỗi ngày một lượt dù boot hệ nào (script bỏ qua khi log chung đã có lượt thành công trong ngày); `claude-tips-weekly` chuyển sang OchnaOS; quyết định ngày 2026-12-08 về proxy, Tailscale, SSH giữ nguyên.
+  - Đề xuất tiêu chí 7: dùng OchnaOS 7 ngày liền, không treo, không phải giữ nút nguồn, không phải boot Ubuntu để làm việc; đạt rồi mới làm giai đoạn 8.
+  - Đề xuất tiêu chí 8: lỗi hệ thống ở backlog 12 và `/etc/locale.conf` đã sửa hoặc anh quyết bỏ qua.
+  - Đề xuất luật 12: "Chức năng dùng hằng ngày chạy ổn trước (ngủ, mạng, âm thanh, cập nhật, dịch vụ, dữ liệu), giao diện và chuyển cảnh sau. Lỗi chức năng làm ở giai đoạn đang mở, không chờ vòng desktop."
+  - Dọn khi áp dụng: HANDOFF mục 14 còn ghi "việc kế tiếp"; vòng 3 còn ghi "chưa đóng" dù 12/12; vòng 4 ghi điều kiện "backlog 4" (nay là tiêu chí 5); mục "Các giai đoạn sau" còn liệt kê giai đoạn 4.
+  - Không đưa vào giai đoạn 7: backlog 2, 17, 21 (giao diện, tiếng tạch), 16 (mất đầu câu Bluetooth), 8 (xuất bản kho bằng tay).
