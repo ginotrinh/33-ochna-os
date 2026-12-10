@@ -388,7 +388,7 @@ Done when:
 - [ ] 3. Chức năng laptop trên P50, sau một lần boot mới: 3 lần ngủ bằng lệnh và 2 lần gập nắp, lần nào cũng không lỗi freeze, Wi-Fi tự nối lại, loa tự nối lại trong 60 giây; pin hiện đúng. Không có màn ngoài thì ghi "chưa thử", không chặn. Cú giật màn hình khi thức không chặn, ghi vào backlog.
 - [ ] 4. Mỗi dịch vụ đang chạy trên Ubuntu có quyết định và chạy đúng quyết định: bản tin 07:00 `news-radar-nightly` mỗi ngày một lượt dù boot hệ nào; `gaos-portal` và `claude-tips-weekly` chạy được trên OchnaOS (`claude-tips-weekly` cần Chrome đã đăng nhập Reddit ở cổng 9222); `sni-split-proxy`, Tailscale, SSH tắt khi đang ở OchnaOS.
 - [ ] 5. Gói tự dựng hay tự chỉnh trên máy không bị `ochna-update` ghi đè (`HANDOFF.md` backlog 4), là điều kiện để chỉnh trên máy đang dùng.
-- [ ] 6. Gói mới thêm vào OchnaOS tới được máy đã cài qua `ochna-update` (metapackage `ochna-desktop`), gồm cả bộ gõ đang cấu hình tay.
+- [x] 6. Gói mới thêm vào OchnaOS tới được máy đã cài qua `ochna-update` (metapackage `ochna-desktop`), gồm cả bộ gõ đang cấu hình tay. — bằng chứng: run 44 trên P50 2026-12-10, `sudo ochna-update` lúc 22:23 cài mới `ochna-desktop 0.1.0+ochna32` (`/var/log/apt/history.log` 22:25:19); gói `Depends` `fcitx5` và `fcitx5-unikey`, kèm autostart, profile và biến môi trường của fcitx5.
 - [ ] 7. Dùng OchnaOS 7 ngày liền, tính từ khi tiêu chí 3, 4, 5, 6, 8 đạt: không treo, không phải giữ nút nguồn, không boot Ubuntu để làm việc. Kiểm bằng `journalctl --list-boots` và log theo máy ở `0-gaos/logs/quota/`. Đạt rồi mới làm giai đoạn 8.
 - [ ] 8. Lỗi hệ thống ở `HANDOFF.md` backlog 12 và `/etc/locale.conf` trên máy đã cài: đã sửa, hoặc anh quyết bỏ qua từng cái.
 
