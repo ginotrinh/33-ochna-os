@@ -20,6 +20,7 @@ Anything else: stop, do not restart, tell Claude.
 
 Before restarting:
 
+echo LANG=C.UTF-8 | sudo tee /etc/locale.conf
 dpkg-query -W cosmic-comp
 
 Wanted: 0.1+ochna32. Otherwise stop and tell Claude.
@@ -41,9 +42,25 @@ systemctl show systemd-suspend.service -p DropInPaths
 
 Wanted: a path under /usr/lib/.
 
-STEP 3 (locale file)
---------------------
-echo LANG=C.UTF-8 | sudo tee /etc/locale.conf
+STEP 3 (a local build survives an update, no restart)
+-----------------------------------------------------
+mkdir -p ~/keep-test && cd ~/keep-test
+apt download ochna-desktop
+dpkg-deb -R ochna-desktop_*.deb zero
+sed -i "s/^Version: .*/Version: 0.1.0+ochna0/" zero/DEBIAN/control
+dpkg-deb --root-owner-group -b zero zero.deb
+sudo ochna-update --keep zero.deb
+sudo ochna-update
+dpkg-query -W ochna-desktop
+
+Wanted: 0.1.0+ochna0. Note the output, then:
+
+sudo ochna-update --release ochna-desktop
+sudo ochna-update
+dpkg-query -W ochna-desktop
+
+Wanted: the repository version again.
+Any error: stop, tell Claude.
 
 STEP 4 (3 sleeps and 2 lid closes)
 ----------------------------------

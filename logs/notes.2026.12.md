@@ -276,3 +276,5 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - Đề xuất luật 12: "Chức năng dùng hằng ngày chạy ổn trước (ngủ, mạng, âm thanh, cập nhật, dịch vụ, dữ liệu), giao diện và chuyển cảnh sau. Lỗi chức năng làm ở giai đoạn đang mở, không chờ vòng desktop."
   - Dọn khi áp dụng: HANDOFF mục 14 còn ghi "việc kế tiếp"; vòng 3 còn ghi "chưa đóng" dù 12/12; vòng 4 ghi điều kiện "backlog 4" (nay là tiêu chí 5); mục "Các giai đoạn sau" còn liệt kê giai đoạn 4.
   - Không đưa vào giai đoạn 7: backlog 2, 17, 21 (giao diện, tiếng tạch), 16 (mất đầu câu Bluetooth), 8 (xuất bản kho bằng tay).
+
+- 2026-12-10 Anh duyệt cả 4 đề xuất của mục audit trên và mốc 7 ngày; đã áp vào `docs/SPEC.md`, `CLAUDE.md`, phiếu run 44.

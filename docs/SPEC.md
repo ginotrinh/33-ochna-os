@@ -374,7 +374,7 @@ Done when (phác thảo):
 
 Duyệt: giai đoạn 7, 2026-12-08. Quyết định (anh, 2026-12-08): dữ liệu project lấy bằng cách gắn phân vùng `/home` của Ubuntu vào OchnaOS, một bản dữ liệu, cấu hình hai hệ không trộn.
 
-Duyệt: giai đoạn 7 sửa tiêu chí 3 và 4, thêm tiêu chí 7 (7 ngày) và 8, 2026-12-10.
+Duyệt: giai đoạn 7 sửa tiêu chí 3 và 4, thêm tiêu chí 7 (7 ngày) và 8; thứ tự làm 7, 8, 6 vòng 4, 2026-12-10.
 
 Cái gì: P50 boot OchnaOS và làm được hết việc đang làm trên Ubuntu; Ubuntu giữ nguyên làm chỗ cứu hộ.
 

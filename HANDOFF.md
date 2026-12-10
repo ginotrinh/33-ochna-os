@@ -6,8 +6,8 @@
     - 2026-12-10 audit xong, đề xuất ở `logs/notes.2026.12.md` (mục "Audit và đề xuất xếp lại"), đã duyệt và áp dụng.
 22. ⏳ **Bàn giao phiên 2026-12-08: giai đoạn 7 (dùng OchnaOS hằng ngày), đọc mục này trước** — anh đang chuyển sang dùng OchnaOS; marker việc `OCHNA-G7` còn mở.
     - **Làm tiếp, theo thứ tự** (Done when ở `docs/SPEC.md` giai đoạn 7; chi tiết ở các gạch bên dưới):
-    - (1) Anh chạy run 44 (`docs/test-runs/run44-update.txt`: cập nhật, `/etc/locale.conf`, 3 lần ngủ bằng lệnh và 2 lần gập nắp), mở phiên mới nhắn "run 44 xong"; đọc journal, kiểm tiêu chí 3, 5, 6, phần locale của 8.
-    - (2) Tiêu chí 4: bản tin chạy một lượt mỗi ngày (kiểm sau 07:00 ngày 2026-12-11); `claude-tips-weekly` trên OchnaOS cần Chrome đăng nhập Reddit ở cổng 9222, chưa có.
+    - (1) Anh chạy run 44 (`docs/test-runs/run44-update.txt`: cập nhật, `/etc/locale.conf`, thử `--keep`, 3 lần ngủ bằng lệnh và 2 lần gập nắp), mở phiên mới nhắn "run 44 xong"; đọc journal, kiểm tiêu chí 3, 5, 6, phần locale của 8.
+    - (2) Tiêu chí 4: bản tin chạy một lượt mỗi ngày (kiểm sau 07:00 ngày 2026-12-11); `claude-tips-weekly` trên OchnaOS cần Chrome đăng nhập Reddit ở cổng 9222, chưa có. Bước Reddit của bản tin hằng ngày cũng bỏ qua trên OchnaOS vì cùng lý do; anh quyết dựng Chrome trên OchnaOS hay chấp nhận thiếu.
     - (3) Tiêu chí 8: backlog 12 (xrdb, watcher `CosmicTk`/`CosmicTheme`, locale).
     - (4) Xin anh push các commit đang ở máy (repo public).
     - (5) Để sau, anh chưa chọn: thử bỏ `chvt` để hết giật (có rủi ro treo); hibernate; dựng image có desktop để `nvidia-vm-test.sh` xanh hết.
