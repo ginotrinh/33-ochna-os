@@ -287,3 +287,7 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - Kiểm: `tools/ochna-build/bt-applet-test.sh` (BlueZ giả, weston headless): adapter quay lại tên `hci1` và `hci0`, hai lần gọi đầu bị từ chối: applet 32 gọi 0 lần ở cả hai (FAIL), bản 32.1 gọi 3 lần, lần cuối sau 10 s (PASS). Giả lập `apt-get -s install` gói và `rfkill`: 1 nâng cấp, 1 cài mới, 0 gỡ; Depends và danh sách file khớp bản 32. Chưa thử trên P50 (`docs/test-runs/run46-bt-applet.txt`). Việc L88 tự nối lại trên máy thật vẫn là giả thuyết.
   - `rfkill` vào `desktop/packages.txt`: từ nay tắt Bluetooth bằng toggle sẽ soft-block, giữ qua reboot. Image mới với gói này chưa dựng.
   - `.claude/linewrap-scope.txt`: miễn kiểm ngắt dòng cho `desktop/packages.txt`.
+
+## 2026-12-11 run 47
+
+Đạt: 4 ngủ bằng lệnh, 2 gập nắp, Wi-Fi và L88 nối lại mọi lần; `--keep` giữ được `ochna-desktop +ochna0` qua một lượt `ochna-update`. Log: `build/p50-run47-*`.

@@ -57,3 +57,15 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 ### OCHNA-A007: os-release của OchnaOS vẫn ghi Ubuntu
 
 - Loại: lỗi nhỏ. Trạng thái: chờ làm (thấy 2026-12-08, `build/p50-run36-data.txt`: `system: Ubuntu 26.04.1 LTS, kernel 6.18.67-ochna`).
+
+### OCHNA-A008: thiết bị ghép qua applet Bluetooth của COSMIC có được đặt trusted không
+
+- Loại: câu hỏi cần kiểm. Trạng thái: chưa kiểm (thấy 2026-12-10: L88 `Trusted: no` trước khi đặt tay).
+
+### OCHNA-A009: màn hình giật đen một cái khi thức
+
+- Loại: lỗi nhỏ. Trạng thái: chờ làm; không chặn tiêu chí 3 giai đoạn 7. Manh mối và phép thử ở `docs/test-runs/run41b-vt-flash.txt`: vòng đổi VT của `nvidia-sleep.sh` đủ gây cú giật; chưa chứng minh bỏ nó thì hết.
+
+### OCHNA-A010: âm thanh ở lại loa trong dù tai nghe Bluetooth đã nối
+
+- Loại: hành vi cần quyết. Trạng thái: chưa làm. Sink cấu hình là LES-105, dự phòng là loa trong (`~/.local/state/wireplumber/default-nodes`), nên L88 nối lại cũng không được chọn. Chọn L88 trong menu âm thanh có giữ qua lần ngủ hay không: chưa kiểm.
