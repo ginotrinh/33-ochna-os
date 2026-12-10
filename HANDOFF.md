@@ -6,6 +6,7 @@
     - 2026-12-10 audit xong, đề xuất ở `logs/notes.2026.12.md` (mục "Audit và đề xuất xếp lại"), đã duyệt và áp dụng.
 22. ⏳ **Bàn giao phiên 2026-12-08: giai đoạn 7 (dùng OchnaOS hằng ngày), đọc mục này trước** — anh đang chuyển sang dùng OchnaOS; marker việc `OCHNA-G7` còn mở.
     - **Việc tự làm ngày 2026-12-11 (anh đi làm, tối xem lại):**
+        - **Dành cho anh tối nay:** cập nhật P50 theo run sheet trong `docs/test-runs/` (em viết sau khi phát hành xong; cần `sudo`, một lần ngủ); duyệt nháp SPEC giai đoạn 8; quyết `OCHNA-A010` (âm thanh không tự sang tai nghe), gói kernel cũ, mục Windows còn sót, cú giật khi thức, mất đầu câu trên loa Bluetooth.
         - Phát hành: push `b6cebb9` xong; workflow `desktop` run 48621654472. Xong thì kiểm từng job, version `cosmic-applets` lớn hơn `32.1`, `bt-applet-test.sh` PASS trên deb của CI, `ochna-desktop` Depends có `x11-xserver-utils` và `rfkill`, chạy `apt`, đọc file `Packages` trên kho, rồi viết run sheet cho anh (`sudo ochna-update --release cosmic-applets && sudo ochna-update`, một lần ngủ, lấy log).
         - Tiêu chí 4 sau 07:00 và 08:15: đúng một `new_bulletin`, số tin Reddit, `radar_page: pushed`, nhánh `radar-page` và nhãn Artifact mới hơn 07:00, portal HTTP 200, proxy, Tailscale, SSH không chạy. Đạt hết mới tick và ghi ngày bắt đầu 7 ngày.
         - Làm tự do, chỉ commit local: `OCHNA-A008` (đọc mã), `OCHNA-A005`, `OCHNA-A007` (có thử máy ảo), nháp SPEC giai đoạn 8 (chưa viết mã), sửa tài liệu Reddit ở gaos.
