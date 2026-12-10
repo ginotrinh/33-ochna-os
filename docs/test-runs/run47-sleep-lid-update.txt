@@ -1,0 +1,84 @@
+RUN 47: criteria 3 and 5 with the patched applet
+================================================
+Wanted: 3 sleeps by command and 2 lid closes in one new
+boot, Wi-Fi and L88 back within 60 seconds each time.
+Then a local build survives an update. About 15 minutes.
+
+The restart ends the Claude session. Save your work.
+
+STEP 1 (restart)
+----------------
+Restart the machine and log in.
+Turn Bluetooth OFF on your phone. Leave LES-105 off.
+
+STEP 2 (connect the headset)
+----------------------------
+Turn L88 on and connect it. In the sound menu pick L88
+as the output. Then:
+
+bluetoothctl info 41:42:20:89:6C:E9 | grep -E "Trusted|Connected"
+wpctl inspect @DEFAULT_AUDIO_SINK@ | grep node.name
+systemd-inhibit --list | grep Claude
+
+Wanted: Trusted: yes, Connected: yes, a node.name with
+41:42:20 or 41_42_20 in it, and no Claude line.
+Not connected: do not continue.
+
+STEP 3 (3 sleeps by command)
+----------------------------
+S=~/Desktop/projects/33-ochna-os/tools/ochna-data/ochna-laptop
+sudo sh $S sleep
+
+Wanted last line: RESULT wake: PASS
+
+Then wait 60 seconds without touching L88 or the
+Bluetooth menu, and run:
+
+bluetoothctl info 41:42:20:89:6C:E9 | grep Connected
+wpctl inspect @DEFAULT_AUDIO_SINK@ | grep node.name
+
+Wanted: yes. The second line only tells where the sound
+goes: if it has no 41:42:20 or 41_42_20, write it down
+and go on.
+Do this 3 times in total.
+Connected: no: write down which round, connect L88 by
+hand and go on with the next round.
+
+STEP 4 (2 lid closes)
+---------------------
+Check Connected: yes first. Then close the lid, count
+to 20, open it, log in, wait 60 seconds without
+touching L88, and run the same two lines.
+Do this 2 times.
+
+Look once: panel icon not crossed out, battery level
+looks right.
+
+STEP 5 (a local build survives an update)
+-----------------------------------------
+sudo ochna-update --keep ~/keep-test/zero.deb
+sudo ochna-update 2>&1 | tee ~/ochna-run47-keep.txt
+dpkg-query -W ochna-desktop cosmic-applets | tee -a ~/ochna-run47-keep.txt
+
+Wanted: ochna-desktop 0.1.0+ochna0 and cosmic-applets
+1.11.0+ochna32.1, and "ochna-update: done" at the end
+of the update. Then:
+
+sudo ochna-update --release ochna-desktop
+sudo ochna-update 2>&1 | tee -a ~/ochna-run47-keep.txt
+dpkg-query -W ochna-desktop | tee -a ~/ochna-run47-keep.txt
+
+Wanted: 0.1.0+ochna32 or newer.
+Any error: stop, tell Claude.
+
+STEP 6
+------
+Open a new Claude session, say "run 47 xong", and add:
+which rounds did not reconnect, where the sound went,
+icon and battery.
+
+IF THE SCREEN STAYS DARK AFTER A SLEEP
+--------------------------------------
+Wait 2 minutes, press the power button ONCE and wait
+30 seconds. Still dead: hold it and start OchnaOS again.
+Tell Claude which round it was.
