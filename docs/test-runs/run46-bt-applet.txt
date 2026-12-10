@@ -1,0 +1,35 @@
+RUN 46: patched Bluetooth applet after sleep
+
+STEP 1 (install; the log out ends the Claude session)
+
+sudo apt-get install -y rfkill
+
+sudo ochna-update --keep ~/Desktop/projects/33-ochna-os/out/desktop/cosmic-applets/cosmic-applets_1.11.0+ochna32.1_amd64.deb
+
+Log out and log in. Turn Bluetooth OFF on your phone.
+
+STEP 2 (connect the headset)
+
+bluetoothctl info 41:42:20:89:6C:E9 | grep -E "Trusted|Connected"
+
+Wanted: Trusted: yes and Connected: yes.
+
+STEP 3 (one sleep)
+
+sudo sh ~/Desktop/projects/33-ochna-os/tools/ochna-data/ochna-laptop sleep
+
+After the wake wait 60 seconds without touching L88 or the menu.
+
+Wanted: the panel icon is not crossed out and the toggle is on.
+
+journalctl -b 0 --user-unit='*' --no-pager | grep "bluetooth:" | tail -20; journalctl -b 0 --no-pager | grep "bluetooth:" | tail -20
+
+Wanted: "adapter hciN removed" and "reconnecting 41:42:20:89:6C:E9 after resume".
+
+STEP 4
+
+Tell Claude "run 46 xong": icon state, and whether L88 came back by itself.
+
+TO GO BACK
+
+sudo ochna-update --release cosmic-applets && sudo apt-get install -y --allow-downgrades cosmic-applets=1.11.0+ochna32

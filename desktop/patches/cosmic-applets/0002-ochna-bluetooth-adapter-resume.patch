@@ -1,0 +1,321 @@
+OCHNA-G7: reconnect the Bluetooth applet to BlueZ when the adapter is re-added after resume
+
+diff --git a/cosmic-applet-bluetooth/src/bluetooth.rs b/cosmic-applet-bluetooth/src/bluetooth.rs
+index ab42a8a..624f44f 100644
+--- a/cosmic-applet-bluetooth/src/bluetooth.rs
++++ b/cosmic-applet-bluetooth/src/bluetooth.rs
+@@ -14,7 +14,7 @@ use std::{
+ };
+ 
+ use bluer::{
+-    Adapter, AdapterProperty, Address, Session, Uuid,
++    Adapter, AdapterProperty, Address, Session, SessionEvent, Uuid,
+     agent::{Agent, AgentHandle},
+ };
+ 
+@@ -93,77 +93,121 @@ pub fn bluetooth_subscription<I: 'static + Hash + Copy + Send + Sync + Debug>(
+         stream::channel(
+             50,
+             move |mut output: futures::channel::mpsc::Sender<BluerEvent>| async move {
+-                let mut retry_count = 0u32;
+-
+-                // Initialize connection.
+-                let mut session_state = loop {
++                // OCHNA-G7: BlueZ removes and re-adds the adapter (sometimes under a new name) on
++                // resume; a separate session watches for that so the one below can be rebuilt
++                let watcher = loop {
+                     if let Ok(session) = Session::new().await {
+-                        if let Ok(state) = BluerSessionState::new(session).await {
+-                            break state;
+-                        }
++                        break session;
+                     }
+-
+-                    retry_count = retry_count.saturating_add(1);
+-                    () = tokio::time::sleep(Duration::from_millis(
+-                        2_u64.saturating_pow(retry_count).min(68719476734),
+-                    ))
+-                    .await;
++                    tokio::time::sleep(Duration::from_secs(2)).await;
+                 };
++                let adapter_events = match watcher.events().await {
++                    Ok(events) => events.left_stream(),
++                    Err(err) => {
++                        eprintln!("bluetooth: cannot watch adapters: {err}");
++                        futures::stream::pending::<SessionEvent>().right_stream()
++                    }
++                }
++                .chain(futures::stream::pending());
++                futures::pin_mut!(adapter_events);
++
++                let mut reregistered = false;
++                'session: loop {
++                    let mut retry_count = 0u32;
++
++                    // Initialize connection.
++                    let mut session_state = loop {
++                        if let Ok(session) = Session::new().await {
++                            if let Ok(state) = BluerSessionState::new(session, reregistered).await {
++                                break state;
++                            }
++                        }
+ 
+-                let state = bluer_state(&session_state.adapter).await;
++                        retry_count = retry_count.saturating_add(1);
++                        let backoff = Duration::from_millis(
++                            2_u64.saturating_pow(retry_count).min(60_000),
++                        );
++                        // OCHNA-G7: a newly added adapter ends the wait early
++                        _ = tokio::time::timeout(backoff, adapter_events.next()).await;
++                    };
+ 
+-                // reconnect to paired and trusted devices
+-                if state.bluetooth_enabled {
+-                    for d in &state.devices {
+-                        if d.paired_and_trusted()
+-                            && !matches!(d.status, BluerDeviceStatus::Connected)
+-                        {
+-                            _ = session_state
+-                                .req_tx
+-                                .send(BluerRequest::ConnectDevice(d.address))
+-                                .await;
++                    let state = bluer_state(&session_state.adapter).await;
++
++                    // reconnect to paired and trusted devices
++                    if state.bluetooth_enabled {
++                        for d in &state.devices {
++                            if d.paired_and_trusted()
++                                && !matches!(d.status, BluerDeviceStatus::Connected)
++                            {
++                                if reregistered {
++                                    eprintln!("bluetooth: reconnecting {} after resume", d.address);
++                                }
++                                _ = session_state
++                                    .req_tx
++                                    .send(BluerRequest::ConnectDevice(d.address))
++                                    .await;
++                            }
+                         }
+                     }
+-                }
+-                _ = output
+-                    .send(BluerEvent::Init {
+-                        sender: session_state.req_tx.clone(),
+-                        state: state.clone(),
+-                    })
+-                    .await;
+-
+-                let mut event_handler = async |event| {
+-                    let message = match event {
+-                        BluerSessionEvent::ChangesProcessed(state) => {
+-                            BluerEvent::DevicesChanged { state }
+-                        }
++                    if reregistered {
++                        session_state.retry_reconnect();
++                    }
++                    _ = output
++                        .send(BluerEvent::Init {
++                            sender: session_state.req_tx.clone(),
++                            state: state.clone(),
++                        })
++                        .await;
+ 
+-                        BluerSessionEvent::RequestResponse {
+-                            req,
+-                            state,
+-                            err_msg,
+-                        } => BluerEvent::RequestResponse {
+-                            req,
+-                            state,
+-                            err_msg,
+-                        },
++                    let mut event_handler = async |event| {
++                        let message = match event {
++                            BluerSessionEvent::ChangesProcessed(state) => {
++                                BluerEvent::DevicesChanged { state }
++                            }
+ 
+-                        BluerSessionEvent::AgentEvent(e) => BluerEvent::AgentEvent(e),
++                            BluerSessionEvent::RequestResponse {
++                                req,
++                                state,
++                                err_msg,
++                            } => BluerEvent::RequestResponse {
++                                req,
++                                state,
++                                err_msg,
++                            },
+ 
+-                        _ => return,
+-                    };
++                            BluerSessionEvent::AgentEvent(e) => BluerEvent::AgentEvent(e),
+ 
+-                    _ = output.send(message).await;
+-                };
++                            _ => return,
++                        };
++
++                        _ = output.send(message).await;
++                    };
+ 
+-                let mut interval = tokio::time::interval(Duration::from_secs(10));
+-                interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+-                loop {
++                    let adapter_name = session_state.adapter.name().to_string();
+                     let Some(mut session_rx) = session_state.rx.take() else {
+-                        break;
++                        break 'session;
+                     };
++                    let mut interval = tokio::time::interval(Duration::from_secs(10));
++                    interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
++                    loop {
++                        let event = {
++                            let recv = session_rx.recv();
++                            futures::pin_mut!(recv);
++                            match futures::future::select(adapter_events.next(), recv).await {
++                                futures::future::Either::Left((adapter_event, _)) => {
++                                    if matches!(&adapter_event, Some(SessionEvent::AdapterRemoved(n)) if *n == adapter_name)
++                                    {
++                                        break;
++                                    }
++                                    continue;
++                                }
++                                futures::future::Either::Right((event, _)) => event,
++                            }
++                        };
+ 
+-                    if let Some(event) = session_rx.recv().await {
++                        let Some(event) = event else {
++                            break 'session;
++                        };
+                         event_handler(event).await;
+                         // Consume any additional available events.
+                         let mut count = 0;
+@@ -174,12 +218,19 @@ pub fn bluetooth_subscription<I: 'static + Hash + Copy + Send + Sync + Debug>(
+                                 break;
+                             }
+                         }
+-                    } else {
+-                        break;
++
++                        interval.tick().await;
+                     }
+ 
+-                    session_state.rx = Some(session_rx);
+-                    interval.tick().await;
++                    // OCHNA-G7: the adapter handle is dead; drop the whole session and start over
++                    eprintln!("bluetooth: adapter {adapter_name} removed, reconnecting to BlueZ");
++                    drop(session_state);
++                    _ = output
++                        .send(BluerEvent::DevicesChanged {
++                            state: BluerState::default(),
++                        })
++                        .await;
++                    reregistered = true;
+                 }
+ 
+                 _ = output.send(BluerEvent::Finished).await;
+@@ -362,11 +413,30 @@ pub struct BluerSessionState {
+     wake_up_discover_rx: Option<Receiver<()>>,
+     tx: Sender<BluerSessionEvent>,
+     active_requests: Arc<Mutex<FxHashMap<BluerRequest, JoinHandle<anyhow::Result<()>>>>>,
++    // OCHNA-G7: background tasks bound to this adapter, stopped when the session is dropped
++    tasks: Vec<tokio::task::AbortHandle>,
++}
++
++impl Drop for BluerSessionState {
++    fn drop(&mut self) {
++        for task in &self.tasks {
++            task.abort();
++        }
++    }
+ }
+ 
+ impl BluerSessionState {
+-    async fn new(session: Session) -> anyhow::Result<Self> {
++    async fn new(session: Session, wait_for_power: bool) -> anyhow::Result<Self> {
+         let adapter = session.default_adapter().await?;
++        // OCHNA-G7: a re-added adapter is powered on a moment later; give it up to 10 s
++        if wait_for_power {
++            for _ in 0..20 {
++                if adapter.is_powered().await.unwrap_or_default() {
++                    break;
++                }
++                tokio::time::sleep(Duration::from_millis(500)).await;
++            }
++        }
+         let (tx, rx) = tokio::sync::mpsc::channel(100);
+         let (req_tx, req_rx) = channel(100);
+         let tx_clone_1 = tx.clone();
+@@ -545,6 +615,7 @@ impl BluerSessionState {
+             wake_up_discover_tx,
+             tx,
+             active_requests: Default::default(),
++            tasks: Vec::new(),
+         };
+         self_.process_requests(req_rx);
+         self_.process_changes();
+@@ -554,7 +625,29 @@ impl BluerSessionState {
+     }
+ 
+     #[inline]
+-    fn listen_bluetooth_power_changes(&self) {
++    fn retry_reconnect(&mut self) {
++        let adapter = self.adapter.clone();
++        let req_tx = self.req_tx.clone();
++        // OCHNA-G7: a headset may not answer the first page right after resume
++        let handle = spawn(async move {
++            for _ in 0..2 {
++                tokio::time::sleep(Duration::from_secs(10)).await;
++                if !adapter.is_powered().await.unwrap_or_default() {
++                    continue;
++                }
++                for d in build_device_list(Vec::new(), &adapter).await {
++                    if d.paired_and_trusted() && !matches!(d.status, BluerDeviceStatus::Connected) {
++                        eprintln!("bluetooth: retrying {} after resume", d.address);
++                        _ = req_tx.send(BluerRequest::ConnectDevice(d.address)).await;
++                    }
++                }
++            }
++        });
++        self.tasks.push(handle.abort_handle());
++    }
++
++    #[inline]
++    fn listen_bluetooth_power_changes(&mut self) {
+         let tx = self.tx.clone();
+         let req_tx = self.req_tx.clone();
+         let adapter_clone = self.adapter.clone();
+@@ -585,6 +678,7 @@ impl BluerSessionState {
+                 let _ = tx.send(BluerSessionEvent::ChangesProcessed(state)).await;
+             }
+         });
++        self.tasks.push(_handle.abort_handle());
+     }
+ 
+     #[inline]
+@@ -597,7 +691,7 @@ impl BluerSessionState {
+         };
+         let adapter_clone = self.adapter.clone();
+ 
+-        _ = spawn(async move {
++        let handle = spawn(async move {
+             let mut is_powered = adapter_clone.is_powered().await.unwrap_or_default();
+ 
+             let mut devices: Vec<BluerDevice> = Vec::new();
+@@ -704,6 +798,7 @@ impl BluerSessionState {
+                 futures::future::select(listener_fut, wakeup_fut).await;
+             }
+         });
++        self.tasks.push(handle.abort_handle());
+     }
+ 
+     #[inline]
+@@ -836,6 +931,7 @@ impl BluerSessionState {
+             }
+             Ok(())
+         });
++        self.tasks.push(_handle.abort_handle());
+     }
+ }
+ 

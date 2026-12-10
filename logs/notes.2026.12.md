@@ -278,3 +278,12 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - Không đưa vào giai đoạn 7: backlog 2, 17, 21 (giao diện, tiếng tạch), 16 (mất đầu câu Bluetooth), 8 (xuất bản kho bằng tay).
 
 - 2026-12-10 Anh duyệt cả 4 đề xuất của mục audit trên và mốc 7 ngày; đã áp vào `docs/SPEC.md`, `CLAUDE.md`, phiếu run 44.
+
+- 2026-12-10 `desktop/patches/cosmic-applets/0002-ochna-bluetooth-adapter-resume.patch` (`OCHNA-G7`, anh duyệt vá):
+  - BUG: applet chọn adapter một lần lúc khởi động; sau khi thức BlueZ gỡ và thêm lại adapter (có lúc thành `hci1`), applet hỏi adapter cũ nên hiện off và không gọi nối lại.
+  - FIX: nghe `AdapterRemoved` của adapter đang dùng, bỏ cả phiên BlueZ (kèm các tác vụ nền), dựng lại, chờ Powered tối đa 10 s, gọi nối thiết bị trusted, thử lại sau 10 và 20 s.
+  - WHY dựng lại cả phiên: adapter nằm trong 7 closure của agent và 3 tác vụ nền; một trigger sửa cả icon lẫn việc nối lại, không cần nghe `PrepareForSleep`.
+  - Giới hạn: thiết bị trusted mà người dùng ngắt tay trước khi ngủ cũng được gọi nối lại; adapter bị gỡ được xử lý chậm tối đa khoảng 10 s.
+  - Kiểm: `tools/ochna-build/bt-applet-test.sh` (BlueZ giả, weston headless): applet 32 FAIL, bản 32.1 PASS. Chưa thử trên P50 (`docs/test-runs/run46-bt-applet.txt`). Việc L88 tự nối lại trên máy thật vẫn là giả thuyết.
+  - `rfkill` vào `desktop/packages.txt`: từ nay tắt Bluetooth bằng toggle sẽ soft-block, giữ qua reboot. Image mới với gói này chưa dựng.
+  - `.claude/linewrap-scope.txt`: miễn kiểm ngắt dòng cho `desktop/packages.txt`.
