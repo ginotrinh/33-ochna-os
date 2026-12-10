@@ -17,7 +17,13 @@ OWN+=(cosmic-session cosmic-settings cosmic-settings-daemon cosmic-term cosmic-w
 # ochna-aero-theme is not listed: it depends on this package.
 OWN+=(xdg-desktop-portal-cosmic adw-gtk3 ochna-icons-whitesur)
 OWN+=(fcitx5 fcitx5-unikey fcitx5-config-qt fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt5 fcitx5-frontend-qt6)
-DEPENDS="$( { grep -vE '^[[:space:]]*(#|$)' "$ROOT/desktop/packages.txt"; printf '%s\n' "${OWN[@]}"; } | sort -u | paste -sd, - | sed 's/,/, /g')"
+# OCHNA-G7: carry xrdb to installed machines.
+# BUG: no desktop package pulled xrdb, so cosmic-comp logged "`xrdb` not found, cannot update Xresources" and XWayland
+#      apps never received the Xresources settings.
+# FIX: depend on x11-xserver-utils, the Ubuntu package that ships xrdb.
+# WHY: here and not in a manual apt install, so every installed machine gets it through ochna-update.
+OWN+=(x11-xserver-utils)
+DEPENDS="$( {grep -vE '^[[:space:]]*(#|$)' "$ROOT/desktop/packages.txt"; printf '%s\n' "${OWN[@]}"; } | sort -u | paste -sd, - | sed 's/,/, /g')"
 
 rm -rf "$WORK" "$OUT"
 mkdir -p "$WORK/usr/share/doc/$PKG" "$WORK/DEBIAN" "$OUT"

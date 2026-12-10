@@ -24,7 +24,7 @@
     - **Làm tiếp, theo thứ tự** (Done when ở `docs/SPEC.md` giai đoạn 7; chi tiết ở các gạch bên dưới):
     - (1) ✅ run 46 và 47 đạt, tiêu chí 3 và 5 đã tick; việc còn nghi ở `docs/backlogs.md` `OCHNA-A008` tới `A010`.
     - (2) Tiêu chí 4 (đổi 2026-12-11): Chromium snap đã đăng nhập Reddit và tự mở khi đăng nhập máy; thử 5/5 tin đạt. Job gaos đẩy trang đã dựng lên nhánh `radar-page`, tác vụ cloud `gaos-radar-publish` (`trig_01L27rM3uHCt63FXHwHyDv11`, 08:15 mỗi ngày) đăng lên Artifact. Còn: sau 07:00 kiểm bản tin một lượt, tin Reddit trong Part 5, và 08:15 tác vụ cloud đăng đạt; đủ thì tick.
-    - (3) Tiêu chí 8: backlog 12 (xrdb, watcher `CosmicTk`/`CosmicTheme`, locale).
+    - (3) Tiêu chí 8 (kiểm 2026-12-11, boot `17207dea`): locale xong (`/etc/default/locale` trỏ `../locale.conf`, không còn `pam_env`); `xrdb` đã thêm `x11-xserver-utils` vào `ochna-desktop` (chưa phát hành), P50 chờ anh `sudo apt install x11-xserver-utils` rồi kiểm journal sau khi đăng nhập lại; watcher `CosmicTk`/`CosmicTheme` của greeter (nguyên nhân chưa chứng minh) và `cosmic-workspaces` thiếu key (chạy bằng mặc định) chờ anh quyết bỏ qua hay sửa.
     - (4) Push chỉ khi anh bảo (repo public).
     - (5) Để sau, anh chưa chọn: thử bỏ `chvt` để hết giật (có rủi ro treo); hibernate; dựng image có desktop để `nvidia-vm-test.sh` xanh hết.
     - 2026-12-08 23:05 run 41 (boot `bdcf55a8`, `cosmic-comp 0.1+ochna31.1` giữ bằng hold, `ochna-comp-pause` not-found, drop-in `50-ochna-no-freeze.conf` còn): ngủ ĐẠT 2/2 (1 lần `ochna-laptop sleep` 49 s, 1 lần gập nắp khoảng 78 s), cả hai có "display probing off" trước `nvidia-suspend`, không có `refusing to freeze`. Run sheet đòi 3 lần ngủ cộng gập nắp, mới làm 1 cộng 1.
