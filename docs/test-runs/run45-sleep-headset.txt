@@ -1,0 +1,71 @@
+RUN 45: sleep and lid close with the headset (criterion 3)
+==========================================================
+Wanted: 3 sleeps by command and 2 lid closes in one new
+boot. Each time Wi-Fi and the L88 headset come back by
+themselves within 60 seconds. About 10 minutes.
+
+The restart ends the Claude session. Save your work.
+
+STEP 1 (restart)
+----------------
+Restart the machine and log in.
+Turn Bluetooth OFF on your phone.
+
+STEP 2 (connect the headset)
+----------------------------
+Turn L88 on and connect it. Then:
+
+bluetoothctl info 41:42:20:89:6C:E9 | grep -E "Trusted|Connected"
+
+Wanted: Trusted: yes and Connected: yes.
+Not connected: do not continue.
+
+STEP 3 (3 sleeps by command)
+----------------------------
+S=~/Desktop/projects/33-ochna-os/tools/ochna-data/ochna-laptop
+sudo sh $S sleep
+
+Wanted last line: RESULT wake: PASS
+
+Then wait 60 seconds without touching L88 or the
+Bluetooth menu, and run:
+
+bluetoothctl info 41:42:20:89:6C:E9 | grep Connected
+
+Wanted: yes. Do this 3 times in total.
+Answer no: write down which round, connect L88 by hand
+and go on with the next round.
+
+STEP 4 (2 lid closes)
+---------------------
+Check Connected: yes first. Then close the lid, count
+to 20, open it, log in, wait 60 seconds without
+touching L88, and run the same bluetoothctl line.
+Do this 2 times.
+
+Look at the battery level once: does it look right?
+
+STEP 5 (a local build survives an update)
+-----------------------------------------
+sudo ochna-update --keep ~/keep-test/zero.deb
+sudo ochna-update 2>&1 | tee ~/ochna-run45-keep.txt
+dpkg-query -W ochna-desktop
+
+Wanted: 0.1.0+ochna0. Then:
+
+sudo ochna-update --release ochna-desktop
+sudo ochna-update
+dpkg-query -W ochna-desktop
+
+Wanted: the repository version again.
+Any error: stop, tell Claude.
+
+STEP 6
+------
+Open a new Claude session, say "run 45 xong", and add:
+which rounds did not reconnect, and the battery note.
+
+IF THE SCREEN STAYS DARK AFTER A SLEEP
+--------------------------------------
+Wait 2 minutes, press the power button ONCE and wait
+30 seconds. Still dead: hold it and start OchnaOS again.
