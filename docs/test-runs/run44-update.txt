@@ -41,23 +41,36 @@ systemctl show systemd-suspend.service -p DropInPaths
 
 Wanted: a path under /usr/lib/.
 
-STEP 3 (sleep and lid)
-----------------------
+STEP 3 (locale file)
+--------------------
+echo LANG=C.UTF-8 | sudo tee /etc/locale.conf
+
+STEP 4 (3 sleeps and 2 lid closes)
+----------------------------------
+Do this after the restart of step 1, in the same boot.
+Connect the speaker first.
+
 T=~/Desktop/projects/33-ochna-os/tools/ochna-data
 sudo sh $T/ochna-laptop sleep
 
-Wanted last line: RESULT wake: PASS
+Run it 3 times. Wanted last line each time:
+RESULT wake: PASS
 
-Then, with the speaker connected, close the lid,
-count to 20, open it and log in. Wait 60 seconds
-without touching the speaker, note whether it came
-back, and run:
+After each wake, wait 60 seconds without touching the
+speaker and note whether it came back, and whether
+Wi-Fi came back.
+
+Then 2 times: close the lid, count to 20, open it,
+log in, wait 60 seconds, note speaker and Wi-Fi, and
+run:
 
 sudo sh $T/ochna-laptop report lid
 
-STEP 4
+Also note whether the battery level looks right.
+
+STEP 5
 ------
-Tell Claude "run 44 xong".
+Tell Claude "run 44 xong" and your notes.
 
 IF THE SCREEN STAYS DARK AFTER A SLEEP
 --------------------------------------

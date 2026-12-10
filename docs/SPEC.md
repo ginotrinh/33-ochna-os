@@ -2,6 +2,10 @@
 
 Duyệt: giai đoạn 1, 2026-11-27; giai đoạn 2, 2026-11-28 (sửa: thêm dựng image trên CI, cùng ngày); giai đoạn 3 vòng 1 và 4a, 2026-11-28 (sửa: bỏ xem trước cửa sổ của dock); giai đoạn 4b, 2026-11-30; giai đoạn 4c vòng 1, 2026-11-30 (sửa cùng ngày: trình cài chạy được từ một Linux đang chạy, vòng 2 cài từ Ubuntu); giai đoạn 4c vòng 2, 2026-11-30; giai đoạn 5 vòng 1, 2026-11-30 (tên gói `ochna-p50-nvidia`); giai đoạn 5 vòng 2, 2026-12-01; giai đoạn 6 vòng 1, 2026-12-01 (chữ 28 điểm logic, chuyển cảnh 400 ms; tiêu chí 6 đường dự phòng, tiêu chí 7 phím E ở vòng 1 và L ở vòng 2, rustup, crate `uefi`, `resvg`, ba font, cùng ngày; sửa cùng ngày: thêm tiêu chí 8, thanh chọn trượt và nổi kiểu 3D nhẹ, anh duyệt "cả 2, cứ làm, rồi đo sau"; sửa 2026-12-02: bỏ dòng lệnh của mục đang chọn dưới khung, giữ khi bấm E); giai đoạn 6 vòng 2, 2026-12-03 (màn chờ tự viết bằng Rust, thanh đứng yên tối đa 1 giây, chậm hơn số nền tối đa 1 giây; hai mức này anh có thể nới sau khi đo; sửa cùng ngày, anh duyệt: số nền của tiêu chí 6 từ 10.6 thành 11.35 giây sau khi đo lại clip ở 4 khung/giây).
 
+## Thứ tự làm
+
+Giai đoạn 7, rồi giai đoạn 8, rồi giai đoạn 6 vòng 4.
+
 ## Kiến trúc
 
 | Lớp | Cách làm | Giai đoạn |
@@ -347,7 +351,7 @@ Duyệt: thêm tiêu chí 11 và 12, chuyển động kiểu Liquid Glass (anh c
 
 Ngoài phạm vi vòng này: đổi bố cục khung đăng nhập (giữ giao diện ochna-aero hiện có); thanh tiến trình của màn chờ (vòng 2 tiêu chí 2, 3); chuyển cảnh menu sang logo (vòng 1 tiêu chí 5).
 
-### Đối chiếu SPEC giai đoạn 6 vòng 3 (2026-12-06, chưa đóng)
+### Đối chiếu SPEC giai đoạn 6 vòng 3 (2026-12-06)
 
 - Done when: 12/12 đã tick kèm bằng chứng ở từng dòng trên (1 tới 12; 5 và 9 đạt ở lần thử 30). Anh xem clip lần thử 27 và chấp nhận phần chuyển cảnh ("còn lại đạt"). Còn:
   - 3 đã tick (lần thử 28, 11.18 s tới lúc khung đăng nhập xuất hiện). Lần thử 27 em ghi nhầm là có `drm.debug`: `p50-boot-log.sh` chọn lần boot mới nhất CÓ `drm.debug`, nên log kernel và journal của lần 26, 27, 28 cùng là lần boot của lần 26 (md5 giống nhau); script đã sửa để lấy lần boot mới nhất.
@@ -358,17 +362,19 @@ Ngoài phạm vi vòng này: đổi bố cục khung đăng nhập (giữ giao d
 
 ### Vòng 4: desktop
 
-Cái gì: tối ưu ochna-aero trên P50; đầu vào là viền khúc xạ kiểu Liquid Glass, global menu, backlog 2 (bộ icon riêng), 12, 15, 16 trong `HANDOFF.md`.
+Cái gì: tối ưu ochna-aero trên P50; đầu vào là viền khúc xạ kiểu Liquid Glass, global menu, backlog 2 (bộ icon riêng), 16, 17 trong `HANDOFF.md`.
 
 Done when (phác thảo):
 - [ ] 1. Danh sách chỗ chỉnh anh chốt khi duyệt vòng này, mỗi chỗ một tiêu chí.
 - [ ] 2. Mở, đóng, thu nhỏ cửa sổ và đổi workspace theo ràng buộc chung.
 
-Điều kiện trước: backlog 4 (bản build ở máy bị kho đè).
+Điều kiện trước: giai đoạn 7 và giai đoạn 8 đạt.
 
 ## Giai đoạn 7: dùng OchnaOS làm máy hằng ngày
 
 Duyệt: giai đoạn 7, 2026-12-08. Quyết định (anh, 2026-12-08): dữ liệu project lấy bằng cách gắn phân vùng `/home` của Ubuntu vào OchnaOS, một bản dữ liệu, cấu hình hai hệ không trộn.
+
+Duyệt: giai đoạn 7 sửa tiêu chí 3 và 4, thêm tiêu chí 7 (7 ngày) và 8, 2026-12-10.
 
 Cái gì: P50 boot OchnaOS và làm được hết việc đang làm trên Ubuntu; Ubuntu giữ nguyên làm chỗ cứu hộ.
 
@@ -376,13 +382,15 @@ Vì sao: anh chọn hướng này ngày 2026-12-01 và nhắc lại 2026-12-08, 
 
 Đã đạt trước giai đoạn này: công cụ làm việc cài tay (git, gh, nodejs, Claude Code, Firefox, 2026-12-03); gõ Telex bằng fcitx5 và Unikey ở Firefox và Terminal (2026-12-04); cập nhật kernel qua `ochna-update` có DKMS NVIDIA build lại và nạp (2026-12-07).
 
-Done when (phác thảo):
+Done when:
 - [x] 1. Mở, sửa và commit được các project đang nằm trên đĩa Ubuntu từ OchnaOS, chỉ có một bản dữ liệu, Ubuntu vẫn dùng được bản đó. — bằng chứng: P50 2026-12-08 lần thử 36 và 37 (`build/p50-run36-data.txt`): `Desktop/projects` là bind của `/dev/nvme0n1p4`, còn sau khởi động lại, commit thử viết từ OchnaOS đọc được từ Ubuntu và mọi file vẫn uid 1000; `git identity` có tên và email, `gh` đã đăng nhập, `ssh -T` đúng tài khoản; phiên Claude trên OchnaOS ghi `git push --dry-run` không lỗi.
 - [x] 2. Một phiên Claude Code mở ở gaos trên OchnaOS có đủ hook, skill và memory như trên Ubuntu. — bằng chứng: lần thử 37 (`build/p50-run37-claude.txt`: `RESULT claude: PASS`, 14 command, 11 agent, 21 skill, 0 liên kết hỏng, 25 hook với 0 file thiếu, output style Gino); phiên `/gaos-init` 3a66bfea trên host `ochna-p50` chạy được và ghi log vào `0-gaos/logs/` (`logs/quota/ochna-p50/`, response log 2026-12-08). Memory của gaos nằm trong repo nên dùng chung; việc phiên có nạp auto memory không được kiểm riêng.
-- [ ] 3. Các chức năng laptop thử thật trên P50: ngủ và thức dậy khi gập máy, Wi-Fi tự nối lại, màn ngoài, pin hiện đúng, loa và Bluetooth. Cái nào không đạt thì ghi lỗi và anh quyết có chặn việc chuyển không.
-- [ ] 4. Mỗi dịch vụ đang chạy trên Ubuntu (bản tin 07:00 `news-radar-nightly`, `gaos-portal`, `sni-split-proxy`, Tailscale, SSH) có quyết định: chuyển sang OchnaOS và chạy được, hoặc chấp nhận tắt khi đang ở OchnaOS.
+- [ ] 3. Chức năng laptop trên P50, sau một lần boot mới: 3 lần ngủ bằng lệnh và 2 lần gập nắp, lần nào cũng không lỗi freeze, Wi-Fi tự nối lại, loa tự nối lại trong 60 giây; pin hiện đúng. Không có màn ngoài thì ghi "chưa thử", không chặn. Cú giật màn hình khi thức không chặn, ghi vào backlog.
+- [ ] 4. Mỗi dịch vụ đang chạy trên Ubuntu có quyết định và chạy đúng quyết định: bản tin 07:00 `news-radar-nightly` mỗi ngày một lượt dù boot hệ nào; `gaos-portal` và `claude-tips-weekly` chạy được trên OchnaOS (`claude-tips-weekly` cần Chrome đã đăng nhập Reddit ở cổng 9222); `sni-split-proxy`, Tailscale, SSH tắt khi đang ở OchnaOS.
 - [ ] 5. Gói tự dựng hay tự chỉnh trên máy không bị `ochna-update` ghi đè (`HANDOFF.md` backlog 4), là điều kiện để chỉnh trên máy đang dùng.
 - [ ] 6. Gói mới thêm vào OchnaOS tới được máy đã cài qua `ochna-update` (metapackage `ochna-desktop`), gồm cả bộ gõ đang cấu hình tay.
+- [ ] 7. Dùng OchnaOS 7 ngày liền, tính từ khi tiêu chí 3, 4, 5, 6, 8 đạt: không treo, không phải giữ nút nguồn, không boot Ubuntu để làm việc. Kiểm bằng `journalctl --list-boots` và log theo máy ở `0-gaos/logs/quota/`. Đạt rồi mới làm giai đoạn 8.
+- [ ] 8. Lỗi hệ thống ở `HANDOFF.md` backlog 12 và `/etc/locale.conf` trên máy đã cài: đã sửa, hoặc anh quyết bỏ qua từng cái.
 
 Ngoài phạm vi: chỉnh giao diện desktop (giai đoạn 6 vòng 4, làm sau khi chuyển), bộ gõ tự viết (`OCHNA-A003`).
 
@@ -406,7 +414,3 @@ Done when (phác thảo):
 - [ ] 5. Menu boot không còn mục trỏ tới Ubuntu.
 
 Ngoài phạm vi: gộp phần trống vào phân vùng dữ liệu; dùng `/home` của Ubuntu làm thư mục nhà của OchnaOS (quyết riêng khi tới).
-
-## Các giai đoạn sau (phác thảo)
-
-- **4, đóng gói:** ISO hoặc image, trình cài, kho `apt` có ký, lệnh cập nhật.
