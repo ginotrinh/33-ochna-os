@@ -1,17 +1,18 @@
 //! OCHNA-I1: install OchnaOS from a raw disk image onto a whole disk.
 //!
-//! Usage: ochna-install --image <ochna-base.img.zst> [--disk <path>] [--user <name>] [--hostname <name>] [--keep-ssh]
+//! Usage: ochna-install --image <ochna-base.img.zst> [--disk <path>] [--user <name>] [--hostname <name>] [--timezone <Area/City>] [--keep-ssh]
 //! The installed system has SSH off (ssh.socket, ssh.service disabled) unless --keep-ssh.
 //! Runs from the live medium or from any running Linux, as root. Erases the chosen disk.
 //! Refuses disks with anything mounted (the running system, the live medium, the image file).
-//! Asks on stdin: the disk name typed again to confirm, then the password twice.
+//! Asks on stdin: the disk name typed again to confirm, the password twice, and each of user, hostname
+//! and time zone not given as an option. An empty time zone keeps the image default (UTC).
 //! Exit: 0 installed | 1 install failed | 2 usage, refused disk or wrong confirmation
 
 mod disks;
 
 use std::fs::{self, OpenOptions};
-use std::io::{self, BufRead, BufWriter, IsTerminal, Write};
-use std::os::unix::fs::OpenOptionsExt;
+use std::io::{self, BufRead, BufWriter, IsTerminal, Read, Write};
+use std::os::unix::fs::{OpenOptionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
@@ -25,6 +26,7 @@ struct Opts {
     disk: Option<String>,
     user: Option<String>,
     hostname: Option<String>,
+    timezone: Option<String>,
     keep_ssh: bool,
 }
 
@@ -34,12 +36,12 @@ enum Fail {
 }
 
 fn usage() -> Fail {
-    Fail::Usage("usage: ochna-install --image <ochna-base.img.zst> [--disk <path>] [--user <name>] [--hostname <name>] [--keep-ssh]".into())
+    Fail::Usage("usage: ochna-install --image <ochna-base.img.zst> [--disk <path>] [--user <name>] [--hostname <name>] [--timezone <Area/City>] [--keep-ssh]".into())
 }
 
 fn parse_args() -> Result<Opts, Fail> {
     let mut it = std::env::args().skip(1);
-    let (mut image, mut disk, mut user, mut hostname, mut keep_ssh) = (None, None, None, None, false);
+    let (mut image, mut disk, mut user, mut hostname, mut timezone, mut keep_ssh) = (None, None, None, None, None, false);
     while let Some(a) = it.next() {
         let v = || -> Result<String, Fail> { Err(usage()) };
         match a.as_str() {
@@ -47,11 +49,12 @@ fn parse_args() -> Result<Opts, Fail> {
             "--disk" => disk = Some(it.next().map_or_else(v, Ok)?),
             "--user" => user = Some(it.next().map_or_else(v, Ok)?),
             "--hostname" => hostname = Some(it.next().map_or_else(v, Ok)?),
+            "--timezone" => timezone = Some(it.next().map_or_else(v, Ok)?),
             "--keep-ssh" => keep_ssh = true,
             _ => return Err(usage()),
         }
     }
-    Ok(Opts { image: image.ok_or_else(usage)?, disk, user, hostname, keep_ssh })
+    Ok(Opts { image: image.ok_or_else(usage)?, disk, user, hostname, timezone, keep_ssh })
 }
 
 /// Run a tool, inherit stderr, fail with its name on a non-zero exit (codes in `ok` also pass).
@@ -108,6 +111,35 @@ fn valid_user(u: &str) -> bool {
 fn valid_host(h: &str) -> bool {
     !h.is_empty() && h.len() <= 63 && !h.starts_with('-') && !h.ends_with('-')
         && h.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-')
+}
+
+// OCHNA-A005: choose the time zone of the installed system.
+// BUG: the installer never set a time zone, so every installed machine showed UTC, the image default.
+// FIX: take --timezone or ask for it, validate it, and point /etc/localtime of the target at the zone file.
+// WHY: no zone is hard-coded as default (the repo is public); a relative symlink is the form timedatectl writes.
+fn valid_zone(z: &str) -> bool {
+    z.split('/').all(|p| !matches!(p, "" | "." | "..")
+        && p.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '+' | '.')))
+}
+
+/// True when `root` holds a compiled zone file for `zone`; a directory or a text file such as zone.tab is not one.
+fn zone_exists(root: &Path, zone: &str) -> bool {
+    let mut magic = [0u8; 4];
+    valid_zone(zone) && fs::File::open(root.join("usr/share/zoneinfo").join(zone))
+        .and_then(|mut f| f.read_exact(&mut magic)).is_ok() && &magic == b"TZif"
+}
+
+/// Point `root`/etc/localtime at `zone`. Errors, leaving the link as it was, when `root` has no such zone.
+fn set_timezone(root: &Path, zone: &str) -> Result<(), Fail> {
+    if !zone_exists(root, zone) {
+        return Err(Fail::Install(format!("time zone {zone} is not in the installed system, which stays on UTC")));
+    }
+    let link = root.join("etc/localtime");
+    match fs::remove_file(&link) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => symlink(format!("../usr/share/zoneinfo/{zone}"), &link),
+    }
+    .map_err(|e| Fail::Install(format!("localtime: {e}")))
 }
 
 fn new_uuid() -> Result<String, Fail> {
@@ -180,6 +212,13 @@ fn install(o: &Opts) -> Result<(), Fail> {
     if pw.is_empty() || pw != ask_secret("Password again: ", &mut input)? { return Err(Fail::Usage("passwords empty or different".into())); }
     let host = match &o.hostname { Some(h) => h.clone(), None => ask("Hostname: ", &mut input)? };
     if !valid_host(&host) { return Err(Fail::Usage(format!("invalid hostname: {host}"))); }
+    // OCHNA-A005: asked and checked before the disk is written; a running system without tzdata checks the syntax only
+    let zone = match &o.timezone { Some(z) => z.clone(), None => ask("Time zone, e.g. Asia/Ho_Chi_Minh [UTC]: ", &mut input)? };
+    let zone = Some(zone.trim()).filter(|z| !z.is_empty());
+    if let Some(z) = zone {
+        let known = !Path::new("/usr/share/zoneinfo").is_dir() || zone_exists(Path::new("/"), z);
+        if !valid_zone(z) || !known { return Err(Fail::Usage(format!("invalid time zone: {z}, nothing written"))); }
+    }
 
     // OCHNA-I1: write the image; O_EXCL makes the open fail if anything still holds the disk
     println!("\nwriting image to {disk}");
@@ -221,7 +260,7 @@ fn install(o: &Opts) -> Result<(), Fail> {
     // OCHNA-I1: configure the installed system
     fs::create_dir_all(MNT).map_err(|e| Fail::Install(format!("{MNT}: {e}")))?;
     run("mount", &[&root, MNT], &[])?;
-    let result = configure(&esp, &user, &pw, &host, o.keep_ssh, &[(old_root.clone(), new_root.clone()), (old_esp, new_esp)]);
+    let result = configure(&esp, &user, &pw, &host, zone, o.keep_ssh, &[(old_root.clone(), new_root.clone()), (old_esp, new_esp)]);
     let _ = run("umount", &["-R", MNT], &[]);
     result?;
     run("sync", &[], &[])?;
@@ -229,7 +268,7 @@ fn install(o: &Opts) -> Result<(), Fail> {
     Ok(())
 }
 
-fn configure(esp: &str, user: &str, pw: &str, host: &str, keep_ssh: bool, ids: &[(String, String)]) -> Result<(), Fail> {
+fn configure(esp: &str, user: &str, pw: &str, host: &str, zone: Option<&str>, keep_ssh: bool, ids: &[(String, String)]) -> Result<(), Fail> {
     let efi = format!("{MNT}/boot/efi");
     run("mount", &[esp, &efi], &[])?;
     let mut files = vec![format!("{MNT}/etc/kernel/cmdline"), format!("{MNT}/etc/fstab")];
@@ -257,6 +296,11 @@ fn configure(esp: &str, user: &str, pw: &str, host: &str, keep_ssh: bool, ids: &
         run("systemctl", &["--root", MNT, "disable", "--quiet", "ssh.socket", "ssh.service"], &[])?;
         println!("SSH disabled on the installed system (enable later with: systemctl enable --now ssh.socket)");
     }
+    // OCHNA-A005: last step, so that a zone missing from the image leaves everything else configured
+    if let Some(z) = zone {
+        set_timezone(Path::new(MNT), z)?;
+        println!("time zone {z}");
+    }
     Ok(())
 }
 
@@ -277,11 +321,41 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{valid_host, valid_user};
+    use super::{set_timezone, valid_host, valid_user, valid_zone, zone_exists};
+    use std::fs;
 
     #[test]
     fn names() {
         assert!(valid_user("gino") && valid_user("_a-1") && !valid_user("Gino") && !valid_user("1a") && !valid_user(""));
         assert!(valid_host("ochna-p50") && !valid_host("-x") && !valid_host("a_b") && !valid_host(""));
+    }
+
+    #[test]
+    fn zone_names() {
+        assert!(valid_zone("UTC") && valid_zone("Asia/Ho_Chi_Minh") && valid_zone("Etc/GMT+7") && valid_zone("America/Argentina/Rio_Gallegos"));
+        for bad in ["", "/etc/passwd", "../x", "Asia/..", "Asia//Tokyo", "Asia/", "Asia/Ho Chi Minh"] {
+            assert!(!valid_zone(bad), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn zone_is_linked_into_the_target_only_when_it_exists() {
+        let root = std::env::temp_dir().join(format!("ochna-install-tz-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("usr/share/zoneinfo/Asia")).unwrap();
+        fs::create_dir_all(root.join("etc")).unwrap();
+        fs::write(root.join("usr/share/zoneinfo/Asia/Ho_Chi_Minh"), b"TZif2...").unwrap();
+        fs::write(root.join("usr/share/zoneinfo/zone.tab"), b"# text").unwrap();
+        let link = root.join("etc/localtime");
+        std::os::unix::fs::symlink("../usr/share/zoneinfo/Etc/UTC", &link).unwrap();
+        assert!(!zone_exists(&root, "Asia") && !zone_exists(&root, "zone.tab") && !zone_exists(&root, "Mars/Base"));
+        assert!(set_timezone(&root, "Mars/Base").is_err());
+        assert_eq!(fs::read_link(&link).unwrap().to_str(), Some("../usr/share/zoneinfo/Etc/UTC"));
+        assert!(set_timezone(&root, "Asia/Ho_Chi_Minh").is_ok());
+        assert_eq!(fs::read_link(&link).unwrap().to_str(), Some("../usr/share/zoneinfo/Asia/Ho_Chi_Minh"));
+        // an image that ships no link at all
+        fs::remove_file(&link).unwrap();
+        assert!(set_timezone(&root, "Asia/Ho_Chi_Minh").is_ok() && link.is_symlink());
+        fs::remove_dir_all(&root).unwrap();
     }
 }

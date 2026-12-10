@@ -46,6 +46,7 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Ảnh anh chụp lúc 09:33 giờ máy cho thấy thanh trên của OchnaOS ghi `2:33 AM`, lệch đúng 7 giờ: múi giờ đang là UTC. Màn đăng nhập cũng hiện giờ UTC (clip #80, #81).
 - Chỉnh tay trên máy đã cài: `sudo timedatectl set-timezone Asia/Ho_Chi_Minh` (đã chạy được trên P50).
 - Việc cần quyết khi làm: trình cài `ochna-install` có hỏi múi giờ hay đặt mặc định không (chưa kiểm hiện nó làm gì).
+- 2026-12-11: phần trình cài đã làm (`--timezone` hoặc hỏi lúc cài, để trống giữ UTC), `base/install-test.sh` trên máy ảo 24 PASS (`build/a005-install-test.log`). Chưa phát hành; để trống giữ UTC là giả định, anh đổi được.
 
 ### OCHNA-A006: bỏ hẳn Ubuntu trên P50
 
@@ -57,10 +58,12 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 ### OCHNA-A007: os-release của OchnaOS vẫn ghi Ubuntu
 
 - Loại: lỗi nhỏ. Trạng thái: chờ làm (thấy 2026-12-08, `build/p50-run36-data.txt`: `system: Ubuntu 26.04.1 LTS, kernel 6.18.67-ochna`).
+- 2026-12-11: chưa làm, chờ anh chọn. Đề xuất: chỉ đổi `PRETTY_NAME`, giữ `ID=ubuntu` cho script bên thứ ba, đưa bằng gói mới `ochna-release` dùng `dpkg-divert`.
 
 ### OCHNA-A008: thiết bị ghép qua applet Bluetooth của COSMIC có được đặt trusted không
 
 - Loại: câu hỏi cần kiểm. Trạng thái: chưa kiểm (thấy 2026-12-10: L88 `Trusted: no` trước khi đặt tay).
+- 2026-12-11 đọc mã: applet có đặt `Trusted` sau khi `pair()` hoặc `connect()` thành công (`bluetooth.rs:780`, `:795`); trang Bluetooth của Settings không bao giờ đặt (`subscriptions/bluetooth/src/device.rs:231-260`). L88 được ghép bằng đường nào thì chưa biết.
 
 ### OCHNA-A009: màn hình giật đen một cái khi thức
 

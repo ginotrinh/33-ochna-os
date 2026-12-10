@@ -74,6 +74,12 @@ IMG=/root/$(basename "$RAW")
 [ $? = 2 ] && pass "live system disk refused (exit 2)" || bad "live system disk refused"
 "${SSH[@]}" "printf 'wrong-name\n' | ochna-install --image $IMG --disk /dev/disk/by-id/virtio-ochnatarget --user ochna --hostname ochna-vm" >/dev/null 2>&1
 [ $? = 2 ] && pass "wrong confirmation refused (exit 2)" || bad "wrong confirmation refused"
+# OCHNA-A005: an unknown time zone is refused before anything is written.
+# BUG: the installer had no time zone option and left the installed system on UTC.
+# FIX: this refusal case, a seventh answer for the install, and a check on the installed boot.
+# WHY: the unit tests do not cover the prompt order or the booted system.
+"${SSH[@]}" "printf 'virtio-ochnatarget\ntest-pw-4c\ntest-pw-4c\n' | ochna-install --image $IMG --disk /dev/disk/by-id/virtio-ochnatarget --user ochna --hostname ochna-vm --timezone Mars/Base" > "$VM_DIR/inst-zone.txt" 2>&1
+[ $? = 2 ] && grep -q 'invalid time zone' "$VM_DIR/inst-zone.txt" && pass "unknown time zone refused (exit 2)" || bad "unknown time zone refused"
 check "target untouched after refusals" "! blkid -p /dev/disk/by-id/virtio-ochnatarget"
 "${SSH[@]}" "ochna-install --image $IMG </dev/null" > "$VM_DIR/inst-list.txt" 2>&1
 grep -q "virtio-ochnalive.*REFUSED: in use" "$VM_DIR/inst-list.txt" && pass "disk list marks the live disk in use" || bad "disk list marks the live disk in use"
@@ -82,7 +88,7 @@ grep -q "virtio-ochnatarget.*can be erased" "$VM_DIR/inst-list.txt" && pass "dis
 log "install onto the target disk"
 # OCHNA-I1: run under script(1) as the project rule logs sudo commands: stdin is a terminal, the typescript must not hold the password
 # OCHNA-I1: answers paced like typing; bytes written before a prompt are echoed by the terminal before echo can be turned off
-"${SSH[@]}" "{ sleep 30; for a in virtio-ochnatarget virtio-ochnatarget ochna test-pw-4c test-pw-4c ochna-vm; do printf '%s\n' \"\$a\"; sleep 2; done; } | script -q -e -c 'ochna-install --image $IMG' /root/install.typescript" > "$VM_DIR/inst-run.txt" 2>&1
+"${SSH[@]}" "{ sleep 30; for a in virtio-ochnatarget virtio-ochnatarget ochna test-pw-4c test-pw-4c ochna-vm Asia/Ho_Chi_Minh; do printf '%s\n' \"\$a\"; sleep 2; done; } | script -q -e -c 'ochna-install --image $IMG' /root/install.typescript" > "$VM_DIR/inst-run.txt" 2>&1
 rc=$?
 tail -3 "$VM_DIR/inst-run.txt"
 [ "$rc" = 0 ] && pass "ochna-install exit 0" || bad "ochna-install exit $rc (see $VM_DIR/inst-run.txt)"
@@ -102,6 +108,8 @@ if boot installed "${TGT_DRV[@]}"; then
     check "no ochna.live on the installed system" "! grep -qw ochna.live /proc/cmdline"
     check "no serial console on the installed system" "! grep -q 'console=ttyS' /proc/cmdline /etc/kernel/cmdline"
     check "hostname ochna-vm" "[ \"\$(hostname)\" = ochna-vm ]"
+    # OCHNA-A005: the answer given at install time is the zone of the booted system
+    check "time zone Asia/Ho_Chi_Minh" "[ \"\$(readlink /etc/localtime)\" = ../usr/share/zoneinfo/Asia/Ho_Chi_Minh ] && [ \"\$(date +%z)\" = +0700 ]"
     check "user ochna in group sudo" "id -nG ochna | grep -qw sudo"
     check "root fills the disk (> 35 GB)" "[ \$(df -B1G --output=size / | tail -1) -gt 35 ]"
     check "fstab and ESP entries use the new PARTUUID" "grep -q '$NEW_PU' /etc/fstab && grep -q '$NEW_PU' /boot/efi/loader/entries/*.conf"
