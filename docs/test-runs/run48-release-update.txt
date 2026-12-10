@@ -1,0 +1,49 @@
+RUN 48: update to the released build 33
+=======================================
+Wanted: this machine leaves the local Bluetooth build and
+takes cosmic-applets 33, which holds the same patch.
+About 10 minutes.
+
+The restart ends the Claude session. Do this in the
+evening, not before the 07:00 news has run.
+
+STEP 1 (update)
+---------------
+sudo ochna-update --release cosmic-applets
+sudo ochna-update 2>&1 | tee ~/ochna-run48.txt
+dpkg-query -W cosmic-applets ochna-desktop cosmic-comp | tee -a ~/ochna-run48.txt
+apt-mark showhold
+
+Wanted: "ochna-update: done", cosmic-applets
+1.11.0+ochna33, ochna-desktop 0.1.0+ochna33, and no
+cosmic-applets line from apt-mark.
+Any error: stop, tell Claude.
+
+STEP 2 (restart)
+----------------
+Restart and log in. The Chromium window with Reddit
+should open by itself.
+
+STEP 3 (one sleep)
+------------------
+Connect L88, then:
+
+S=~/Desktop/projects/33-ochna-os/tools/ochna-data/ochna-laptop
+sudo sh $S sleep
+
+Wait 60 seconds without touching L88, then:
+
+bluetoothctl info 41:42:20:89:6C:E9 | grep Connected
+
+Wanted: Connected: yes, panel icon not crossed out.
+
+STEP 4
+------
+Open a Claude session in 0-gaos and say "run 48 xong".
+Add: did Chromium open by itself.
+
+FOR CLAUDE
+----------
+Read ~/ochna-run48.txt and journalctl -b 0: "display
+probing off" before nvidia-suspend, no freeze error, a
+"bluetooth:" reconnect line, no "xrdb not found".
