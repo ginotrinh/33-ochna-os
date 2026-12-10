@@ -20,6 +20,8 @@ power-profiles-daemon
 bluez
 # OCHNA-N2: PipeWire BlueZ plugin; without it wireplumber ignores Bluetooth audio devices
 libspa-0.2-bluetooth
+# OCHNA-G7: the Bluetooth applet toggle runs rfkill to keep the state across reboots
+rfkill
 wireless-regdb
 at-spi2-core
 # OCHNA-N1: script(1) for logged sudo commands on the installed system
