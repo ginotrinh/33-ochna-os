@@ -16,15 +16,21 @@ Wanted: Trusted: yes and Connected: yes.
 
 STEP 3 (one sleep)
 
+systemd-inhibit --list | grep Claude
+
+Wanted: no output. Output means a sleep lock is still held: close that Claude session first.
+
 sudo sh ~/Desktop/projects/33-ochna-os/tools/ochna-data/ochna-laptop sleep
 
 After the wake wait 60 seconds without touching L88 or the menu.
 
 Wanted: the panel icon is not crossed out and the toggle is on.
 
-journalctl -b 0 --user-unit='*' --no-pager | grep "bluetooth:" | tail -20; journalctl -b 0 --no-pager | grep "bluetooth:" | tail -20
+The icon may show off for about 10 seconds right after the wake.
 
-Wanted: "adapter hciN removed" and "reconnecting 41:42:20:89:6C:E9 after resume".
+journalctl -b 0 --no-pager | grep -E "bluetooth:|bluetooth request error" | tail -20
+
+Wanted: "adapter hciN removed". "reconnecting" or "retrying" lines appear only when L88 was not back by itself.
 
 STEP 4
 

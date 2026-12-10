@@ -284,6 +284,6 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - FIX: nghe `AdapterRemoved` của adapter đang dùng, bỏ cả phiên BlueZ (kèm các tác vụ nền), dựng lại, chờ Powered tối đa 10 s, gọi nối thiết bị trusted, thử lại sau 10 và 20 s.
   - WHY dựng lại cả phiên: adapter nằm trong 7 closure của agent và 3 tác vụ nền; một trigger sửa cả icon lẫn việc nối lại, không cần nghe `PrepareForSleep`.
   - Giới hạn: thiết bị trusted mà người dùng ngắt tay trước khi ngủ cũng được gọi nối lại; adapter bị gỡ được xử lý chậm tối đa khoảng 10 s.
-  - Kiểm: `tools/ochna-build/bt-applet-test.sh` (BlueZ giả, weston headless): applet 32 FAIL, bản 32.1 PASS. Chưa thử trên P50 (`docs/test-runs/run46-bt-applet.txt`). Việc L88 tự nối lại trên máy thật vẫn là giả thuyết.
+  - Kiểm: `tools/ochna-build/bt-applet-test.sh` (BlueZ giả, weston headless): adapter quay lại tên `hci1` và `hci0`, hai lần gọi đầu bị từ chối: applet 32 gọi 0 lần ở cả hai (FAIL), bản 32.1 gọi 3 lần, lần cuối sau 10 s (PASS). Giả lập `apt-get -s install` gói và `rfkill`: 1 nâng cấp, 1 cài mới, 0 gỡ; Depends và danh sách file khớp bản 32. Chưa thử trên P50 (`docs/test-runs/run46-bt-applet.txt`). Việc L88 tự nối lại trên máy thật vẫn là giả thuyết.
   - `rfkill` vào `desktop/packages.txt`: từ nay tắt Bluetooth bằng toggle sẽ soft-block, giữ qua reboot. Image mới với gói này chưa dựng.
   - `.claude/linewrap-scope.txt`: miễn kiểm ngắt dòng cho `desktop/packages.txt`.

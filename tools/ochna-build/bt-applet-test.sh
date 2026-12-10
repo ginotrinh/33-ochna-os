@@ -3,7 +3,8 @@
 # bt-fake-bluez.py on a private bus with a headless compositor; the real Bluetooth and desktop are not touched.
 # Usage (inside the build rootfs, see chroot-run.sh): sh /w/tools/ochna-build/bt-applet-test.sh <cosmic-applets binary>
 # Needs: dbus-daemon python3-dbus python3-gi weston
-# Exit 0: the applet read the new adapter and asked to connect the headset again; 1: it did not; 2: setup failed.
+# BT_NEW_NAME=hci0|hci1 picks the name the adapter comes back under (default hci1).
+# Exit 0: after the re-add the applet connected and tried again at least 9 s later; 1: it did not; 2: setup failed.
 set -eu
 BIN=$(readlink -f "$1")
 T=$(mktemp -d)
@@ -35,9 +36,10 @@ grep -i -E "bluetooth|panic" "$T/applet.log" | tail -n 20 || true
 kill -0 "$APPLET" 2>/dev/null || { echo "applet exited"; tail -n 20 "$T/applet.log"; exit 2; }
 grep -q "agent registered" "$T/fake.log" || { echo "applet never reached the fake BlueZ"; tail -n 20 "$T/applet.log"; exit 2; }
 
-if grep -q "read Powered /org/bluez/hci1" "$T/fake.log" && grep -q "CONNECT /org/bluez/hci1" "$T/fake.log"; then
-    echo "PASS reads hci1 and connects $(grep -c 'CONNECT /org/bluez/hci1' "$T/fake.log") time(s)"
-else
-    echo "FAIL stays on the removed adapter or never connects"
-    exit 1
-fi
+# connects counted after the re-add marker, so the result does not depend on the adapter name
+awk '/--- add / { on = 1 }
+     on && $2 == "CONNECT" { n++; if (!first) first = $1; last = $1 }
+     END {
+         if (n && last - first >= 9) { printf "PASS %d connects after the re-add, last %.1f s after the first\n", n, last - first }
+         else { printf "FAIL %d connects after the re-add, no delayed retry\n", n; exit 1 }
+     }' "$T/fake.log"

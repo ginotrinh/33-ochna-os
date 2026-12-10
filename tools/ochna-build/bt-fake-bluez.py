@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# OCHNA-G7: minimal stand-in for BlueZ on a private bus; replays a resume (hci0 removed, hci1 added)
+# OCHNA-G7: minimal stand-in for BlueZ on a private bus; replays a resume (hci0 removed, an adapter added)
 # with one paired and trusted headset, and prints every call the Bluetooth applet makes.
+import os
 import time
 
 import dbus
@@ -141,13 +142,15 @@ def main():
         GLib.timeout_add_seconds(2, wake)
 
     def wake():
-        log("--- add hci1 (unpowered)")
-        new = Adapter(bus, root, "hci1", False)
-        # the first page is refused so that the retry path runs too
-        Device(bus, root, new, False, 1)
+        # BT_NEW_NAME=hci0 replays a resume where the adapter keeps its name
+        name = os.environ.get("BT_NEW_NAME", "hci1")
+        log(f"--- add {name} (unpowered)")
+        new = Adapter(bus, root, name, False)
+        # two pages are refused (the immediate attempts), so only a delayed retry can connect
+        Device(bus, root, new, False, 2)
 
         def power():
-            log("--- hci1 powered")
+            log(f"--- {name} powered")
             new.put("Powered", dbus.Boolean(True))
 
         GLib.timeout_add_seconds(1, power)
