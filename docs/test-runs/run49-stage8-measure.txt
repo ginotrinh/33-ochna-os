@@ -1,0 +1,27 @@
+RUN 49: measurements before the stage 8 backup
+==============================================
+Reads only. About 5 minutes. No restart.
+
+STEP 1
+------
+Plug in the external 512 GB drive.
+
+STEP 2
+------
+sudo apt-get install -y smartmontools
+
+STEP 3
+------
+cd ~/Desktop/projects/33-ochna-os
+script -q -e -c "sudo sh docs/test-runs/run49-stage8-measure.sh" ~/ochna-run49.txt
+
+STEP 4
+------
+Open a Claude session in 0-gaos and say "run 49 xong".
+
+FOR CLAUDE
+----------
+Read ~/ochna-run49.txt: free space on DEVOPS, SMART health
+of every drive, filesystem of the external drive, content of
+p1 to p3 for criterion 2. ~/nvme0n1.sfdisk must exist.
+The log can hold private names: never commit it.

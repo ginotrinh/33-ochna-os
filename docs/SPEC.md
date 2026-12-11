@@ -414,7 +414,7 @@ Cái gì: OchnaOS chạy từ ổ NVMe, đúng chỗ ba phân vùng hệ thống
 
 Vì sao: đưa hệ đang dùng lên ổ nhanh hơn mà vẫn còn đường lui. Câu "Ubuntu giữ nguyên làm chỗ cứu hộ" của giai đoạn 7 hết hiệu lực khi giai đoạn này đạt.
 
-Điều kiện trước: không có. Tiêu chí 7 của giai đoạn 7 (7 ngày dùng liền) tính tiếp trên hệ mới.
+Điều kiện trước: không có. Tiêu chí 7 của giai đoạn 7 (7 ngày dùng liền) đếm tiếp hay đếm lại trên hệ mới: anh chốt trước cổng xoá.
 
 Ràng buộc đã đo: `p1` tới `p3` liền nhau, đứng ngay trước `p4`, tổng 122.1 GiB. `ochna-install` chỉ cài lên nguyên một ổ, từ chối ổ có phân vùng đang mount và đòi đúng 2 phân vùng sau khi ghi. Dữ liệu `p4` khi chưa dọn không vừa chỗ trống của ổ SATA SSD.
 

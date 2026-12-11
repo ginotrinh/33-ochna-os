@@ -133,3 +133,15 @@ Dựa trên: `docs/SPEC.md`, duyệt giai đoạn 2, 2026-11-28.
 5. Đối chiếu SPEC.
 
 6. Tối dần khi thoát (tiêu chí 10): cosmic-comp bắt SIGTERM, SIGHUP bằng `sigaction` và self-pipe, phủ lớp đen 400 ms rồi dừng ở 450 ms; cosmic-session dừng compositor trước khi thoát phiên (`desktop/patches/cosmic-session/0002`). Thử trong QEMU bằng `desktop/anim-test.sh` (Log Out), trên P50 cả Log Out, Restart, Power Off.
+
+## Giai đoạn 8 (dựa trên SPEC duyệt 2026-12-11)
+
+1. Đo trước khi sao lưu: `docs/test-runs/run49-stage8-measure.txt`.
+2. `tools/ochna-install`: chế độ thay phân vùng riêng, chế độ cả ổ không đổi. Đầu vào khai báo id ổ và sector đầu, số sector, PARTUUID của phân vùng dữ liệu; so với bảng thật. Quyết định nhận hay từ chối là hàm thuần có unit test cho mọi ca của tiêu chí 4.
+3. Không ghi vào thiết bị cả ổ: sửa bảng bằng `sfdisk` (bỏ ba phân vùng, thêm ESP và root nằm trước phân vùng dữ liệu), rồi ghi nội dung từng phân vùng của image vào thiết bị phân vùng. Kiểm root kết thúc trước sector đầu của phân vùng dữ liệu trước khi nới filesystem; sau khi cài đúng ba phân vùng.
+4. Thử máy ảo: ổ mô phỏng bố cục P50, không khe hở, phân vùng dữ liệu đầy dữ liệu ngẫu nhiên tới sector đầu và cuối; so SHA-256 cả phân vùng. Bài thử phải FAIL với trình cài hiện tại. Mỗi ca từ chối: SHA-256 cả ổ không đổi.
+5. Build trong chroot (`tools/ochna-build/chroot-run.sh`); chạy lại `base/install-test.sh`.
+6. `ochna-boot`: không thêm dòng Ubuntu khi không có loader.
+7. Danh sách cấu hình mang sang (HANDOFF mục 25); chọn công cụ mã hoá; script sao lưu và kiểm SHA-256.
+8. Image cài là bản mới nhất của CI, không dùng `out/` cũ.
+9. Run sheet đêm cài làm theo được không cần Claude, mọi thứ cần dùng chép sẵn sang SSD SATA; dừng ở cổng xoá.

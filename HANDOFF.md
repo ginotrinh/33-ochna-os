@@ -4,7 +4,7 @@
 
 23. ✅ **XONG 2026-12-10 (phiên 33-ochna-os):** anh duyệt 4 đề xuất và mốc 7 ngày ngày 2026-12-10; docs/SPEC.md có dòng Duyệt của giai đoạn 7, CLAUDE.md luật 12 đã thay ~~**Audit lại OchnaOS và chốt SPEC một lần, rồi mới làm tiếp**~~ — anh quyết 2026-12-10 sau khi nghe nhận xét thứ tự ưu tiên lệch: giai đoạn 6 làm chuyển cảnh 3D và kính Liquid Glass trước khi các chức năng máy hằng ngày (ngủ, gập nắp, dịch vụ) chắc chạy, nên giai đoạn 7 đáng ra đến sớm hơn. Việc: đọc lại mọi giai đoạn trong `docs/SPEC.md`, xếp lại theo "máy hằng ngày chạy ổn trước, đồ chơi sau", chốt SPEC một lần (kèm dòng `Duyệt:` theo luật SPEC), rồi mới tiếp tục các việc ở mục 22. Anh chưa nói lúc nào làm; chờ anh gọi. Việc chuyển cảnh và kính còn lại (giai đoạn 6 vòng 4, backlog 17, 19) giữ nguyên, chưa làm.
     - 2026-12-10 audit xong, đề xuất ở `logs/notes.2026.12.md` (mục "Audit và đề xuất xếp lại"), đã duyệt và áp dụng.
-22. ⏳ **Bàn giao phiên 2026-12-08: giai đoạn 7 (dùng OchnaOS hằng ngày), đọc mục này trước** — anh đang chuyển sang dùng OchnaOS; marker việc `OCHNA-G7` còn mở.
+22. ⏳ **Bàn giao phiên 2026-12-08: giai đoạn 7 (dùng OchnaOS hằng ngày), đọc mục này trước** — anh đang chuyển sang dùng OchnaOS; còn tiêu chí 7, marker việc đang mở là `OCHNA-G8` (mục 26).
     - **Việc tự làm ngày 2026-12-11 (anh đi làm, tối xem lại):**
         - **Dành cho anh tối nay:** ~~cập nhật P50 theo run sheet~~ (xong, run 48); ~~duyệt nháp SPEC giai đoạn 8~~ (duyệt 2026-12-11, `docs/SPEC.md`; 10 quyết định đã chốt cùng ngày, ghi ở đoạn "Quyết định" của giai đoạn 8); nháp ở `logs/subagents/2026.12/20261211-b-stage8-spec-draft.md` (10 quyết định kèm đề xuất; `/home` dùng 588 GiB, không vừa ổ SATA còn trống 418 GiB; chỗ trống HDD chưa đo được); chọn cách đổi tên trong `os-release` (`OCHNA-A007`); hai báo cáo trong `logs/subagents/` CHƯA commit vì repo công khai và có kích thước thư mục trong `/home`; quyết `OCHNA-A010` (âm thanh không tự sang tai nghe), gói kernel cũ, mục Windows còn sót, cú giật khi thức, mất đầu câu trên loa Bluetooth.
         - ✅ Phát hành 2026-12-11: `desktop` run 48621654472 (26/26 job, số 33), `bt-applet-test.sh` PASS trên deb của CI, `apt` run 48627578589 đạt; kho thật có `cosmic-applets 1.11.0+ochna33`, `cosmic-comp 0.1+ochna33`, `ochna-desktop 0.1.0+ochna33`. P50 đã cập nhật tối 2026-12-11 (run 48).
@@ -289,6 +289,9 @@
     - **Chưa rà:** file trong `/usr/local/bin` (`ochna-anim-summary`, `ochna-replay`) thuộc gói nào hay chép tay; dữ liệu trong `~/vms` và `~/ochna-buildroot` (dựng lại được, chưa quyết có mang theo).
 
 26. ⏳ **Giai đoạn 8: chuyển sang NVMe ngay (anh, 2026-12-11), việc phải làm rõ trước đêm cài** — không chờ giai đoạn 7; xong chuyển mới làm các việc treo (`os-release`, âm thanh sang tai nghe, gói kernel cũ, giật khi thức, loa mất đầu câu).
+    - **Kế hoạch:** `docs/PLAN.md` mục Giai đoạn 8; bước kế của agent là bước 2 tới 4 (trình cài và bài thử máy ảo), chưa viết mã.
+    - **Anh chạy:** `docs/test-runs/run49-stage8-measure.txt` (HDD, SMART bốn ổ, ổ rời, nội dung `p1` tới `p3`, lưu bảng phân vùng NVMe `sfdisk -d` sang SSD SATA).
+    - **Anh chốt trước cổng xoá:** 7 ngày của giai đoạn 7 đếm tiếp hay đếm lại trên hệ mới.
     - **Mã hoá bản trên ổ rời:** OchnaOS có `openssl`, chưa có `gpg` hay `age`; chọn công cụ (gói mới thì anh duyệt) và chỗ giữ mật khẩu ngoài laptop.
     - **Ổ rời:** kiểm định dạng filesystem có chứa được một file lớn không.
     - **HDD:** chưa đo chỗ trống; `sudo mount -o ro /dev/sda1 /mnt && df -h /mnt && sudo umount /mnt`.

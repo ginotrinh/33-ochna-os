@@ -291,3 +291,4 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
 ## 2026-12-11 run 47
 
 Đạt: 4 ngủ bằng lệnh, 2 gập nắp, Wi-Fi và L88 nối lại mọi lần; `--keep` giữ được `ochna-desktop +ochna0` qua một lượt `ochna-update`. Log: `build/p50-run47-*`.
+- 2026-12-11 `docs/PLAN.md` giai đoạn 8 (`OCHNA-G8`): tiền lệ nội bộ `32-ochna-os/p50/partition-layout.md` chia tay bằng `sfdisk` cho trình cài Pop; lấy cỡ ổ ảo `953869M` cho bài thử, không lấy mã. Không ghi cả ổ vì đoạn nới root của chế độ cả ổ (`sfdisk -N 2 ", +"`) sẽ đè phân vùng dữ liệu. Danh sách giữ lại đếm ngày 2026-12-11: khoảng 3.4 GiB, chưa gồm `*.out`.
