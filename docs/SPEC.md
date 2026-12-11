@@ -402,6 +402,8 @@ Duyệt: giai đoạn 8, 2026-12-08.
 
 Duyệt: giai đoạn 8 sửa: 5 tiêu chí phác thảo thành 8 tiêu chí dưới đây, thêm cổng riêng trước khi xoá, 2026-12-11.
 
+Quyết định (anh, 2026-12-11): bản sao lưu của tiêu chí 1 bỏ qua năm chỗ trong `/home` của Ubuntu: `vm/popos-p50`, `vms`, `.cache`, thùng rác, `33-ochna-os/build`; trong các chỗ đó vẫn giữ log, ảnh chụp và file bằng chứng. Bỏ qua khỏi bản sao không phải là xoá khỏi `p4`.
+
 Cái gì: OchnaOS chạy từ ổ NVMe, đúng chỗ ba phân vùng hệ thống của Ubuntu (`p1`, `p2`, `p3`); phân vùng dữ liệu `p4` (`/home`) giữ nguyên; bản OchnaOS trên ổ SATA SSD thành đường cứu hộ.
 
 Vì sao: đưa hệ đang dùng lên ổ nhanh hơn mà vẫn còn đường lui. Câu "Ubuntu giữ nguyên làm chỗ cứu hộ" của giai đoạn 7 hết hiệu lực khi giai đoạn này đạt.
