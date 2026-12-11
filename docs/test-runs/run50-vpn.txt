@@ -1,0 +1,37 @@
+RUN 50: VPN on OchnaOS
+======================
+About 5 minutes plus one VPN test. No restart.
+
+STEP 1
+------
+cd ~/Desktop/projects/33-ochna-os
+script -q -e -c "sudo sh docs/test-runs/run50-vpn.sh" ~/ochna-run50.txt
+
+Any error: stop, tell Claude.
+
+STEP 2 (FortiClient)
+--------------------
+Open FortiClient. Settings, unlock, Restore: pick the .conf
+file in the VPN folder under ~/Documents. In the connection,
+Import Certificate: pick the .p12 file whose name ends in
+macos-cert.p12.
+
+STEP 3
+------
+Note the Claude session may lose network while the VPN is up.
+Connect, wait 30 seconds, then:
+
+getent hosts api.anthropic.com
+ip -6 route show default
+
+Wanted: both print a line. Then disconnect.
+
+STEP 4
+------
+Say "run 50 xong" and whether the VPN connected.
+
+FOR CLAUDE
+----------
+Read ~/ochna-run50.txt and
+journalctl -u vpn-drop-lan-overlap -n 20.
+Details: 0-gaos wiki, FortiClient pages.

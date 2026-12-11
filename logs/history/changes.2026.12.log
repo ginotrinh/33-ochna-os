@@ -24,3 +24,4 @@
 2026-12-11 20:25:57 | docs/SPEC.md | giai đoạn 8: anh bỏ điều kiện chờ giai đoạn 7 và duyệt danh sách file giữ lại
 2026-12-11 20:30:41 | docs/SPEC.md | giai đoạn 8: câu về tiêu chí 7 giai đoạn 7 là agent tự thêm, đổi thành chờ anh chốt; thêm PLAN và run 49
 2026-12-11 20:36:58 | docs/SPEC.md | giai đoạn 8: anh chốt 7 ngày dùng liền đếm lại trên bản NVMe; thêm run 49b vì run 49 không đọc được SMART ổ SATA
+2026-12-11 20:40:59 | docs/SPEC.md | giai đoạn 8: ổ rời là GDATA 1.5 TB; anh quyết dịch vụ Ubuntu bỏ hay chuyển; thêm run 50 cho VPN
