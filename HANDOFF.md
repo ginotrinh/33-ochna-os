@@ -294,6 +294,8 @@
     - **Run 49b đạt (20:38):** HDD và SSD SATA SMART PASSED, 0 sector cấp lại, 0 sector chờ; HDD là loại SMR nên ghi dài chậm dần; ổ rời `GDATA` trống 211 GB trên 1.4 TB.
     - **Dịch vụ (anh quyết 2026-12-11):** `docs/SPEC.md` đoạn "Quyết định" của giai đoạn 8.
     - **Anh chạy:** `docs/test-runs/run50-vpn.txt` (cài FortiClient, chứng chỉ CA, OpenVPN, `vpn-drop-lan-overlap` trên OchnaOS). Chứng chỉ cá nhân và file cấu hình VPN đã chép vào `~/Documents` trên SSD SATA; không đưa vào git. Sau run 50, mang cả sang bản NVMe (thêm vào mục 25).
+    - **FortiClient trên OchnaOS:** gói không kéo `pkexec`, thiếu nó thì nút mở khoá không phản ứng (cài `pkexec`, chờ anh xác nhận). Image desktop chưa có `pkexec`: quyết có đưa vào `ochna-desktop` không.
+    - **Sang bản NVMe làm lại FortiClient:** cài gói và `pkexec`, chép chứng chỉ CA từ `~/ochna-vpn-carry/ca` của SSD SATA, cài `vpn-drop-lan-overlap` từ gaos, rồi anh Restore cấu hình và import chứng chỉ cá nhân. `run50-vpn.sh` đọc `p2` của Ubuntu nên không chạy lại được sau khi xoá.
     - **Chưa xem:** `/var` trên `p2` (23 GB) gồm những gì, `/root/.ssh` của Ubuntu.
     - **Mã hoá bản trên ổ rời:** OchnaOS có `openssl`, chưa có `gpg` hay `age`; chọn công cụ (gói mới thì anh duyệt) và chỗ giữ mật khẩu ngoài laptop.
     - **Ổ rời:** kiểm định dạng filesystem có chứa được một file lớn không.

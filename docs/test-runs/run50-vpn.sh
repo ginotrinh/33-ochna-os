@@ -11,7 +11,8 @@ VPN=$H/Desktop/projects/0-gaos/environments/ubuntu-p50/vpn-wah
 CARRY=$H/ochna-vpn-carry
 
 echo "=== FortiClient VPN-only"
-apt-get install -y "$DEB"
+# OCHNA-G8: the deb does not depend on pkexec, and without it the GUI unlock button does nothing
+apt-get install -y "$DEB" pkexec
 
 M=$(mktemp -d)
 mount -o ro,noload /dev/nvme0n1p2 "$M"
