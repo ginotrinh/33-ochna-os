@@ -400,19 +400,26 @@ Ngoài phạm vi: chỉnh giao diện desktop (giai đoạn 6 vòng 4, làm sau 
 
 Duyệt: giai đoạn 8, 2026-12-08.
 
-Cái gì: OchnaOS chạy từ ổ NVMe, đúng chỗ các phân vùng hệ thống của Ubuntu; phân vùng dữ liệu `/home` giữ nguyên; bản OchnaOS trên ổ SATA thành đường cứu hộ.
+Duyệt: giai đoạn 8 sửa: 5 tiêu chí phác thảo thành 8 tiêu chí dưới đây, thêm cổng riêng trước khi xoá, 2026-12-11.
 
-Vì sao: anh chọn hướng này ngày 2026-12-08 (đưa lên ổ nhanh hơn mà vẫn có đường lui). Nó thay câu "Ubuntu giữ nguyên làm chỗ cứu hộ" của giai đoạn 7 sau khi giai đoạn 7 đạt.
+Cái gì: OchnaOS chạy từ ổ NVMe, đúng chỗ ba phân vùng hệ thống của Ubuntu (`p1`, `p2`, `p3`); phân vùng dữ liệu `p4` (`/home`) giữ nguyên; bản OchnaOS trên ổ SATA SSD thành đường cứu hộ.
+
+Vì sao: đưa hệ đang dùng lên ổ nhanh hơn mà vẫn còn đường lui. Câu "Ubuntu giữ nguyên làm chỗ cứu hộ" của giai đoạn 7 hết hiệu lực khi giai đoạn này đạt.
 
 Điều kiện trước: giai đoạn 7 đạt.
 
-Ràng buộc đã đo: chỗ trống lấy được khi bỏ Ubuntu là ba phân vùng đứng trước `/home` (1 GB, 111.8 GB, 9.3 GB), khoảng 122 GB; `ochna-install` hiện chỉ cài lên nguyên một ổ và xoá sạch ổ đó.
+Ràng buộc đã đo: `p1` tới `p3` liền nhau, đứng ngay trước `p4`, tổng 122.1 GiB. `ochna-install` chỉ cài lên nguyên một ổ, từ chối ổ có phân vùng đang mount và đòi đúng 2 phân vùng sau khi ghi. Dữ liệu `p4` khi chưa dọn không vừa chỗ trống của ổ SATA SSD.
 
-Done when (phác thảo):
-- [ ] 1. Có bản sao lưu dữ liệu `/home` trên một ổ khác và đã đọc lại kiểm đúng, trước khi đụng vào ổ NVMe.
-- [ ] 2. Trình cài cài được vào chỗ các phân vùng của Ubuntu mà không đụng phân vùng dữ liệu: nói rõ phân vùng nào sẽ bị xoá, hỏi xác nhận, từ chối khi bố cục đĩa không đúng như đã khai. Thử ở máy ảo với đĩa mô phỏng bố cục P50, dữ liệu còn nguyên từng byte.
-- [ ] 3. P50 boot OchnaOS từ NVMe, thấy dữ liệu, các tiêu chí giai đoạn 7 vẫn đạt.
-- [ ] 4. Bản OchnaOS trên ổ SATA vẫn boot được và có hướng dẫn ngắn để cứu bản trên NVMe.
-- [ ] 5. Menu boot không còn mục trỏ tới Ubuntu.
+Done when:
+- [ ] 1. Sao lưu: dữ liệu `p4`, trừ đúng danh sách bỏ qua anh đã duyệt, có bản sao trên ổ HDD `DEVOPS`, giữ được chủ sở hữu, quyền, symlink, hardlink và xattr. Đọc lại bản sao và so với nguồn: 0 khác biệt, lệnh thoát 0. Cách xử lý dữ liệu đổi sau khi sao lưu (đóng băng `p4` hay chép bù) anh chọn trước khi sao lưu.
+- [ ] 2. Kiểm kê trước khi xoá: (a) những gì nằm ngoài `/home` trên `p1` tới `p3` (cấu hình trong `/etc`, dữ liệu dịch vụ trong `/var`, `/usr/local`, `/opt`, `/root`); (b) mọi dịch vụ chỉ chạy trên Ubuntu, kể cả user service, gồm `sni-split-proxy`, Tailscale, SSH. Mỗi mục có quyết định giữ, chuyển hay bỏ của anh; mục giữ đã chép ra ngoài ba phân vùng này, dịch vụ chuyển đã chạy trên OchnaOS.
+- [ ] 3. Cấu hình của OchnaOS trên ổ SATA cần mang sang (gói cài tay, thư mục nhà, khoá SSH, đăng nhập `gh` và Claude, Wi-Fi, ghép Bluetooth, driver NVIDIA, bộ gõ, mount dữ liệu) có danh sách, mỗi mục ghi cách đưa sang và cách kiểm.
+- [ ] 4. Trình cài, thử ở máy ảo có đĩa mô phỏng bố cục P50: nói rõ phân vùng nào sẽ bị xoá và hỏi xác nhận; từ chối và không ghi gì khi sai ổ, khi vị trí hoặc PARTUUID của phân vùng dữ liệu khác khai báo, khi có phân vùng lạ trong vùng sẽ xoá, hoặc khi có phân vùng của ổ đích đang mount. Sau khi cài: sector đầu, kích thước, PARTUUID, UUID và SHA-256 của toàn bộ phân vùng dữ liệu giống hệt trước khi cài; máy ảo boot được hệ mới.
+- [ ] 5. P50 sau khi cài: phân vùng dữ liệu vẫn có sector đầu `256110592`, `1697411072` sector, PARTUUID `2b8676b8-e54c-4f80-b7e0-22ce05909975`, UUID `ba1631bb-1e37-495a-ac93-a22499dff8f6`; `e2fsck -fn` trên nó cho cùng mã thoát và cùng loại lỗi như lượt chạy ngay trước khi cài; bảng phân vùng và ID của ổ SATA SSD và HDD không đổi.
+- [ ] 6. P50 boot OchnaOS từ NVMe (`/` nằm trên `nvme0n1`) không cần chọn ở menu F12, thấy dữ liệu; tiêu chí 2, 3, 4, 5, 6, 8 của giai đoạn 7 kiểm lại và đạt (phần "SSH, Tailscale, `sni-split-proxy` tắt" của tiêu chí 4 theo quyết định ở tiêu chí 2); tiêu chí 1 kiểm lại trừ vế "Ubuntu vẫn dùng được bản đó"; tiêu chí 7 (7 ngày) không làm lại; danh sách ở tiêu chí 3 đủ.
+- [ ] 7. Bản OchnaOS trên ổ SATA vẫn boot được từ menu F12, đọc được root của bản NVMe ở chế độ chỉ đọc, và có hướng dẫn cứu hộ ngắn đã thử đúng theo từng dòng.
+- [ ] 8. Không còn mục trỏ tới Ubuntu: firmware không còn mục `Ubuntu` hay mục nào trỏ tới PARTUUID `42fb0255-a9bb-464c-95ef-9e6a966594a9`; menu `ochna-boot` trên cả hai bản OchnaOS không còn dòng Ubuntu.
 
-Ngoài phạm vi: gộp phần trống vào phân vùng dữ liệu; dùng `/home` của Ubuntu làm thư mục nhà của OchnaOS (quyết riêng khi tới).
+Ngoài phạm vi: di chuyển, co giãn hay format `p4`; format ổ HDD; dùng `/home` của Ubuntu làm thư mục nhà của OchnaOS; mã hoá đĩa; chỉnh giao diện desktop; tự động dọn dữ liệu (xoá gì là anh tự quyết và tự làm).
+
+Cổng riêng: xoá `p1` tới `p3` không lấy lại được, anh duyệt riêng ngay trước khi chạy, sau khi tiêu chí 1 tới 4 đạt.
