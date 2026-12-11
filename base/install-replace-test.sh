@@ -57,8 +57,8 @@ truncate -s $(( (P4 + P4_SECTORS + 2048) * 512 )) "$DISK"
 printf 'label: gpt\nstart=%s, size=%s, type=U, uuid=%s\nstart=%s, size=%s, type=%s, uuid=%s\nstart=%s, size=%s, type=S, uuid=%s\nstart=%s, size=%s, type=%s, uuid=%s\n' \
     $P1 $((P2 - P1)) $U1 $P2 $((P3 - P2)) $LINUX $U2 $P3 $((P4 - P3)) $U3 $P4 $P4_SECTORS $LINUX $U4 | sfdisk -q "$DISK" || die "mock table failed" 2
 # data partition: ext4 holding random bytes, random boot block (first KiB) and random last MiB outside the filesystem
-mkdir -p "$VM_DIR/rep-data"
-head -c 200M /dev/urandom > "$VM_DIR/rep-data/random.bin"
+mkdir -p "$VM_DIR/rep-data/gino/projects"
+head -c 850M /dev/urandom > "$VM_DIR/rep-data/gino/projects/random.bin"
 truncate -s $((DATA_MIB - 1))M "$VM_DIR/rep-fs.img"
 mkfs.ext4 -q -F -U $DATA_FS_UUID -d "$VM_DIR/rep-data" "$VM_DIR/rep-fs.img" || die "mkfs failed" 2
 dd if="$VM_DIR/rep-fs.img" of="$DISK" bs=1M seek=$((P4 / 2048)) conv=notrunc,sparse status=none
@@ -71,9 +71,8 @@ printf 'label: gpt\nstart=2048, size=2048, type=%s\n' $LINUX | sfdisk -q "$OTHER
 
 data_sha() { dd if="$DISK" bs=1M skip=$((P4 / 2048)) count=$DATA_MIB status=none | sha256sum | cut -d' ' -f1; }
 data_line() { sfdisk --dump "$DISK" 2>/dev/null | grep -i "uuid=$U4" | sed 's/.* : //'; }
-SHA_BEFORE="$(data_sha)"
 LINE_BEFORE="$(data_line)"
-log "data partition before: $SHA_BEFORE  $LINE_BEFORE"
+log "data partition entry: $LINE_BEFORE"
 
 stop_vm() { [ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; sleep 2; rm -f "$PID"; }
 boot() {
@@ -146,6 +145,17 @@ else
     ARGS=""
 fi
 
+# the P50 mounts the data partition from fstab (tools/ochna-data): mount it that way, then unmount before installing
+"${SSH[@]}" "mkdir -p /mnt/ubuntu-home /srv/projects && printf '%s\n' \
+    'UUID=$DATA_FS_UUID /mnt/ubuntu-home ext4 noatime,nofail,x-systemd.device-timeout=30s 0 0 # ochna-data' \
+    '/mnt/ubuntu-home/gino/projects /srv/projects none bind,nofail,x-systemd.requires-mounts-for=/mnt/ubuntu-home 0 0 # ochna-data' >> /etc/fstab \
+    && systemctl daemon-reload && mount /mnt/ubuntu-home && mount /srv/projects" || bad "mounting the data partition from fstab"
+check "data partition mounted from fstab, as on the P50" "mountpoint -q /mnt/ubuntu-home && mountpoint -q /srv/projects"
+"${SSH[@]}" "umount /srv/projects /mnt/ubuntu-home && sync" || bad "unmounting the data partition"
+# baseline after the read-write mount, which changes the superblock
+SHA_BEFORE="$("${SSH[@]}" "sha256sum $T-part4 | cut -d' ' -f1")"
+log "data partition before the install: $SHA_BEFORE"
+
 log "install ($MODE)"
 "${SSH[@]}" "printf 'virtio-ochnatarget\ntest-pw-g8\ntest-pw-g8\n' | $BASE --disk $T $ARGS" > "$VM_DIR/rep-run.txt" 2>&1
 rc=$?
@@ -154,7 +164,9 @@ same "ochna-install exit" 0 $rc
 if [ "$MODE" = replace ]; then
     for u in $U1 $U2 $U3; do grep -q "PARTUUID $u" "$VM_DIR/rep-run.txt" && pass "erase list names $u" || bad "erase list names $u"; done
 fi
-NEW_PU="$(sed -n 's/.*root PARTUUID \([0-9a-f-]*\).*/\1/p' "$VM_DIR/rep-run.txt")"
+NEW_PU="$(sed -n 's/^OchnaOS installed.*root PARTUUID \([0-9a-f-]*\).*/\1/p' "$VM_DIR/rep-run.txt")"
+"${SSH[@]}" "udevadm settle; sleep 10"
+check "systemd did not mount the target again" "! findmnt -rn -o SOURCE | grep -q '^/dev/vdb'"
 poweroff_vm
 
 # criterion 4: the data partition is byte for byte what it was, checked on the host with the VM off

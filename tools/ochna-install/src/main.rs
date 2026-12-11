@@ -386,6 +386,8 @@ fn write_replace(img: &Path, disk: &str, r: &Replace) -> Result<Written, Fail> {
     if !c.wait().map(|s| s.success()).unwrap_or(false) {
         return Err(Fail::Install("sfdisk could not write the new table".into()));
     }
+    // OCHNA-G8: after this point a rerun must name these two in --erase, the old PARTUUIDs are gone
+    println!("new ESP PARTUUID {new_esp}, new root PARTUUID {new_root} (a rerun must --erase these two)");
     run("blockdev", &["--rereadpt", disk], &[])?;
     run("udevadm", &["settle"], &[])?;
 
@@ -396,8 +398,11 @@ fn write_replace(img: &Path, disk: &str, r: &Replace) -> Result<Written, Fail> {
         return Err(Fail::Install(format!("unexpected table on {disk} after writing it")));
     }
     let (esp, root) = (replace::node(disk, p.esp_slot), replace::node(disk, p.root_slot));
-    for (node, want) in [(&esp, (p.esp_start, p.esp_sectors)), (&root, (p.root_start, p.root_sectors)), (&p.keep.node, (p.keep.start, p.keep.size))] {
-        if kernel_view(node) != Some(want) || want.0 + want.1 > p.keep.start + p.keep.size {
+    // OCHNA-G8: ESP and root must end at or before the data partition; the data partition must not move
+    let data_end = p.keep.start + p.keep.size;
+    for (node, want, limit) in [(&esp, (p.esp_start, p.esp_sectors), p.keep.start), (&root, (p.root_start, p.root_sectors), p.keep.start),
+        (&p.keep.node, (p.keep.start, p.keep.size), data_end)] {
+        if kernel_view(node) != Some(want) || want.0 + want.1 > limit {
             return Err(Fail::Install(format!("{node}: kernel sees {:?}, expected {want:?}", kernel_view(node))));
         }
     }

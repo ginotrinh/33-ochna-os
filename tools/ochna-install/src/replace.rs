@@ -167,18 +167,18 @@ pub fn script(t: &Table, p: &Plan, disk: &str, esp: &Part, root: &Part, esp_uuid
 mod tests {
     use super::*;
 
-    // P50 NVMe: three system partitions without gaps in front of the data partition.
+    // P50 NVMe as dumped on 2026-12-11: three system partitions without gaps in front of the data partition.
     const DUMP: &str = r#"label: gpt
-label-id: 11111111-0000-0000-0000-000000000000
+label-id: FEFB1F10-ACBE-47C7-9DE6-960FE7415EDF
 device: /dev/nvme0n1
 unit: sectors
-first-lba: 34
+first-lba: 2048
 last-lba: 1953525134
 sector-size: 512
 
-/dev/nvme0n1p1 : start=        2048, size=     2201600, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, uuid=AAAA0001-0000-0000-0000-000000000000, name="EFI System Partition"
-/dev/nvme0n1p2 : start=     2203648, size=   245716992, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=AAAA0002-0000-0000-0000-000000000000
-/dev/nvme0n1p3 : start=   247920640, size=     8189952, type=0657FD6D-A4AB-43C4-84E5-0933C84B4F4F, uuid=AAAA0003-0000-0000-0000-000000000000
+/dev/nvme0n1p1 : start=        2048, size=     2201600, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, uuid=AAAA0001-0000-0000-0000-000000000000
+/dev/nvme0n1p2 : start=     2203648, size=   234375168, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=AAAA0002-0000-0000-0000-000000000000
+/dev/nvme0n1p3 : start=   236578816, size=    19531776, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=AAAA0003-0000-0000-0000-000000000000
 /dev/nvme0n1p4 : start=   256110592, size=  1697411072, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=2B8676B8-E54C-4F80-B7E0-22CE05909975
 "#;
     const KEEP: &str = "2b8676b8-e54c-4f80-b7e0-22ce05909975";
@@ -276,7 +276,8 @@ sector-size: 512
 
     #[test]
     fn dump_and_keep_argument_parsing() {
-        assert_eq!(table().parts[0].name, "EFI System Partition");
+        let named = parse_dump("label: gpt\n/dev/sda1 : start=2048, size=8, type=X, uuid=AB, name=\"EFI System, boot\", attrs=\"GUID:63\"\n").unwrap();
+        assert_eq!((named.parts[0].name.as_str(), named.parts[0].size), ("EFI System, boot", 8));
         assert!(parse_dump("label: dos\n").is_err());
         assert!(parse_dump("label: gpt\nsector-size: 4096\n").is_err());
         assert_eq!(parse_keep("AB:1:2"), Some(("ab".into(), 1, 2)));
