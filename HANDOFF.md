@@ -296,6 +296,9 @@
     - **Anh chạy:** `docs/test-runs/run50-vpn.txt` (cài FortiClient, chứng chỉ CA, OpenVPN, `vpn-drop-lan-overlap` trên OchnaOS). Chứng chỉ cá nhân và file cấu hình VPN đã chép vào `~/Documents` trên SSD SATA; không đưa vào git. Sau run 50, mang cả sang bản NVMe (thêm vào mục 25).
     - **FortiClient trên OchnaOS:** gói không kéo `pkexec`, thiếu nó thì nút mở khoá không phản ứng (cài `pkexec`, chờ anh xác nhận). Image desktop chưa có `pkexec`: quyết có đưa vào `ochna-desktop` không.
     - **Sang bản NVMe làm lại FortiClient:** cài gói và `pkexec`, chép chứng chỉ CA từ `~/ochna-vpn-carry/ca` của SSD SATA, cài `vpn-drop-lan-overlap` từ gaos, rồi anh Restore cấu hình và import chứng chỉ cá nhân. `run50-vpn.sh` đọc `p2` của Ubuntu nên không chạy lại được sau khi xoá.
+    - **ĐỌC TRƯỚC, dừng ở đây 2026-12-11 tối (anh đăng xuất):** FortiClient mở khoá được (`pkexec` đã cài), CA đã nạp, `vpn-drop-lan-overlap` chạy; chưa kết nối được vì log ghi `Invalid password for PKCS#12 file`, anh quên mật khẩu. Profile đang trỏ `gino-cert-aes.p12`; trên Ubuntu dùng `gino-macos-cert.p12`. Đang tìm mật khẩu trong kho khoá Ubuntu: bản chép `~/.local/share/keyrings/ubuntu-old.keyring`, mở bằng `seahorse` mục Passwords; không hiện thì khởi động vào Ubuntu mở "Passwords and Keys"; vẫn không có thì xuất lại chứng chỉ từ Mac. Log FortiClient: `sudo` chép ra `~/fct-vpn-log.txt`, đọc xong xoá.
+    - **Dọn sau khi có mật khẩu:** xoá `ubuntu-old.keyring`; gỡ `seahorse` nếu anh không cần.
+    - **Việc agent kế tiếp:** `docs/PLAN.md` giai đoạn 8 bước 2 tới 4, không chờ VPN.
     - **Chưa xem:** `/var` trên `p2` (23 GB) gồm những gì, `/root/.ssh` của Ubuntu.
     - **Mã hoá bản trên ổ rời:** OchnaOS có `openssl`, chưa có `gpg` hay `age`; chọn công cụ (gói mới thì anh duyệt) và chỗ giữ mật khẩu ngoài laptop.
     - **Ổ rời:** kiểm định dạng filesystem có chứa được một file lớn không.
