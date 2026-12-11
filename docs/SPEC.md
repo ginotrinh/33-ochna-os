@@ -402,7 +402,7 @@ Duyệt: giai đoạn 8, 2026-12-08.
 
 Duyệt: giai đoạn 8 sửa: 5 tiêu chí phác thảo thành 8 tiêu chí dưới đây, thêm cổng riêng trước khi xoá, 2026-12-11.
 
-Quyết định (anh, 2026-12-11): bản sao lưu của tiêu chí 1 bỏ qua năm chỗ trong `/home` của Ubuntu: `vm/popos-p50`, `vms`, `.cache`, thùng rác, `33-ochna-os/build`; trong các chỗ đó vẫn giữ log, ảnh chụp và file bằng chứng. Bỏ qua khỏi bản sao không phải là xoá khỏi `p4`. Định dạng bản sao trên HDD là một file `tar` nén `zstd`. Thêm hai bản: một trên SSD SATA và một trên ổ cứng rời 512 GB ngoài laptop; bản ngoài laptop được mã hoá và chứa cả file nén (đủ chỗ). Từ lúc sao lưu tới lúc cài xong, `/home` đóng băng (chỉ đọc hoặc gỡ mount), job bản tin 07:00 tạm tắt nếu đợt cài chạm giờ đó.
+Quyết định (anh, 2026-12-11): bản sao lưu của tiêu chí 1 bỏ qua năm chỗ trong `/home` của Ubuntu: `vm/popos-p50`, `vms`, `.cache`, thùng rác, `33-ochna-os/build`; trong các chỗ đó vẫn giữ log, ảnh chụp và file bằng chứng. Bỏ qua khỏi bản sao không phải là xoá khỏi `p4`. Định dạng bản sao trên HDD là một file `tar` nén `zstd`. Thêm hai bản: một trên SSD SATA và một trên ổ cứng rời 512 GB ngoài laptop; bản ngoài laptop được mã hoá và chứa cả file nén (đủ chỗ). Từ lúc sao lưu tới lúc cài xong, `/home` đóng băng (chỉ đọc hoặc gỡ mount), job bản tin 07:00 tạm tắt nếu đợt cài chạm giờ đó. Hệ trên NVMe là image OchnaOS cài mới, cấu hình đưa sang theo danh sách của tiêu chí 3.
 
 Cái gì: OchnaOS chạy từ ổ NVMe, đúng chỗ ba phân vùng hệ thống của Ubuntu (`p1`, `p2`, `p3`); phân vùng dữ liệu `p4` (`/home`) giữ nguyên; bản OchnaOS trên ổ SATA SSD thành đường cứu hộ.
 

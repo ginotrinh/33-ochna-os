@@ -278,6 +278,16 @@
 21. ⏳ **Tiếng tạch ở loa trước màn đăng nhập** — anh nghe ở lần thử P50 thứ 12 (2026-12-05), lúc màn hình đã không còn chớp. Lần thử 13 không nghe; lần 14 nghe lại (2026-12-05). Chưa sửa. Đoán: codec âm thanh HDA bật nguồn khi pipewire và wireplumber của greeter khởi động (7.40 tới 7.84 s, `build/p50-run12-journal.log`), chưa kiểm. Hướng thử: so với tham số `snd_hda_intel.power_save=0` hoặc không cho greeter mở thiết bị âm thanh (greeter đã tắt Bluetooth qua `desktop/greeter/50-ochna-greeter-no-bluetooth.conf`).
 24. ⏳ **Cú giật màn hình khi thức từ ngủ** — màn xám, chớp đen rồi tới màn đăng nhập; không chặn tiêu chí 3 giai đoạn 7. Manh mối chưa chứng minh: `nvidia-sleep.sh` đổi console bằng `chvt` (`docs/test-runs/run41b-vt-flash.txt`). Chưa có hiệu ứng nào cho ngủ hay gập nắp.
 
+25. ⏳ **Giai đoạn 8: đối chiếu cấu hình làm tay trên OchnaOS (SSD SATA) khi sang bản cài trên NVMe** — chụp 2026-12-11, đọc không `sudo`; là nguyên liệu cho danh sách của tiêu chí 3, chụp lại ngay trước khi cài. Repo công khai nên không ghi tên mạng, mật khẩu, khoá hay địa chỉ thiết bị.
+    - **Gói image chưa có, cài thêm bằng `apt`:** `ochna-p50-nvidia`, `ochna-boot`, `git`, `gh`, `nodejs`, `firefox`, `nano`, `kbd`, `alsa-utils`, `qemu-system-x86`, `qemu-utils`, `ovmf`, `python3-pil`, `acl`. So lại bằng `apt-mark showmanual`.
+    - **Snap và công cụ ngoài apt:** snap `chromium`, `firefox`, `cups`; Claude Code ở `~/.local/bin/claude`.
+    - **Hệ thống:** `/etc/fstab` có hai dòng đánh dấu `ochna-data` (gắn phân vùng dữ liệu theo UUID, bind `Desktop/projects`); `/etc/locale.conf`; `/etc/default/keyboard`, `/etc/default/console-setup`; `/etc/ochna/transitions.conf`; dòng lệnh kernel có `drm_kms_helper.fbdev_emulation=0`; DKMS `nvidia/580.196.07`; SSH server cài sẵn nhưng không bật.
+    - **Người dùng:** `gino` UID 1000, shell bash, nhóm `sudo audio video netdev render systemd-journal`.
+    - **Cần `sudo` mới chép được:** Wi-Fi (file trong `/etc/netplan/`), 2 thiết bị Bluetooth đã ghép (`/var/lib/bluetooth/`).
+    - **Thư mục nhà:** `~/.ssh` (khoá `id_ed25519`, `known_hosts`); `~/.gitconfig` (`user.name`, `user.email`); đăng nhập `gh` (`~/.config/gh`) và Claude (`~/.claude`, `~/.claude.json`, gồm `CLAUDE.md`, `settings.json`, `hooks/`); `~/.config/environment.d` (biến cho fcitx), `~/.config/fcitx5`; `~/.config/cosmic` (panel, dock, phím tắt, theme); `.bashrc` không khác bản mặc định.
+    - **Tự chạy của gaos:** autostart `gaos-reddit-chromium.desktop` (hồ sơ Chromium riêng ở `~/snap/chromium/common/reddit`, đang giữ đăng nhập) và `org.fcitx.Fcitx5.desktop`; user unit `gaos-portal.service`, `news-radar-nightly.timer`.
+    - **Chưa rà:** file trong `/usr/local/bin` (`ochna-anim-summary`, `ochna-replay`) thuộc gói nào hay chép tay; dữ liệu trong `~/vms` và `~/ochna-buildroot` (dựng lại được, chưa quyết có mang theo).
+
 ## Ý tưởng đã ghi (icebox)
 
 18. **Ý tưởng và lỗi xây trên OchnaOS ghi ở `docs/backlogs.md`, mã `OCHNA-A<NNN>`** — hiện có `OCHNA-A001` ochna-code (fork VS Code viết lại bằng Rust), `OCHNA-A002` ochna-text (editor thường), `OCHNA-A003` ochna-key (bộ gõ). Mở file đó khi cần lấy việc.
