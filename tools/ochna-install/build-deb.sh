@@ -22,7 +22,7 @@ Maintainer: OchnaOS <ochna@localhost>
 Depends: util-linux, fdisk, e2fsprogs, zstd, coreutils
 Section: admin
 Priority: optional
-Description: install OchnaOS onto a whole disk
- Writes the OchnaOS disk image to a disk, grows the root partition, creates a user.
+Description: install OchnaOS onto a disk
+ Writes the OchnaOS disk image to a whole disk, or in place of named partitions, and creates a user.
 EOF
 dpkg-deb --root-owner-group --build "$WORK" "$OUT/${PKG}_${VERSION}_amd64.deb"

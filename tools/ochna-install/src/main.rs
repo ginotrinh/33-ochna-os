@@ -1,4 +1,6 @@
 //! OCHNA-I1: install OchnaOS from a raw disk image onto a whole disk.
+//! OCHNA-G8: or, with --keep and --erase, in place of the named partitions in front of a kept data partition:
+//! --keep <partuuid>:<start sector>:<sectors> --erase <partuuid> [--erase <partuuid> ...]
 //!
 //! Usage: ochna-install --image <ochna-base.img.zst> [--disk <path>] [--user <name>] [--hostname <name>] [--timezone <Area/City>] [--keep-ssh]
 //! The installed system has SSH off (ssh.socket, ssh.service disabled) unless --keep-ssh.
@@ -9,6 +11,7 @@
 //! Exit: 0 installed | 1 install failed | 2 usage, refused disk or wrong confirmation
 
 mod disks;
+mod replace;
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, BufRead, BufWriter, IsTerminal, Read, Write};
@@ -16,7 +19,7 @@ use std::os::unix::fs::{OpenOptionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-const TOOLS: [&str; 13] = ["lsblk", "wipefs", "sfdisk", "partx", "udevadm", "e2fsck", "resize2fs", "tune2fs", "mount", "umount", "chroot", "zstd", "systemctl"];
+const TOOLS: [&str; 14] = ["blockdev", "lsblk", "wipefs", "sfdisk", "partx", "udevadm", "e2fsck", "resize2fs", "tune2fs", "mount", "umount", "chroot", "zstd", "systemctl"];
 // OCHNA-I1: open(2) O_EXCL on a block device fails while the kernel or a mount holds it (Linux x86-64 value)
 const O_EXCL: i32 = 0o200;
 const MNT: &str = "/run/ochna-install/root";
@@ -28,6 +31,8 @@ struct Opts {
     hostname: Option<String>,
     timezone: Option<String>,
     keep_ssh: bool,
+    /// OCHNA-G8: set in replace mode.
+    replace: Option<replace::Declared>,
 }
 
 enum Fail {
@@ -36,12 +41,13 @@ enum Fail {
 }
 
 fn usage() -> Fail {
-    Fail::Usage("usage: ochna-install --image <ochna-base.img.zst> [--disk <path>] [--user <name>] [--hostname <name>] [--timezone <Area/City>] [--keep-ssh]".into())
+    Fail::Usage("usage: ochna-install --image <ochna-base.img.zst> [--disk <path>] [--user <name>] [--hostname <name>] [--timezone <Area/City>] [--keep-ssh] [--keep <partuuid>:<start>:<sectors> --erase <partuuid>...]".into())
 }
 
 fn parse_args() -> Result<Opts, Fail> {
     let mut it = std::env::args().skip(1);
     let (mut image, mut disk, mut user, mut hostname, mut timezone, mut keep_ssh) = (None, None, None, None, None, false);
+    let (mut keep, mut erase) = (None, Vec::new());
     while let Some(a) = it.next() {
         let v = || -> Result<String, Fail> { Err(usage()) };
         match a.as_str() {
@@ -51,10 +57,18 @@ fn parse_args() -> Result<Opts, Fail> {
             "--hostname" => hostname = Some(it.next().map_or_else(v, Ok)?),
             "--timezone" => timezone = Some(it.next().map_or_else(v, Ok)?),
             "--keep-ssh" => keep_ssh = true,
+            "--keep" => keep = Some(replace::parse_keep(&it.next().map_or_else(v, Ok)?).ok_or_else(usage)?),
+            "--erase" => erase.push(it.next().map_or_else(v, Ok)?),
             _ => return Err(usage()),
         }
     }
-    Ok(Opts { image: image.ok_or_else(usage)?, disk, user, hostname, timezone, keep_ssh })
+    // OCHNA-G8: --erase without --keep must not fall through to the whole-disk mode
+    let replace = match keep {
+        Some((keep_uuid, keep_start, keep_sectors)) => Some(replace::Declared { keep_uuid, keep_start, keep_sectors, erase }),
+        None if erase.is_empty() => None,
+        None => return Err(usage()),
+    };
+    Ok(Opts { image: image.ok_or_else(usage)?, disk, user, hostname, timezone, keep_ssh, replace })
 }
 
 /// Run a tool, inherit stderr, fail with its name on a non-zero exit (codes in `ok` also pass).
@@ -201,8 +215,25 @@ fn install(o: &Opts) -> Result<(), Fail> {
     }
     let disk = target.dev.path.clone();
     let name = by_id(&disk).ok_or_else(|| Fail::Usage(format!("{disk} has no /dev/disk/by-id name; refusing")))?;
-    println!("\nALL DATA ON {disk} ({} GB, {}, serial {}) WILL BE ERASED.\nIt contains: {}", target.dev.size / 1_000_000_000,
-        target.dev.model, target.dev.serial, disks::contents(&devs, &disk));
+    // OCHNA-G8: every refusal of the replace mode happens here, before anything is written
+    let planned = match &o.replace {
+        Some(d) => Some(prepare(&img, raw_bytes, &disk, d)?),
+        None => None,
+    };
+    match &planned {
+        None => println!("\nALL DATA ON {disk} ({} GB, {}, serial {}) WILL BE ERASED.\nIt contains: {}", target.dev.size / 1_000_000_000,
+            target.dev.model, target.dev.serial, disks::contents(&devs, &disk)),
+        Some(r) => {
+            println!("\nON {disk} ({}, serial {}) THESE PARTITIONS WILL BE ERASED:", target.dev.model, target.dev.serial);
+            for p in &r.plan.erase {
+                let fs = devs.iter().find(|d| d.path == p.node).map(|d| format!("{} {}", d.fstype, d.label)).unwrap_or_default();
+                println!("  {:<16} {:>8} MiB  PARTUUID {}  {}", p.node, p.size / 2048, p.uuid, fs.trim());
+            }
+            println!("KEPT, not written: {} {} MiB  PARTUUID {}  start {} sectors {}",
+                r.plan.keep.node, r.plan.keep.size / 2048, r.plan.keep.uuid, r.plan.keep.start, r.plan.keep.size);
+            println!("New: ESP {} MiB, root {} MiB", r.plan.esp_sectors / 2048, r.plan.root_sectors / 2048);
+        }
+    }
     if ask(&format!("Type the disk id to confirm [{name}]: "), &mut input)? != name {
         return Err(Fail::Usage("confirmation does not match, nothing written".into()));
     }
@@ -220,11 +251,36 @@ fn install(o: &Opts) -> Result<(), Fail> {
         if !valid_zone(z) || !known { return Err(Fail::Usage(format!("invalid time zone: {z}, nothing written"))); }
     }
 
+    let (esp, root, ids) = match &planned {
+        None => write_whole(&img, raw_bytes, &disk)?,
+        Some(r) => write_replace(&img, &disk, r)?,
+    };
+    let new_root = ids[0].1.clone();
+    run("e2fsck", &["-f", "-y", &root], &[1])?;
+    run("resize2fs", &[&root], &[])?;
+    run("tune2fs", &["-U", "random", &root], &[])?;
+
+    // OCHNA-I1: configure the installed system
+    fs::create_dir_all(MNT).map_err(|e| Fail::Install(format!("{MNT}: {e}")))?;
+    run("mount", &[&root, MNT], &[])?;
+    let result = configure(&esp, &user, &pw, &host, zone, o.keep_ssh, &ids);
+    let _ = run("umount", &["-R", MNT], &[]);
+    result?;
+    run("sync", &[], &[])?;
+    println!("\nOchnaOS installed on {disk} ({name}); root PARTUUID {new_root}. Choose this disk in the firmware boot menu.");
+    Ok(())
+}
+
+/// ESP node, root node, and the (old, new) PARTUUID pairs with root first.
+type Written = (String, String, Vec<(String, String)>);
+
+/// OCHNA-I1: the whole disk becomes the image.
+fn write_whole(img: &Path, raw_bytes: u64, disk: &str) -> Result<Written, Fail> {
     // OCHNA-I1: write the image; O_EXCL makes the open fail if anything still holds the disk
     println!("\nwriting image to {disk}");
-    run("wipefs", &["-a", "-q", &disk], &[])?;
+    run("wipefs", &["-a", "-q", disk], &[])?;
     {
-        let dev = OpenOptions::new().write(true).custom_flags(O_EXCL).open(&disk)
+        let dev = OpenOptions::new().write(true).custom_flags(O_EXCL).open(disk)
             .map_err(|e| Fail::Install(format!("open {disk} exclusively: {e}")))?;
         let mut zstd = Command::new("zstd").args(["-dc", img.to_str().unwrap_or_default()]).stdout(Stdio::piped()).spawn()
             .map_err(|e| Fail::Install(format!("zstd: {e}")))?;
@@ -238,34 +294,133 @@ fn install(o: &Opts) -> Result<(), Fail> {
         }
     }
     // OCHNA-I1: GPT backup header to the end of the disk, root partition to the end, new GUIDs
-    run("sfdisk", &["-q", "--relocate", "gpt-bak-std", &disk], &[])?;
-    let old_root = run("sfdisk", &["--part-uuid", &disk, "2"], &[])?.trim().to_lowercase();
-    let old_esp = run("sfdisk", &["--part-uuid", &disk, "1"], &[])?.trim().to_lowercase();
-    let grow = Command::new("sfdisk").args(["-q", "--no-reread", "-N", "2", &disk]).stdin(Stdio::piped()).spawn()
+    run("sfdisk", &["-q", "--relocate", "gpt-bak-std", disk], &[])?;
+    let old_root = run("sfdisk", &["--part-uuid", disk, "2"], &[])?.trim().to_lowercase();
+    let old_esp = run("sfdisk", &["--part-uuid", disk, "1"], &[])?.trim().to_lowercase();
+    let grow = Command::new("sfdisk").args(["-q", "--no-reread", "-N", "2", disk]).stdin(Stdio::piped()).spawn()
         .and_then(|mut c| { c.stdin.take().expect("piped").write_all(b", +\n")?; c.wait() })
         .map_err(|e| Fail::Install(format!("sfdisk grow: {e}")))?;
     if !grow.success() { return Err(Fail::Install("sfdisk could not grow the root partition".into())); }
     let (new_root, new_esp) = (new_uuid()?, new_uuid()?);
-    run("sfdisk", &["-q", "--disk-id", &disk, &new_uuid()?], &[])?;
-    run("sfdisk", &["-q", "--part-uuid", &disk, "1", &new_esp], &[])?;
-    run("sfdisk", &["-q", "--part-uuid", &disk, "2", &new_root], &[])?;
-    run("partx", &["-u", &disk], &[])?;
+    run("sfdisk", &["-q", "--disk-id", disk, &new_uuid()?], &[])?;
+    run("sfdisk", &["-q", "--part-uuid", disk, "1", &new_esp], &[])?;
+    run("sfdisk", &["-q", "--part-uuid", disk, "2", &new_root], &[])?;
+    run("partx", &["-u", disk], &[])?;
     run("udevadm", &["settle"], &[])?;
-    let parts = partitions(&disk)?;
+    let parts = partitions(disk)?;
     let (esp, root) = match parts.as_slice() { [e, r] => (e.clone(), r.clone()), _ => return Err(Fail::Install(format!("expected 2 partitions on {disk}, found {parts:?}"))) };
-    run("e2fsck", &["-f", "-y", &root], &[1])?;
-    run("resize2fs", &[&root], &[])?;
-    run("tune2fs", &["-U", "random", &root], &[])?;
+    Ok((esp, root, vec![(old_root, new_root), (old_esp, new_esp)]))
+}
 
-    // OCHNA-I1: configure the installed system
-    fs::create_dir_all(MNT).map_err(|e| Fail::Install(format!("{MNT}: {e}")))?;
-    run("mount", &[&root, MNT], &[])?;
-    let result = configure(&esp, &user, &pw, &host, zone, o.keep_ssh, &[(old_root.clone(), new_root.clone()), (old_esp, new_esp)]);
-    let _ = run("umount", &["-R", MNT], &[]);
-    result?;
-    run("sync", &[], &[])?;
-    println!("\nOchnaOS installed on {disk} ({name}); root PARTUUID {new_root}. Choose this disk in the firmware boot menu.");
+/// OCHNA-G8: everything the replace mode needs, read without writing to the target.
+struct Replace {
+    table: replace::Table,
+    plan: replace::Plan,
+    esp: replace::Part,
+    root: replace::Part,
+}
+
+fn zstd_stream(img: &Path) -> Result<std::process::Child, Fail> {
+    Command::new("zstd").arg("-dc").arg(img).stdout(Stdio::piped()).spawn().map_err(|e| Fail::Install(format!("zstd: {e}")))
+}
+
+/// Partition table of the image, read from its first MiB through a sparse copy.
+fn image_table(img: &Path, raw_bytes: u64) -> Result<replace::Table, Fail> {
+    let err = |e: io::Error| Fail::Install(format!("image table: {e}"));
+    let mut head = vec![0u8; 1 << 20];
+    let mut z = zstd_stream(img)?;
+    z.stdout.as_mut().expect("piped").read_exact(&mut head).map_err(err)?;
+    let _ = z.kill();
+    let _ = z.wait();
+    fs::create_dir_all("/run/ochna-install").map_err(err)?;
+    let copy = "/run/ochna-install/image-head";
+    let mut f = fs::File::create(copy).map_err(err)?;
+    f.write_all(&head).and_then(|()| f.set_len(raw_bytes)).map_err(err)?;
+    let dump = run("sfdisk", &["--dump", copy], &[]);
+    let _ = fs::remove_file(copy);
+    replace::parse_dump(&dump?).map_err(Fail::Install)
+}
+
+fn prepare(img: &Path, raw_bytes: u64, disk: &str, d: &replace::Declared) -> Result<Replace, Fail> {
+    let image = image_table(img, raw_bytes)?;
+    let [esp, root] = image.parts.as_slice() else {
+        return Err(Fail::Install("the image must hold exactly an ESP and a root partition".into()));
+    };
+    let table = replace::parse_dump(&run("sfdisk", &["--dump", disk], &[])?).map_err(|e| Fail::Usage(format!("{disk}: {e}, nothing written")))?;
+    let out = run("lsblk", &["-P", "-p", "-b", "-o", disks::COLUMNS, disk], &[])?;
+    let mounted: Vec<String> = disks::parse_lsblk(&out).into_iter().map(|x| x.mountpoint).filter(|m| !m.is_empty()).collect();
+    let plan = replace::plan(&table, d, &mounted, esp.size, root.size).map_err(|e| Fail::Usage(format!("{disk} refused: {e}, nothing written")))?;
+    Ok(Replace { plan, table, esp: esp.clone(), root: root.clone() })
+}
+
+/// Start and size of a partition as the kernel sees it.
+fn kernel_view(node: &str) -> Option<(u64, u64)> {
+    let base = Path::new("/sys/class/block").join(Path::new(node).file_name()?);
+    let read = |f: &str| fs::read_to_string(base.join(f)).ok()?.trim().parse::<u64>().ok();
+    Some((read("start")?, read("size")?))
+}
+
+/// Copy `len` bytes of the stream into a partition opened exclusively.
+fn write_partition(src: &mut impl Read, node: &str, len: u64) -> Result<(), Fail> {
+    let err = |e: io::Error| Fail::Install(format!("write {node}: {e}"));
+    let dev = OpenOptions::new().write(true).custom_flags(O_EXCL).open(node).map_err(err)?;
+    let mut w = BufWriter::with_capacity(4 << 20, &dev);
+    let n = io::copy(&mut src.take(len), &mut w).map_err(err)?;
+    w.flush().map_err(err)?;
+    drop(w);
+    dev.sync_all().map_err(err)?;
+    if n != len {
+        return Err(Fail::Install(format!("write {node} incomplete ({n} of {len} bytes)")));
+    }
     Ok(())
+}
+
+/// OCHNA-G8: one table write, then the image partitions into the new partitions. The disk node is never written directly.
+fn write_replace(img: &Path, disk: &str, r: &Replace) -> Result<Written, Fail> {
+    let (new_esp, new_root) = (new_uuid()?, new_uuid()?);
+    let text = replace::script(&r.table, &r.plan, disk, &r.esp, &r.root, &new_esp, &new_root);
+    println!("\nwriting the partition table of {disk}");
+    let mut c = Command::new("sfdisk").args(["-q", "--no-reread", "--wipe", "never", "--wipe-partitions", "never", disk])
+        .stdin(Stdio::piped()).spawn().map_err(|e| Fail::Install(format!("sfdisk: {e}")))?;
+    c.stdin.take().expect("piped").write_all(text.as_bytes()).map_err(|e| Fail::Install(format!("sfdisk: {e}")))?;
+    if !c.wait().map(|s| s.success()).unwrap_or(false) {
+        return Err(Fail::Install("sfdisk could not write the new table".into()));
+    }
+    run("blockdev", &["--rereadpt", disk], &[])?;
+    run("udevadm", &["settle"], &[])?;
+
+    let p = &r.plan;
+    let after = replace::parse_dump(&run("sfdisk", &["--dump", disk], &[])?).map_err(Fail::Install)?;
+    let kept = after.parts.iter().any(|x| x.slot == p.keep.slot && x.line == p.keep.line);
+    if after.parts.len() != 3 || !kept {
+        return Err(Fail::Install(format!("unexpected table on {disk} after writing it")));
+    }
+    let (esp, root) = (replace::node(disk, p.esp_slot), replace::node(disk, p.root_slot));
+    for (node, want) in [(&esp, (p.esp_start, p.esp_sectors)), (&root, (p.root_start, p.root_sectors)), (&p.keep.node, (p.keep.start, p.keep.size))] {
+        if kernel_view(node) != Some(want) || want.0 + want.1 > p.keep.start + p.keep.size {
+            return Err(Fail::Install(format!("{node}: kernel sees {:?}, expected {want:?}", kernel_view(node))));
+        }
+    }
+
+    println!("writing the image partitions");
+    let mut z = zstd_stream(img)?;
+    {
+        let src = z.stdout.as_mut().expect("piped");
+        let mut at = 0;
+        let mut copies = [(&r.esp, &esp), (&r.root, &root)];
+        copies.sort_by_key(|c| c.0.start);
+        for (part, node) in copies {
+            let from = part.start * replace::SECTOR;
+            io::copy(&mut (&mut *src).take(from - at), &mut io::sink()).map_err(|e| Fail::Install(format!("image: {e}")))?;
+            write_partition(src, node, part.size * replace::SECTOR)?;
+            at = from + part.size * replace::SECTOR;
+        }
+        io::copy(src, &mut io::sink()).map_err(|e| Fail::Install(format!("image: {e}")))?;
+    }
+    if !z.wait().map(|s| s.success()).unwrap_or(false) {
+        return Err(Fail::Install("zstd failed while writing the image".into()));
+    }
+    Ok((esp, root, vec![(r.root.uuid.clone(), new_root), (r.esp.uuid.clone(), new_esp)]))
 }
 
 fn configure(esp: &str, user: &str, pw: &str, host: &str, zone: Option<&str>, keep_ssh: bool, ids: &[(String, String)]) -> Result<(), Fail> {
