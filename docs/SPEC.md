@@ -406,6 +406,8 @@ Duyệt: giai đoạn 8 sửa tiêu chí 1 theo quyết định đóng băng `p4
 
 Duyệt: giai đoạn 8 bỏ điều kiện trước "giai đoạn 7 đạt": chuyển sang NVMe ngay khi tiêu chí 1 tới 4 đạt, rồi mới làm các việc còn treo (anh, 2026-12-11, "cứ chuyển hết qua os mới"). Cổng riêng trước khi xoá giữ nguyên.
 
+Duyệt: giai đoạn 8 sửa tiêu chí 6: 7 ngày dùng liền đếm lại từ đầu trên bản NVMe (anh, 2026-12-11, "chốt đếm lại").
+
 Danh sách giữ lại (anh duyệt 2026-12-11): trong năm chỗ bị bỏ qua, mọi file `*.log`, `*.txt`, `*.md`, `*.png`, `*.ppm` ở mọi tầng vẫn vào bản sao; phần còn lại của năm chỗ đó không sao lưu.
 
 Quyết định (anh, 2026-12-11): bản sao lưu của tiêu chí 1 bỏ qua năm chỗ trong `/home` của Ubuntu: `vm/popos-p50`, `vms`, `.cache`, thùng rác, `33-ochna-os/build`; trong các chỗ đó vẫn giữ log, ảnh chụp và file bằng chứng. Bỏ qua khỏi bản sao không phải là xoá khỏi `p4`. Định dạng bản sao trên HDD là một file `tar` nén `zstd`. Thêm hai bản: một trên SSD SATA và một trên ổ cứng rời 512 GB ngoài laptop; bản ngoài laptop được mã hoá và chứa cả file nén (đủ chỗ). Từ lúc sao lưu tới lúc cài xong, `/home` đóng băng (chỉ đọc hoặc gỡ mount), job bản tin 07:00 tạm tắt nếu đợt cài chạm giờ đó. Hệ trên NVMe là image OchnaOS cài mới, cấu hình đưa sang theo danh sách của tiêu chí 3. Trình cài chạy từ OchnaOS trên SSD SATA; làm sẵn một USB live để cứu hộ. Bố cục trên NVMe: ESP 512 MiB và một root chiếm hết phần còn lại, không phân vùng swap. Mục boot trong firmware: dùng `efibootmgr` (gói mới được duyệt) xoá mục `Ubuntu` và các mục trỏ tới phân vùng không còn, đặt NVMe đứng đầu; in danh sách cho anh xem trước khi xoá. Thêm `smartmontools` (gói mới được duyệt) và đọc SMART của bốn ổ (NVMe, SSD SATA, HDD, ổ rời) trước khi sao lưu. `sni-split-proxy` và Tailscale tạm bỏ, không chuyển sang OchnaOS (macOS và điện thoại không còn dùng proxy), SSH giữ tắt; cần lại thì tính sau khi chuyển xong.
@@ -414,7 +416,7 @@ Cái gì: OchnaOS chạy từ ổ NVMe, đúng chỗ ba phân vùng hệ thống
 
 Vì sao: đưa hệ đang dùng lên ổ nhanh hơn mà vẫn còn đường lui. Câu "Ubuntu giữ nguyên làm chỗ cứu hộ" của giai đoạn 7 hết hiệu lực khi giai đoạn này đạt.
 
-Điều kiện trước: không có. Tiêu chí 7 của giai đoạn 7 (7 ngày dùng liền) đếm tiếp hay đếm lại trên hệ mới: anh chốt trước cổng xoá.
+Điều kiện trước: không có.
 
 Ràng buộc đã đo: `p1` tới `p3` liền nhau, đứng ngay trước `p4`, tổng 122.1 GiB. `ochna-install` chỉ cài lên nguyên một ổ, từ chối ổ có phân vùng đang mount và đòi đúng 2 phân vùng sau khi ghi. Dữ liệu `p4` khi chưa dọn không vừa chỗ trống của ổ SATA SSD.
 
@@ -424,7 +426,7 @@ Done when:
 - [ ] 3. Cấu hình của OchnaOS trên ổ SATA cần mang sang (gói cài tay, thư mục nhà, khoá SSH, đăng nhập `gh` và Claude, Wi-Fi, ghép Bluetooth, driver NVIDIA, bộ gõ, mount dữ liệu) có danh sách, mỗi mục ghi cách đưa sang và cách kiểm.
 - [ ] 4. Trình cài, thử ở máy ảo có đĩa mô phỏng bố cục P50: nói rõ phân vùng nào sẽ bị xoá và hỏi xác nhận; từ chối và không ghi gì khi sai ổ, khi vị trí hoặc PARTUUID của phân vùng dữ liệu khác khai báo, khi có phân vùng lạ trong vùng sẽ xoá, hoặc khi có phân vùng của ổ đích đang mount. Sau khi cài: sector đầu, kích thước, PARTUUID, UUID và SHA-256 của toàn bộ phân vùng dữ liệu giống hệt trước khi cài; máy ảo boot được hệ mới.
 - [ ] 5. P50 sau khi cài: phân vùng dữ liệu vẫn có sector đầu `256110592`, `1697411072` sector, PARTUUID `2b8676b8-e54c-4f80-b7e0-22ce05909975`, UUID `ba1631bb-1e37-495a-ac93-a22499dff8f6`; `e2fsck -fn` trên nó cho cùng mã thoát và cùng loại lỗi như lượt chạy ngay trước khi cài; bảng phân vùng và ID của ổ SATA SSD và HDD không đổi.
-- [ ] 6. P50 boot OchnaOS từ NVMe (`/` nằm trên `nvme0n1`) không cần chọn ở menu F12, thấy dữ liệu; tiêu chí 2, 3, 4, 5, 6, 8 của giai đoạn 7 kiểm lại và đạt (phần "SSH, Tailscale, `sni-split-proxy` tắt" của tiêu chí 4 theo quyết định ở tiêu chí 2); tiêu chí 1 kiểm lại trừ vế "Ubuntu vẫn dùng được bản đó"; tiêu chí 7 (7 ngày) không làm lại; danh sách ở tiêu chí 3 đủ.
+- [ ] 6. P50 boot OchnaOS từ NVMe (`/` nằm trên `nvme0n1`) không cần chọn ở menu F12, thấy dữ liệu; tiêu chí 2, 3, 4, 5, 6, 8 của giai đoạn 7 kiểm lại và đạt (phần "SSH, Tailscale, `sni-split-proxy` tắt" của tiêu chí 4 theo quyết định ở tiêu chí 2); tiêu chí 1 kiểm lại trừ vế "Ubuntu vẫn dùng được bản đó"; tiêu chí 7 (7 ngày dùng liền) đếm lại từ đầu trên bản NVMe; danh sách ở tiêu chí 3 đủ.
 - [ ] 7. Bản OchnaOS trên ổ SATA vẫn boot được từ menu F12, đọc được root của bản NVMe ở chế độ chỉ đọc, và có hướng dẫn cứu hộ ngắn đã thử đúng theo từng dòng.
 - [ ] 8. Không còn mục trỏ tới Ubuntu: firmware không còn mục `Ubuntu` hay mục nào trỏ tới PARTUUID `42fb0255-a9bb-464c-95ef-9e6a966594a9`; menu `ochna-boot` trên cả hai bản OchnaOS không còn dòng Ubuntu.
 

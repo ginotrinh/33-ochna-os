@@ -290,8 +290,9 @@
 
 26. ⏳ **Giai đoạn 8: chuyển sang NVMe ngay (anh, 2026-12-11), việc phải làm rõ trước đêm cài** — không chờ giai đoạn 7; xong chuyển mới làm các việc treo (`os-release`, âm thanh sang tai nghe, gói kernel cũ, giật khi thức, loa mất đầu câu).
     - **Kế hoạch:** `docs/PLAN.md` mục Giai đoạn 8; bước kế của agent là bước 2 tới 4 (trình cài và bài thử máy ảo), chưa viết mã.
-    - **Anh chạy:** `docs/test-runs/run49-stage8-measure.txt` (HDD, SMART bốn ổ, ổ rời, nội dung `p1` tới `p3`, lưu bảng phân vùng NVMe `sfdisk -d` sang SSD SATA).
-    - **Anh chốt trước cổng xoá:** 7 ngày của giai đoạn 7 đếm tiếp hay đếm lại trên hệ mới.
+    - **Run 49 đạt một phần (2026-12-11 20:36, log `~/ochna-run49.txt`, không đưa vào git):** NVMe SMART PASSED, mòn 2%, 0 lỗi dữ liệu; ổ rời SMART PASSED, 0 sector hỏng, là ổ 1.5 TB exFAT; `DEVOPS` trống 1.2 TB; bảng phân vùng lưu ở `~/nvme0n1.sfdisk` trên SSD SATA, `p4` khớp số trong SPEC.
+    - **Anh chạy:** `docs/test-runs/run49b-stage8-drives.txt` (SMART của HDD và SSD SATA, chỗ trống ổ rời).
+    - **Anh quyết giữ, chuyển hay bỏ (tiêu chí 2), thấy trên `p2`:** hai dịch vụ bridge Telegram; `vpn-drop-lan-overlap.service`; FortiClient (`/opt/forticlient`); OpenVPN; LXC; Waydroid; SSH đang bật trên Ubuntu; Tailscale (đã quyết bỏ). Chưa xem: `/var` 23 GB gồm những gì, `/root/.ssh`.
     - **Mã hoá bản trên ổ rời:** OchnaOS có `openssl`, chưa có `gpg` hay `age`; chọn công cụ (gói mới thì anh duyệt) và chỗ giữ mật khẩu ngoài laptop.
     - **Ổ rời:** kiểm định dạng filesystem có chứa được một file lớn không.
     - **HDD:** chưa đo chỗ trống; `sudo mount -o ro /dev/sda1 /mnt && df -h /mnt && sudo umount /mnt`.

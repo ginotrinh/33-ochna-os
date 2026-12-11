@@ -1,0 +1,13 @@
+RUN 49b: two things run 49 could not read
+=========================================
+Reads only. About 1 minute. No restart.
+Same boot as run 49, external drive still plugged.
+
+STEP 1
+------
+cd ~/Desktop/projects/33-ochna-os
+script -q -e -c "sudo sh docs/test-runs/run49b-stage8-drives.sh" ~/ochna-run49b.txt
+
+STEP 2
+------
+Say "run 49b xong".
