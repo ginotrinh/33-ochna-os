@@ -12,3 +12,4 @@
 2026-12-11 20:03:51 | docs/SPEC.md | anh duyệt SPEC giai đoạn 8 (2026-12-11): thay bản phác thảo bằng 8 tiêu chí của nháp; 10 quyết định mục 5 của nháp chưa chốt
 2026-12-11 20:11:26 | docs/SPEC.md | giai đoạn 8: ghi quyết định 1 của anh (danh sách bỏ qua khỏi bản sao lưu), sau khi grep thấy không script nào đọc các thư mục đó
 2026-12-11 20:12:42 | docs/SPEC.md | giai đoạn 8: ghi quyết định 2 của anh (bản sao là tar nén zstd)
+2026-12-11 20:14:12 | docs/SPEC.md | giai đoạn 8: ghi quyết định 3 của anh (thêm bản trên SSD SATA và ổ rời 512 GB, bản ngoài mã hoá)
