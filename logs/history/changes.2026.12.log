@@ -18,3 +18,4 @@
 2026-12-11 20:18:20 | docs/SPEC.md | giai đoạn 8: ghi quyết định 5 của anh (cài từ OchnaOS trên SATA, có USB cứu hộ)
 2026-12-11 20:19:07 | docs/SPEC.md | giai đoạn 8: ghi quyết định 6 của anh (ESP 512 MiB và root, không swap)
 2026-12-11 20:19:47 | docs/SPEC.md | giai đoạn 8: ghi quyết định 7 của anh (dọn mục boot bằng efibootmgr, duyệt gói mới)
+2026-12-11 20:20:11 | docs/SPEC.md | giai đoạn 8: ghi quyết định 8 của anh (thêm smartmontools, đọc SMART bốn ổ)
