@@ -404,13 +404,17 @@ Duyệt: giai đoạn 8 sửa: 5 tiêu chí phác thảo thành 8 tiêu chí dư
 
 Duyệt: giai đoạn 8 sửa tiêu chí 1 theo quyết định đóng băng `p4` và hai bản sao thêm (anh chọn), 2026-12-11.
 
+Duyệt: giai đoạn 8 bỏ điều kiện trước "giai đoạn 7 đạt": chuyển sang NVMe ngay khi tiêu chí 1 tới 4 đạt, rồi mới làm các việc còn treo (anh, 2026-12-11, "cứ chuyển hết qua os mới"). Cổng riêng trước khi xoá giữ nguyên.
+
+Danh sách giữ lại (anh duyệt 2026-12-11): trong năm chỗ bị bỏ qua, mọi file `*.log`, `*.txt`, `*.md`, `*.png`, `*.ppm` ở mọi tầng vẫn vào bản sao; phần còn lại của năm chỗ đó không sao lưu.
+
 Quyết định (anh, 2026-12-11): bản sao lưu của tiêu chí 1 bỏ qua năm chỗ trong `/home` của Ubuntu: `vm/popos-p50`, `vms`, `.cache`, thùng rác, `33-ochna-os/build`; trong các chỗ đó vẫn giữ log, ảnh chụp và file bằng chứng. Bỏ qua khỏi bản sao không phải là xoá khỏi `p4`. Định dạng bản sao trên HDD là một file `tar` nén `zstd`. Thêm hai bản: một trên SSD SATA và một trên ổ cứng rời 512 GB ngoài laptop; bản ngoài laptop được mã hoá và chứa cả file nén (đủ chỗ). Từ lúc sao lưu tới lúc cài xong, `/home` đóng băng (chỉ đọc hoặc gỡ mount), job bản tin 07:00 tạm tắt nếu đợt cài chạm giờ đó. Hệ trên NVMe là image OchnaOS cài mới, cấu hình đưa sang theo danh sách của tiêu chí 3. Trình cài chạy từ OchnaOS trên SSD SATA; làm sẵn một USB live để cứu hộ. Bố cục trên NVMe: ESP 512 MiB và một root chiếm hết phần còn lại, không phân vùng swap. Mục boot trong firmware: dùng `efibootmgr` (gói mới được duyệt) xoá mục `Ubuntu` và các mục trỏ tới phân vùng không còn, đặt NVMe đứng đầu; in danh sách cho anh xem trước khi xoá. Thêm `smartmontools` (gói mới được duyệt) và đọc SMART của bốn ổ (NVMe, SSD SATA, HDD, ổ rời) trước khi sao lưu. `sni-split-proxy` và Tailscale tạm bỏ, không chuyển sang OchnaOS (macOS và điện thoại không còn dùng proxy), SSH giữ tắt; cần lại thì tính sau khi chuyển xong.
 
 Cái gì: OchnaOS chạy từ ổ NVMe, đúng chỗ ba phân vùng hệ thống của Ubuntu (`p1`, `p2`, `p3`); phân vùng dữ liệu `p4` (`/home`) giữ nguyên; bản OchnaOS trên ổ SATA SSD thành đường cứu hộ.
 
 Vì sao: đưa hệ đang dùng lên ổ nhanh hơn mà vẫn còn đường lui. Câu "Ubuntu giữ nguyên làm chỗ cứu hộ" của giai đoạn 7 hết hiệu lực khi giai đoạn này đạt.
 
-Điều kiện trước: giai đoạn 7 đạt.
+Điều kiện trước: không có. Tiêu chí 7 của giai đoạn 7 (7 ngày dùng liền) tính tiếp trên hệ mới.
 
 Ràng buộc đã đo: `p1` tới `p3` liền nhau, đứng ngay trước `p4`, tổng 122.1 GiB. `ochna-install` chỉ cài lên nguyên một ổ, từ chối ổ có phân vùng đang mount và đòi đúng 2 phân vùng sau khi ghi. Dữ liệu `p4` khi chưa dọn không vừa chỗ trống của ổ SATA SSD.
 

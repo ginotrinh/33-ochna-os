@@ -21,3 +21,4 @@
 2026-12-11 20:20:11 | docs/SPEC.md | giai đoạn 8: ghi quyết định 8 của anh (thêm smartmontools, đọc SMART bốn ổ)
 2026-12-11 20:21:46 | docs/SPEC.md | giai đoạn 8: ghi quyết định 10 của anh (tạm bỏ proxy và Tailscale); đủ 10 quyết định
 2026-12-11 20:24:09 | docs/SPEC.md | giai đoạn 8: tiêu chí 1 theo quyết định đóng băng p4 và hai bản sao thêm; việc cần làm rõ ghi HANDOFF 26
+2026-12-11 20:25:57 | docs/SPEC.md | giai đoạn 8: anh bỏ điều kiện chờ giai đoạn 7 và duyệt danh sách file giữ lại

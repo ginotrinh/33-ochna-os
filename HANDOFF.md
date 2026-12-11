@@ -288,8 +288,7 @@
     - **Tự chạy của gaos:** autostart `gaos-reddit-chromium.desktop` (hồ sơ Chromium riêng ở `~/snap/chromium/common/reddit`, đang giữ đăng nhập) và `org.fcitx.Fcitx5.desktop`; user unit `gaos-portal.service`, `news-radar-nightly.timer`.
     - **Chưa rà:** file trong `/usr/local/bin` (`ochna-anim-summary`, `ochna-replay`) thuộc gói nào hay chép tay; dữ liệu trong `~/vms` và `~/ochna-buildroot` (dựng lại được, chưa quyết có mang theo).
 
-26. ⏳ **Giai đoạn 8: việc phải làm rõ trước đêm cài** — chưa bắt đầu; điều kiện trước của SPEC là giai đoạn 7 đạt (sớm nhất 2026-12-18).
-    - **Anh duyệt danh sách file giữ lại trong các chỗ bị bỏ qua** (tiêu chí 1 đòi danh sách đúng). Đề xuất: giữ `*.log`, `*.txt`, `*.md`, `*.png`, `*.ppm` ở mọi tầng; bỏ ảnh đĩa, ISO, cây mã nguồn và sản phẩm build.
+26. ⏳ **Giai đoạn 8: chuyển sang NVMe ngay (anh, 2026-12-11), việc phải làm rõ trước đêm cài** — không chờ giai đoạn 7; xong chuyển mới làm các việc treo (`os-release`, âm thanh sang tai nghe, gói kernel cũ, giật khi thức, loa mất đầu câu).
     - **Mã hoá bản trên ổ rời:** OchnaOS có `openssl`, chưa có `gpg` hay `age`; chọn công cụ (gói mới thì anh duyệt) và chỗ giữ mật khẩu ngoài laptop.
     - **Ổ rời:** kiểm định dạng filesystem có chứa được một file lớn không.
     - **HDD:** chưa đo chỗ trống; `sudo mount -o ro /dev/sda1 /mnt && df -h /mnt && sudo umount /mnt`.
