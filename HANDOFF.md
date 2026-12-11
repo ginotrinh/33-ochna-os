@@ -245,7 +245,7 @@
    - 2026-11-30 23:40: SPEC giai đoạn 5 vòng 1 duyệt; tiêu chí 1 (gói `ochna-p50-nvidia` trên kho, `1592012`) và 2 (máy ảo 10/10) đạt. 2026-12-01 00:00: anh làm 5 bước trên P50, tiêu chí 3, 4, 5 đạt; image thiếu lệnh `script`, anh cài `bsdutils` tay, đã thêm `bsdutils` vào `desktop/packages.txt` (có hiệu lực từ lần dựng image sau).
 12. ✅ **XONG 2026-12-11 (phiên 33-ochna-os):** locale và xrdb đã sửa, watcher của greeter và key cosmic-workspaces anh quyết bỏ qua (SPEC giai đoạn 7 tiêu chí 8) ~~**Lỗi nhỏ của desktop trên máy thật**~~ — `/etc/default/locale` không có (greetd `pam_env`), `xrdb` không có (`x11-xserver-utils`), greeter không tạo được watcher `CosmicTk`/`CosmicTheme`, `cosmic-workspaces` thiếu cấu hình `workspaces`.
     - 2026-12-03 (phiên gaos, journal lần boot 10:01 trên gói ochna25, đọc từ Ubuntu bằng mount chỉ đọc): còn `pam_env` thiếu `/etc/default/locale` (greetd, sudo), `xrdb` not found (10 dòng), greeter không tạo được watcher `CosmicTk`, `CosmicTheme.Mode`, `CosmicTheme.Light` (5 lần mỗi loại). Mới thấy: `cosmic-session` báo "Failed to sync xkb_config with systemd-localed" (8 lần) và "Unable to parse your locale: ParserError(InvalidLanguage)"; cùng gốc máy không có locale, nên tạo `/etc/default/locale` (vd `LANG=en_US.UTF-8`) trong image có thể gỡ một cụm lỗi (chưa kiểm). Lỗi `cosmic-workspaces` thiếu cấu hình không còn thấy. `xdg-desktop-portal-cosmic` crash (SEGV, 325 dòng "Broken pipe") chỉ xảy ra lúc tắt máy 10:09:14, khi compositor đã dừng, không phải lỗi lúc dùng.
-13. ⏳ **Dọn mục Windows còn sót** — mục "Windows Boot Manager" trong firmware và GRUB của Ubuntu trỏ vào `sdb` đã xoá (`efibootmgr`, `update-grub`).
+13. ⏳ **Dọn mục Windows còn sót** — làm cùng đợt giai đoạn 8 theo quyết định dọn mục boot bằng `efibootmgr` (`docs/SPEC.md`); mục "Windows Boot Manager" trong firmware và GRUB của Ubuntu trỏ vào `sdb` đã xoá (`efibootmgr`, `update-grub`).
 14. ⏳ **Âm thanh qua cổng của GPU rời** — `snd_hda_intel 0000:01:00.1` lỗi -22 "Too small PCI BAR0" trên kernel OchnaOS (không cấp được BAR), cùng thiết bị chạy trên kernel Ubuntu; chỉ ảnh hưởng âm thanh qua DP của GPU rời.
 16. ⏳ **Bluetooth mất đầu câu ở lần phát đầu** — loa LES-105: lần phát đầu sau khi rảnh nghe "nt left" thay vì "Front left", các lần sau đủ; đoán do PipeWire cho thiết bị Bluetooth ngủ khi rảnh, mở lại mất vài trăm ms (chưa kiểm). Hướng thử: `session.suspend-timeout-seconds = 0` cho node `bluez_output.*` (đánh đổi: tốn pin hơn khi không phát). Làm cùng vòng tinh chỉnh giao diện.
     - 2026-12-03 anh hoãn: việc thử cần phát file wav trên giao diện desktop, chưa làm lúc này (lệnh phát thử từ terminal: `pw-play /usr/share/sounds/alsa/Front_Left.wav`, chưa kiểm file có trên OchnaOS).
@@ -287,6 +287,14 @@
     - **Thư mục nhà:** `~/.ssh` (khoá `id_ed25519`, `known_hosts`); `~/.gitconfig` (`user.name`, `user.email`); đăng nhập `gh` (`~/.config/gh`) và Claude (`~/.claude`, `~/.claude.json`, gồm `CLAUDE.md`, `settings.json`, `hooks/`); `~/.config/environment.d` (biến cho fcitx), `~/.config/fcitx5`; `~/.config/cosmic` (panel, dock, phím tắt, theme); `.bashrc` không khác bản mặc định.
     - **Tự chạy của gaos:** autostart `gaos-reddit-chromium.desktop` (hồ sơ Chromium riêng ở `~/snap/chromium/common/reddit`, đang giữ đăng nhập) và `org.fcitx.Fcitx5.desktop`; user unit `gaos-portal.service`, `news-radar-nightly.timer`.
     - **Chưa rà:** file trong `/usr/local/bin` (`ochna-anim-summary`, `ochna-replay`) thuộc gói nào hay chép tay; dữ liệu trong `~/vms` và `~/ochna-buildroot` (dựng lại được, chưa quyết có mang theo).
+
+26. ⏳ **Giai đoạn 8: việc phải làm rõ trước đêm cài** — chưa bắt đầu; điều kiện trước của SPEC là giai đoạn 7 đạt (sớm nhất 2026-12-18).
+    - **Anh duyệt danh sách file giữ lại trong các chỗ bị bỏ qua** (tiêu chí 1 đòi danh sách đúng). Đề xuất: giữ `*.log`, `*.txt`, `*.md`, `*.png`, `*.ppm` ở mọi tầng; bỏ ảnh đĩa, ISO, cây mã nguồn và sản phẩm build.
+    - **Mã hoá bản trên ổ rời:** OchnaOS có `openssl`, chưa có `gpg` hay `age`; chọn công cụ (gói mới thì anh duyệt) và chỗ giữ mật khẩu ngoài laptop.
+    - **Ổ rời:** kiểm định dạng filesystem có chứa được một file lớn không.
+    - **HDD:** chưa đo chỗ trống; `sudo mount -o ro /dev/sda1 /mnt && df -h /mnt && sudo umount /mnt`.
+    - **Chưa kiểm:** `tar --compare` có so xattr không; thử trước khi dùng làm bằng chứng cho tiêu chí 1.
+    - **Đêm cài không có `p4`:** trình cài từ chối ổ đích còn phân vùng đang mount, nên repo, `out/`, run sheet và hook của gaos đều vắng. Chép sẵn image, trình cài và run sheet sang SSD SATA; run sheet phải làm theo được khi không có Claude.
 
 ## Ý tưởng đã ghi (icebox)
 
