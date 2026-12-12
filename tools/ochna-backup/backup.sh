@@ -25,17 +25,34 @@ read -r -a GPG_OPTS <<< "${OCHNA_BACKUP_GPG_OPTS:-}"
 
 die() { echo "REFUSED: $*" >&2; exit 2; }
 
-disk_of() { # /dev/nvme0n1p4 -> nvme0n1 ; /dev/sdb2 -> sdb
-    local src; src=$(findmnt -no SOURCE -T "$1") || die "cannot find the file system of $1"
-    # A source that is not a block device (tmpfs in the tests) has no disk: print nothing, not an error.
-    lsblk -no PKNAME "$src" 2>/dev/null | head -n1 || true
+disk_of() { # /dev/nvme0n1p4 -> nvme0n1 ; /dev/sdb2 -> sdb ; empty only for the tests (ALLOW_RW=1) on a tmpfs
+    local src out
+    src=$(findmnt -no SOURCE -T "$1" | head -n1) || die "cannot find the file system of $1"
+    src=${src%%\[*}   # a bind mount shows /dev/nvme0n1p4[/gino/Desktop/projects]: keep the device
+    case $src in
+        /dev/*) ;;
+        *) [ "$ALLOW_RW" = 1 ] && return 0; die "$1 is not on a block device ($src), so the disk cannot be told" ;;
+    esac
+    out=$(lsblk -no PKNAME "$src" 2>/dev/null) || die "lsblk cannot tell the disk of $src"
+    out=${out%%$'\n'*}
+    [ -n "$out" ] || out=$(basename "$src")   # a whole-disk device has no parent
+    echo "$out"
 }
 
+# p4 is mounted twice (the fstab mount and the Desktop/projects bind), and each mount has its own ro flag, so every
+# mount of the file system that holds $1 must be read-only, and so must the file system itself.
 check_src() {
     [ -d "$1" ] || die "$1 is not a directory"
-    if [ "$ALLOW_RW" != 1 ]; then
-        findmnt -no OPTIONS -T "$1" | tr ',' '\n' | grep -qx ro || die "$1 is mounted read-write; mount it read-only first (p4 must be frozen)"
-    fi
+    [ "$ALLOW_RW" != 1 ] || return 0
+    local mm id opts rw=
+    mm=$(findmnt -no MAJ:MIN -T "$1" | head -n1 | tr -d ' ')
+    [ -n "$mm" ] || die "cannot find the file system of $1"
+    findmnt -no FS-OPTIONS -T "$1" | head -n1 | tr ',' '\n' | grep -qx ro || rw=1
+    while read -r id opts; do
+        [ "$id" = "$mm" ] || continue
+        printf '%s\n' "$opts" | tr ',' '\n' | grep -qx ro || rw=1
+    done < <(findmnt -rn -o MAJ:MIN,OPTIONS)
+    [ -z "$rw" ] || die "$1: the file system or one of its mounts is read-write; unmount the Desktop/projects bind, then mount it read-only (p4 must be frozen)"
 }
 
 check_dest() { # $1 = destination directory (may not exist yet; its parent is looked at)

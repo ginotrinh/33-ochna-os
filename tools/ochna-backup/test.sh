@@ -23,6 +23,10 @@ mk_src() { # fresh source tree, plan and archive in $T/work and $T/hdd
     head -c 3000 /dev/urandom > "$g/blob.bin"
     ln "$g/notes.txt" "$g/hard2"
     ln -s notes.txt "$g/sym"
+    mkfifo "$g/fifo"
+    python3 -c "import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])" "$g/sock"
+    echo a > "$g/acl"; setfacl -m u:nobody:r "$g/acl"
+    mkdir "$g/acldir"; setfacl -d -m u:nobody:rx "$g/acldir"
     echo x > "$g/xa"
     sx "$g/xa" user.k 7631
     sx "$g/xa" user.bin ff007a
@@ -56,6 +60,8 @@ listed gino/Desktop/projects/33-ochna-os/build/p50-run1.txt; ok "an evidence fil
 ! listed gino/Desktop/projects/33-ochna-os/build/huge.log; ok "a log over keep-max-bytes is dropped" $?
 ! listed gino/Desktop/projects/33-ochna-os/build/clip.mp4; ok "a file not matching the keep globs is dropped" $?
 grep -q 'dropped gino/vms: 1 files' "$T/plan.out"; ok "plan prints what each rule dropped" $?
+! listed gino/sock && listed gino/fifo; ok "a socket is left out of the list, a fifo is archived" $?
+grep -q 'system.posix_acl_access x1' "$T/plan.out" && grep -q 'system.posix_acl_default x1' "$T/plan.out" && grep -q 'user.bin x1' "$T/plan.out"; ok "plan prints xattr and ACL names, not values" $?
 
 bash "$B" create "$T/src" "$T/work" "$T/hdd" > /dev/null; ok "create exits 0" $?
 bash "$B" verify "$T/src" "$T/work" "$T/hdd/p4.tar.zst" > "$T/verify.out" 2>&1; ok "a clean backup verifies with 0 differences" $?
@@ -70,6 +76,9 @@ grep -q 'PASS tar --compare' "$T/v.out" && grep -q 'FAIL xattr' "$T/v.out"; ok "
 fresh
 python3 -c "import os,sys; os.removexattr(sys.argv[1], 'user.k')" "$T/src/gino/xa"
 bash "$B" verify "$T/src" "$T/work" "$T/hdd/p4.tar.zst" > "$T/v.out" 2>&1; [ $? != 0 ]; ok "xattr removed: verify fails" $?
+fresh
+setfacl -m u:nobody:rw "$T/src/gino/acl"
+bash "$B" verify "$T/src" "$T/work" "$T/hdd/p4.tar.zst" > "$T/v.out" 2>&1; [ $? != 0 ]; ok "ACL changed: verify fails" $?
 fresh
 echo changed >> "$T/src/gino/blob.bin"
 bash "$B" verify "$T/src" "$T/work" "$T/hdd/p4.tar.zst" > "$T/v.out" 2>&1; [ $? != 0 ]; ok "content changed: verify fails" $?
@@ -93,7 +102,16 @@ unset OCHNA_BACKUP_GPG_OPTS
 
 echo "-- refusals"
 OCHNA_BACKUP_ALLOW_RW=0 bash "$B" check-src "$T/src" > /dev/null 2>&1; [ $? = 2 ]; ok "a read-write source is refused" $?
+PROJ=$HOME/Desktop/projects
+if findmnt -no SOURCE -T "$PROJ" 2> /dev/null | grep -q '^/dev/nvme0n1p4\['; then
+    bash "$B" check-dest "$PROJ/backup-test-never-created" > /dev/null 2>&1; [ $? = 2 ]; ok "a destination under the p4 bind mount is refused" $?
+    [ ! -e "$PROJ/backup-test-never-created" ]; ok "the refused bind-mount destination was not created" $?
+    OCHNA_BACKUP_ALLOW_RW=0 bash "$B" check-src "$PROJ" > /dev/null 2>&1; [ $? = 2 ]; ok "the p4 bind mount is refused as a source while it is read-write" $?
+else
+    echo "SKIP bind-mount cases (no p4 bind at $PROJ)"
+fi
 if [ -d /mnt/ubuntu-home/gino ]; then
+    OCHNA_BACKUP_ALLOW_RW=0 bash "$B" check-src /mnt/ubuntu-home > /dev/null 2>&1; [ $? = 2 ]; ok "p4 at its fstab mount is refused as a source while read-write" $?
     bash "$B" check-dest /mnt/ubuntu-home/gino/backup-test-never-created > /dev/null 2>&1; [ $? = 2 ]; ok "a destination on nvme0n1 is refused" $?
     [ ! -e /mnt/ubuntu-home/gino/backup-test-never-created ]; ok "the refused destination was not created" $?
 else

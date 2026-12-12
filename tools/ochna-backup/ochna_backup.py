@@ -8,7 +8,7 @@
 
 Why this exists: `tar --compare` exits 0 for a changed or removed xattr (measured 2026-12-12 on tar 1.35), so it cannot be
 the evidence of SPEC stage 8 criterion 1 alone. `check` compares the archive's pax headers with what the source has at verify time.
-Limits: ACLs are compared by presence only (tar stores them as text, the kernel as binary); owner, mode, mtime, content
+Limits: needs root to see security.* and trusted.* xattrs of root-owned files; owner, mode, mtime, content
 and links are checked by `tar --compare` in backup.sh verify.
 """
 import fnmatch
@@ -18,7 +18,6 @@ import stat
 import sys
 import tarfile
 
-ACL_ACCESS, ACL_DEFAULT = "system.posix_acl_access", "system.posix_acl_default"
 
 
 def load_conf(path):
@@ -42,16 +41,11 @@ def load_conf(path):
 
 
 def xattrs_of(path):
-    """{name: sha256 of value} of one path, no symlink following; ACLs become presence flags. Raises OSError."""
+    """{name: sha256 of value} of one path, no symlink following. POSIX ACLs are the kernel xattrs system.posix_acl_*,
+    so they are compared by value like any other xattr. Raises OSError."""
     out = {}
     for name in os.listxattr(path, follow_symlinks=False):
-        value = os.getxattr(path, name, follow_symlinks=False)
-        if name == ACL_ACCESS:
-            out["acl.access"] = ""
-        elif name == ACL_DEFAULT:
-            out["acl.default"] = ""
-        else:
-            out["xattr." + name] = hashlib.sha256(value).hexdigest()
+        out[name] = hashlib.sha256(os.getxattr(path, name, follow_symlinks=False)).hexdigest()
     return out
 
 
@@ -61,7 +55,7 @@ def plan(src, conf_path, work):
     root_dev = os.lstat(src).st_dev
     drop = set(conf["drop"])
     names, manifest, emitted = [], {}, set()
-    dropped, kept, errors, other_fs = {}, {}, [], []
+    dropped, kept, errors, other_fs, sockets, xnames = {}, {}, [], [], [], {}
     total = {"bytes": 0}
 
     def emit(rel, st):
@@ -74,6 +68,8 @@ def plan(src, conf_path, work):
             return
         if x:
             manifest[rel] = x
+            for n in x:
+                xnames[n] = xnames.get(n, 0) + 1
         if stat.S_ISREG(st.st_mode):
             total["bytes"] += st.st_size
 
@@ -95,6 +91,10 @@ def plan(src, conf_path, work):
             st = e.stat(follow_symlinks=False)
             if st.st_dev != root_dev:
                 other_fs.append(r)
+                continue
+            if stat.S_ISSOCK(st.st_mode):
+                # tar skips sockets with a warning; a socket in the list would make the member count never match.
+                sockets.append(r)
                 continue
             isdir = stat.S_ISDIR(st.st_mode)
             if root is None and r in drop:
@@ -129,7 +129,10 @@ def plan(src, conf_path, work):
         f.write(str(total["bytes"]))
     gib = 1 << 30
     print(f"archived paths: {len(names)}; regular file bytes: {total['bytes']} ({total['bytes'] / gib:.1f} GiB)")
-    print(f"paths with xattrs or ACL: {len(manifest)}")
+    print(f"paths with xattrs or ACL: {len(manifest)}; names (not values): "
+          + ", ".join(f"{n} x{c}" for n, c in sorted(xnames.items())))
+    for r in sockets:
+        print(f"skipped, socket (tar does not archive sockets): {r}")
     for r in sorted(dropped):
         print(f"dropped {r}: {dropped[r][0]} files, {dropped[r][1] / gib:.1f} GiB; kept inside: {kept[r][0]} files, {kept[r][1] / gib:.3f} GiB")
     for r in other_fs:
@@ -168,12 +171,10 @@ def check(src, work):
                 continue  # a hard link carries no xattrs of its own; the first name of the inode does
             got = {}
             for k, v in member.pax_headers.items():
+                # GNU tar writes an ACL twice: as SCHILY.acl.* text and as the raw system.posix_acl_* xattr. Only the
+                # raw one is read here (it is what the kernel holds); the text form is ignored.
                 if k.startswith("SCHILY.xattr."):
-                    got["xattr." + k[len("SCHILY.xattr."):]] = hashlib.sha256(v.encode("utf-8", "surrogateescape")).hexdigest()
-                elif k == "SCHILY.acl.access":
-                    got["acl.access"] = ""
-                elif k == "SCHILY.acl.default":
-                    got["acl.default"] = ""
+                    got[k[len("SCHILY.xattr."):]] = hashlib.sha256(v.encode("utf-8", "surrogateescape")).hexdigest()
             if got != want.get(name, {}):
                 bad.append(f"{name}: source {sorted(want.get(name, {}))}, archive {sorted(got)}"
                            + ("" if set(got) != set(want.get(name, {})) else " (same names, a value differs)"))
