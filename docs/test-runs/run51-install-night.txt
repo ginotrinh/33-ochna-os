@@ -1,0 +1,115 @@
+RUN 51: install night, OchnaOS onto the NVMe
+============================================
+Read it to the end first. Runs without Claude. Several hours:
+the HDD is SMR, long writes slow down, so the backup is the
+long part. Keep the charger plugged in the whole time.
+
+Before you start, decide ONE passphrase for the encrypted copy
+and keep it OUTSIDE the laptop (paper or another device). It is
+typed at gpg prompts. Never in a command, a file, or chat.
+
+Plugged in: the external drive GDATA and the HDD DEVOPS.
+Booted into OchnaOS from the SATA SSD (F12).
+
+PART 0  Prepare (day before is fine, needs network)
+---------------------------------------------------
+sudo ochna-update
+dpkg -s ochna-install ochna-boot | grep -E 'Package|Version'
+
+Download the install image of the latest CI "base" run:
+mkdir -p ~/install-night
+cd ~/Desktop/projects/33-ochna-os
+gh run list --workflow base --limit 3
+gh run download <run id> -n <artifact name> -D ~/install-night
+cd ~/install-night && sha256sum -c ochna-base.img.zst.sha256
+
+Copy everything the night needs OFF p4 (p4 is unmounted later):
+cd ~/Desktop/projects/33-ochna-os
+cp -r tools/ochna-backup ~/install-night/
+cp docs/test-runs/run51-* docs/stage8-carry-over.md ~/install-night/
+cd ~ && ls install-night install-night/ochna-backup
+
+Save the "before" state (criterion 5 compares against it):
+cd ~/install-night
+apt-mark showmanual > before-apt.txt
+snap list > before-snap.txt
+sudo sfdisk -d /dev/nvme0n1 > nvme-before.sfdisk
+sudo sfdisk -d /dev/sda > sda-before.sfdisk
+sudo sfdisk -d /dev/sdc > sdc-before.sfdisk
+sudo blkid > blkid-before.txt
+
+Quiet the machine:
+systemctl --user stop news-radar-nightly.timer
+Close Claude sessions, editors and terminals that are inside
+~/Desktop/projects. The next part unmounts it.
+
+PART 1  Freeze p4 and back it up
+--------------------------------
+cd ~/install-night
+script -q -e -c "sudo bash ochna-backup/night.sh" night-backup.log
+
+It asks twice: "Plan correct?" (read the sizes, the dropped
+trees, ERROR lines must be 0) and the gpg passphrase (3 times).
+It ends with BACKUP OK and a SHA-256. Write the SHA-256 down.
+Not OK, or any error: STOP, do not go on, keep night-backup.log.
+
+PART 2  Look at what will be erased
+-----------------------------------
+sudo umount /mnt/night/p4
+sudo e2fsck -fn /dev/nvme0n1p4 > ~/install-night/e2fsck-before.txt 2>&1; echo $?
+sudo bash ~/install-night/run51-install.sh
+
+Wanted in the output: three ERASED lines, one KEPT line with
+start 256110592. Anything else: STOP.
+
+=== GATE: STOP HERE ===
+Nothing has been erased so far. Next is the part you cannot undo
+(the three Ubuntu partitions). Go on only when you have decided
+it, after reading BACKUP OK and the output of part 2.
+
+PART 3  Install (erases the three Ubuntu partitions)
+----------------------------------------------------
+cd ~/install-night
+script -q -e -c "sudo bash run51-install.sh --go" install.log
+
+It prints what it erases, asks you to type the disk name, then
+asks for the user name, password and host name. Keep user gino.
+Wanted: it ends with "installed" and exit 0.
+Error before the table is written: nothing changed, run again.
+Error after the table is written: see PART R, do not rerun the
+same command.
+
+PART 4  First boot from the NVMe
+--------------------------------
+Reboot, F12, pick the NVMe entry. Then:
+findmnt -no SOURCE /
+sudo sfdisk -d /dev/nvme0n1 > ~/nvme-after.sfdisk
+sudo mount -o ro /dev/disk/by-id/<SATA SSD id>-part2 /mnt
+cp /mnt/home/gino/install-night/*.sfdisk /mnt/home/gino/install-night/e2fsck-before.txt ~/
+sudo umount /mnt
+
+Criterion 5 (data partition untouched): the p4 line of
+~/nvme-after.sfdisk is the same as in ~/nvme-before.sfdisk
+(start 256110592, size 1697411072, same uuid);
+sudo e2fsck -fn /dev/nvme0n1p4 gives the same exit code and
+kind of messages as ~/e2fsck-before.txt;
+sudo sfdisk -d /dev/sda and /dev/sdc equal the before files.
+
+Then follow ~/install-night/stage8-carry-over.md item by item
+(the SATA root is mounted read-only the same way as above).
+
+Firmware boot entries (criterion 8):
+sudo apt-get install -y efibootmgr
+sudo efibootmgr -v
+Show the list to Claude or decide yourself: delete the Ubuntu
+entry and any entry pointing at an erased partition, put the
+NVMe first. Delete one entry: sudo efibootmgr -b <XXXX> -B
+
+PART R  Recovery
+----------------
+(filled in after it is tried in the VM; see HANDOFF item 26)
+
+FOR CLAUDE
+----------
+Read night-backup.log, install.log, the *.sfdisk and
+e2fsck files. The logs can hold private names: never commit them.
