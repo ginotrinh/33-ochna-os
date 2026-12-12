@@ -289,7 +289,7 @@
     - **Chưa rà:** file trong `/usr/local/bin` (`ochna-anim-summary`, `ochna-replay`) thuộc gói nào hay chép tay; dữ liệu trong `~/vms` và `~/ochna-buildroot` (dựng lại được, chưa quyết có mang theo).
 
 26. ⏳ **Giai đoạn 8: chuyển sang NVMe ngay (anh, 2026-12-11), việc phải làm rõ trước đêm cài** — không chờ giai đoạn 7; xong chuyển mới làm các việc treo (`os-release`, âm thanh sang tai nghe, gói kernel cũ, giật khi thức, loa mất đầu câu).
-    - **Kế hoạch:** `docs/PLAN.md` mục Giai đoạn 8; bước 2 tới 5 xong 2026-12-11 (SPEC tiêu chí 4 đã tick).
+    - **Kế hoạch:** `docs/PLAN.md` mục Giai đoạn 8; bước 2 tới 7 xong 2026-12-11 và 2026-12-12 (SPEC tiêu chí 4 đã tick; bước 6 `fd382f8`: menu `ochna-boot` bỏ dòng Ubuntu khi không có loader, thử QEMU; bước 7: `docs/stage8-carry-over.md`, `tools/ochna-backup/`, `tools/ochna-backup/test.sh` toàn PASS trên cây giả).
     - **Run 49 đạt một phần (2026-12-11 20:36, log `~/ochna-run49.txt`, không đưa vào git):** NVMe SMART PASSED, mòn 2%, 0 lỗi dữ liệu; ổ rời SMART PASSED, 0 sector hỏng, là ổ 1.5 TB exFAT; `DEVOPS` trống 1.2 TB; bảng phân vùng lưu ở `~/nvme0n1.sfdisk` trên SSD SATA, `p4` khớp số trong SPEC.
     - **Run 49b đạt (20:38):** HDD và SSD SATA SMART PASSED, 0 sector cấp lại, 0 sector chờ; HDD là loại SMR nên ghi dài chậm dần; ổ rời `GDATA` trống 211 GB trên 1.4 TB.
     - **Dịch vụ (anh quyết 2026-12-11):** `docs/SPEC.md` đoạn "Quyết định" của giai đoạn 8.
@@ -297,14 +297,16 @@
     - **FortiClient trên OchnaOS:** gói không kéo `pkexec`, thiếu nó thì nút mở khoá không phản ứng (cài `pkexec`, chờ anh xác nhận). Image desktop chưa có `pkexec`: quyết có đưa vào `ochna-desktop` không.
     - **Sang bản NVMe làm lại FortiClient:** cài gói và `pkexec`, chép chứng chỉ CA từ `~/ochna-vpn-carry/ca` của SSD SATA, cài `vpn-drop-lan-overlap` từ gaos, rồi anh Restore cấu hình và import chứng chỉ cá nhân. `run50-vpn.sh` đọc `p2` của Ubuntu nên không chạy lại được sau khi xoá.
     - **VPN kết nối được trên OchnaOS (2026-12-11 tối, anh xác nhận):** xuất lại chứng chỉ từ Mac, đổi sang AES bằng `openssl pkcs12 -legacy` (Mac xuất `RC2-40`), dùng file `priv-cert-2026-12-11-aes.p12` trong `~/Documents/tma-forticlient-data/`, mang file này sang bản NVMe. Đã kiểm: có IP tunnel và route qua VPN, `vpn-drop-lan-overlap.service` chạy, đường internet vẫn đi mạng nhà; chưa thử truy cập host nội bộ. `ubuntu-old.keyring` đã xoá; `seahorse` còn cài, gỡ nếu anh không cần.
-    - **Việc agent kế tiếp:** `docs/PLAN.md` giai đoạn 8 bước 6 (`ochna-boot` không thêm dòng Ubuntu), rồi bước 7.
+    - **Việc agent kế tiếp:** `docs/PLAN.md` giai đoạn 8 bước 8 (image CI mới nhất, chạy lại `install-replace-test.sh` và `install-test.sh` trên đó) và bước 9 (run sheet đêm cài). Cả hai cần anh bảo push để CI build trình cài và menu mới; image không cài `ochna-boot`, nên menu sửa chỉ tới hai bản OchnaOS qua apt.
+    - **Menu:** thử `ls /boot/efi/EFI` ở ESP của SSD SATA (cần `sudo`): thư mục `ubuntu` còn ở đó thì dòng Ubuntu vẫn hiện trên menu NVMe. `find_ubuntu` chạy mỗi lần boot; lần thử trên P50 xem menu có hiện chậm không.
     - **Run sheet đêm cài (bước 9):** gỡ mount `/home/gino/Desktop/projects` rồi `/mnt/ubuntu-home` trước khi cài; trình cài hỏng sau khi đã ghi bảng thì chạy lại với `--erase` là hai PARTUUID mới nó in ra (chưa thử), hoặc phục hồi bảng từ `~/nvme0n1.sfdisk` (chưa thử). Thử một lần trong máy ảo trước.
     - **Trình cài mới chỉ có trong repo:** `.deb` ở `out/desktop/ochna-install/`; kho apt nhận sau khi anh bảo push và CI build.
     - **Chưa xem:** `/var` trên `p2` (23 GB) gồm những gì, `/root/.ssh` của Ubuntu.
-    - **Mã hoá bản trên ổ rời:** OchnaOS có `openssl`, chưa có `gpg` hay `age`; chọn công cụ (gói mới thì anh duyệt) và chỗ giữ mật khẩu ngoài laptop.
+    - **Mã hoá bản trên ổ rời:** dùng `gpg` đối xứng AES256 (`gnupg` 2.4.8 có sẵn trên OchnaOS, không cần gói mới; kiểm nó có trong image hay chỉ là phụ thuộc của gói cài tay). Còn anh chọn chỗ giữ mật khẩu ngoài laptop; mật khẩu chỉ gõ ở dấu nhắc của `gpg`, không vào lệnh, biến môi trường hay log.
     - **Ổ rời:** kiểm định dạng filesystem có chứa được một file lớn không.
     - **HDD:** chưa đo chỗ trống; `sudo mount -o ro /dev/sda1 /mnt && df -h /mnt && sudo umount /mnt`.
-    - **Chưa kiểm:** `tar --compare` có so xattr không; thử trước khi dùng làm bằng chứng cho tiêu chí 1.
+    - **Đã kiểm 2026-12-12:** `tar --compare` (tar 1.35) KHÔNG thấy xattr đổi hay bị xoá (thoát 0), thấy mode, mtime, hardlink, symlink. `tools/ochna-backup/ochna_backup.py check` so xattr và có mặt ACL của kho với nguồn lúc verify; ACL chỉ so có hay không. `security.*` và owner chỉ kiểm khi chạy bằng `root`, nên lần chạy thật trên `p4` (đóng băng, chỉ đọc, `sudo`) là bằng chứng cho tiêu chí 1; chưa chạy.
+    - **Sao lưu chưa chạy thật:** `p4` dùng 589 GiB, năm chỗ bỏ qua nặng khoảng 473 GiB (cận dưới, `du` không `sudo`), nên bản sao cỡ 116 GiB trước khi nén, vừa SSD SATA, HDD và `GDATA`. `backup.sh plan` in phần giữ lại (log, ảnh, `*.txt`, `*.md` ≤ 20 MiB trong năm chỗ): anh duyệt danh sách glob ở `tools/ochna-backup/drop.conf` trước khi chạy. HDD là NTFS (`ntfs3` có trong kernel, chưa thử ghi).
     - **Đêm cài không có `p4`:** trình cài từ chối ổ đích còn phân vùng đang mount, nên repo, `out/`, run sheet và hook của gaos đều vắng. Chép sẵn image, trình cài và run sheet sang SSD SATA; run sheet phải làm theo được khi không có Claude.
 
 ## Ý tưởng đã ghi (icebox)
