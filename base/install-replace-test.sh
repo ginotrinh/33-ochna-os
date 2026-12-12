@@ -165,6 +165,19 @@ if [ "$MODE" = replace ]; then
     for u in $U1 $U2 $U3; do grep -q "PARTUUID $u" "$VM_DIR/rep-run.txt" && pass "erase list names $u" || bad "erase list names $u"; done
 fi
 NEW_PU="$(sed -n 's/^OchnaOS installed.*root PARTUUID \([0-9a-f-]*\).*/\1/p' "$VM_DIR/rep-run.txt")"
+if [ "$MODE" = replace ] && [ "${RERUN:-0}" = 1 ]; then
+    # OCHNA-G8: recovery path of the install night. After the table was written, a rerun must name the two new partitions
+    # (printed by the first run) in --erase, keep the data partition, and leave it byte for byte as it was.
+    ESP_PU="$(sed -n 's/.*new ESP PARTUUID \([0-9a-f-]*\), new root PARTUUID \([0-9a-f-]*\).*/\1/p' "$VM_DIR/rep-run.txt")"
+    ROOT_PU="$(sed -n 's/.*new ESP PARTUUID \([0-9a-f-]*\), new root PARTUUID \([0-9a-f-]*\).*/\2/p' "$VM_DIR/rep-run.txt")"
+    [ -n "$ESP_PU" ] && [ -n "$ROOT_PU" ] && pass "the first run printed the two new PARTUUIDs" || bad "the first run printed the two new PARTUUIDs"
+    "${SSH[@]}" "udevadm settle; sleep 5"
+    log "rerun with --erase of the two new partitions"
+    "${SSH[@]}" "printf 'virtio-ochnatarget\ntest-pw-g8\ntest-pw-g8\n' | $BASE --disk $T --keep $KEEP --erase $ESP_PU --erase $ROOT_PU" > "$VM_DIR/rep-run2.txt" 2>&1
+    same "rerun exit" 0 $?
+    sed -n '/WILL BE ERASED/,$p' "$VM_DIR/rep-run2.txt"
+    NEW_PU="$(sed -n 's/^OchnaOS installed.*root PARTUUID \([0-9a-f-]*\).*/\1/p' "$VM_DIR/rep-run2.txt")"
+fi
 "${SSH[@]}" "udevadm settle; sleep 10"
 check "systemd did not mount the target again" "! findmnt -rn -o SOURCE | grep -q '^/dev/vdb'"
 poweroff_vm

@@ -107,7 +107,30 @@ NVMe first. Delete one entry: sudo efibootmgr -b <XXXX> -B
 
 PART R  Recovery
 ----------------
-(filled in after it is tried in the VM; see HANDOFF item 26)
+The installer failed or the power went off in part 3.
+
+1. Read the last lines of install.log.
+   - Failed BEFORE "writing the partition table": nothing was
+     changed. Fix the cause, run part 3 again.
+   - Failed AFTER that line (or power loss): the three Ubuntu
+     partitions are already gone, the data partition is not
+     touched. Do NOT run part 3 as it is.
+2. If this OchnaOS (SATA SSD) still boots, run, in this order:
+   sudo bash ~/install-night/run51-install.sh --rerun
+   read the output (2 ERASED lines, KEPT start 256110592), then
+   sudo bash ~/install-night/run51-install.sh --rerun --go
+   Tried in the VM: the second run replaces the first run's two
+   partitions, the data partition stays byte for byte the same,
+   the system boots.
+3. If the installer cannot run at all: the Ubuntu system is
+   gone either way. The data partition is still there. Boot
+   this SATA OchnaOS, mount the data partition read-only
+   (sudo mount -o ro UUID=ba1631bb-1e37-495a-ac93-a22499dff8f6 /mnt),
+   and the backup from part 1 is on the HDD, the SSD and GDATA.
+   Do not repair anything by hand: send install.log to Claude.
+Restoring the old partition table from nvme-before.sfdisk
+was NOT tried and would not bring Ubuntu back (the contents
+of its partitions are what was erased). Do not use it.
 
 FOR CLAUDE
 ----------

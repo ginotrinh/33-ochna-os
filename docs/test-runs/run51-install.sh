@@ -2,6 +2,7 @@
 # OCHNA-G8: build the ochna-install command for the P50 NVMe from its live partition table, so nothing is typed by hand.
 # Usage: sudo bash run51-install.sh            print what would be erased and kept, and the command; writes nothing
 #        sudo bash run51-install.sh --go       the same, then run ochna-install (it asks you to type the disk name)
+#        add --rerun after an install that failed once the table was written (erases the 2 new partitions instead of 3)
 # The data partition is found by its start sector, then its size and PARTUUID must match the numbers of SPEC stage 8
 # criterion 5; any difference stops here. The three partitions in front of it are the ones to erase.
 set -euo pipefail
@@ -31,7 +32,13 @@ while IFS= read -r line; do
     fi
 done <<< "$dump"
 [ -n "$keep" ] || die "no partition starts at sector $KEEP_START"
-[ "${#erase[@]}" = 3 ] || die "expected 3 partitions to erase, found ${#erase[@]}"
+if [[ " $* " == *" --rerun "* ]]; then
+    # Recovery after a failed install: the table already holds the new ESP and root (2 partitions in front of the data one).
+    # Tried in the VM (base/install-replace-test.sh with RERUN=1): the data partition stays byte for byte the same.
+    [ "${#erase[@]}" = 2 ] || die "--rerun expects 2 partitions in front of the data partition, found ${#erase[@]}"
+else
+    [ "${#erase[@]}" = 3 ] || die "expected 3 partitions to erase, found ${#erase[@]} (after a failed install use --rerun)"
+fi
 byid=""
 for f in /dev/disk/by-id/nvme-*; do
     case $f in *-part*|*nvme-eui.*) continue ;; esac
@@ -47,4 +54,4 @@ cmd=(ochna-install --image "$IMG" --disk "$byid" --keep "$keep")
 for e in "${erase[@]}"; do cmd+=(--erase "$e"); done
 echo "Command:"
 printf '  %q' "${cmd[@]}"; echo
-if [ "${1:-}" = --go ]; then exec "${cmd[@]}"; fi
+if [[ " $* " == *" --go "* ]]; then exec "${cmd[@]}"; fi
