@@ -71,10 +71,11 @@ Cách đưa sang chung: bản OchnaOS trên SSD SATA không bị trình cài đ�
   - Đưa sang: cài gói và `pkexec`, chép CA, cài unit từ gaos, anh Restore cấu hình và import chứng chỉ trong FortiClient.
   - Kiểm: có IP tunnel và route qua VPN, `vpn-drop-lan-overlap.service` chạy, đường internet vẫn đi mạng nhà.
 
-## Chưa quyết hoặc chưa rà
+## Công cụ dựng thử và dữ liệu dựng lại được
 
-- `/usr/local/bin/ochna-anim-summary`, `/usr/local/bin/ochna-replay`: chưa biết thuộc gói nào hay chép tay; rà trước đêm cài.
-- `~/vms`, `~/ochna-buildroot`: dựng lại được; anh quyết có mang theo không. Bản trên `p4` (`vms`) nằm trong danh sách bỏ qua của sao lưu.
+- **`/usr/local/bin/ochna-anim-summary`, `/usr/local/bin/ochna-replay`:** công cụ chẩn đoán do `tools/ochna-splash/p50-login.sh` chép vào máy (không thuộc gói nào, `dpkg -S` không thấy). Không mang sang. Cần lại thì chạy script đó từ repo, hoặc chép từ `tools/ochna-splash/ochna-replay` và `desktop/anim-log-summary.py`.
+- **`~/vms`, `~/ochna-buildroot`:** dựng lại được, không mang sang theo mặc định. Bản trên `p4` (`vms`) nằm trong danh sách bỏ qua của sao lưu; muốn giữ thì sửa `tools/ochna-backup/drop.conf`.
+- **ESP của SSD SATA:** chỉ có `BOOT` và `ochna` (kiểm 2026-12-12), không có thư mục `ubuntu`. Dòng Ubuntu trên menu chỉ hiện khi có loader Ubuntu ở ESP của ổ khác; sau khi cài, ESP của NVMe là của OchnaOS, nên cả hai bản OchnaOS không còn dòng Ubuntu (kiểm lại ở tiêu chí 8).
 
 ## Dịch vụ không mang sang (anh quyết 2026-12-11)
 
