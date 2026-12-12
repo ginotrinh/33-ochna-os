@@ -24,8 +24,9 @@ command -v gpg zstd python3 tar
 Download the install image of the latest CI "base" run:
 mkdir -p ~/install-night
 cd ~/Desktop/projects/33-ochna-os
-gh run list --workflow base --limit 3
-gh run download <run id> -n <artifact name> -D ~/install-night
+gh run list --workflow base --limit 3     # newest is the first row
+gh run download 48932598083 -n ochna-base-img -D ~/install-night
+# 48932598083 = base run of 2026-12-12 (kernel 6.18.67). A newer first row means a newer image: use its id instead.
 cd ~/install-night && sha256sum -c ochna-base.img.zst.sha256
 
 Copy everything the night needs OFF p4 (p4 is unmounted later):
