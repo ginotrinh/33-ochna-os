@@ -51,7 +51,7 @@ echo "== 4. create on the HDD"
 bash "$B" create "$M/p4" "$WORK" "$M/hdd/ochna-p4-backup"
 echo "== 5. copy to the SATA SSD"
 bash "$B" copy "$M/hdd/ochna-p4-backup/p4.tar.zst" "$WORK" "$SSD_DIR"
-echo "== 6. encrypt onto the external drive (gpg asks for the passphrase twice; keep it OUTSIDE the laptop)"
+echo "== 6. encrypt onto the external drive (gpg asks for the passphrase now and once more at the check; type the same one; keep it OUTSIDE the laptop)"
 bash "$B" encrypt "$SSD_DIR/p4.tar.zst" "$M/ext/ochna-p4-backup"
 
 echo "== 7. verify from the disks, not from the page cache"

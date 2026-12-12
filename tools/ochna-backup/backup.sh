@@ -21,7 +21,9 @@ TAR_OPTS=(--xattrs --xattrs-include='*' --acls --numeric-owner)
 # Test hooks only. OCHNA_BACKUP_ALLOW_RW lets the tests use a scratch tree; OCHNA_BACKUP_GPG_OPTS carries gpg options
 # (the tests give --batch --pinentry-mode loopback --passphrase-file <file>, a path, not the secret).
 ALLOW_RW=${OCHNA_BACKUP_ALLOW_RW:-0}
-read -r -a GPG_OPTS <<< "${OCHNA_BACKUP_GPG_OPTS:-}"
+# Default loopback: gpg asks on the terminal itself. The desktop pinentry (pinentry-gnome3 on the P50) needs a display
+# and a session bus, which `sudo` in a terminal does not have.
+read -r -a GPG_OPTS <<< "${OCHNA_BACKUP_GPG_OPTS:---pinentry-mode loopback}"
 
 die() { echo "REFUSED: $*" >&2; exit 2; }
 

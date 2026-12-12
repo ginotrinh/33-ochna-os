@@ -15,6 +15,11 @@ PART 0  Prepare (day before is fine, needs network)
 ---------------------------------------------------
 sudo ochna-update
 dpkg -s ochna-install ochna-boot | grep -E 'Package|Version'
+command -v gpg zstd python3 || echo "MISSING TOOL: install it before the night"
+
+The backup needs gpg, zstd, python3 and tar. Wanted: three paths
+(a missing one means install that package now, with network):
+command -v gpg zstd python3 tar
 
 Download the install image of the latest CI "base" run:
 mkdir -p ~/install-night
@@ -49,7 +54,8 @@ cd ~/install-night
 script -q -e -c "sudo bash ochna-backup/night.sh" night-backup.log
 
 It asks twice: "Plan correct?" (read the sizes, the dropped
-trees, ERROR lines must be 0) and the gpg passphrase (3 times).
+trees, ERROR lines must be 0) and the gpg passphrase (2 times,
+once to encrypt and once to check it; type the same one).
 It ends with BACKUP OK and a SHA-256. Write the SHA-256 down.
 Not OK, or any error: STOP, do not go on, keep night-backup.log.
 
