@@ -45,13 +45,18 @@ sudo sfdisk -d /dev/sdc > sdc-before.sfdisk
 sudo blkid > blkid-before.txt
 
 Quiet the machine:
-systemctl --user stop news-radar-nightly.timer
-Close Claude sessions, editors and terminals that are inside
-~/Desktop/projects. The next part unmounts it.
-
 PART 1  Freeze p4 and back it up
 --------------------------------
+Do this right before the backup, again after every reboot or
+new login (these services start by themselves):
+systemctl --user stop gaos-portal.service news-radar-nightly.timer
+Close Claude sessions, editors and terminals that are inside
+~/Desktop/projects. Open a new terminal, then:
 cd ~/install-night
+Check that nothing still uses p4. Wanted: no output at all.
+A line shows a process id and its command: close that program.
+sudo bash -c 'for p in /proc/[0-9]*; do { readlink $p/cwd $p/root $p/exe; ls -l $p/fd; cat $p/maps; } 2>/dev/null | grep -qE "/home/gino/Desktop/projects|/mnt/ubuntu-home" && echo "${p#/proc/} $(cat $p/comm)"; done'
+Then:
 script -q -e -c "sudo bash ochna-backup/night.sh" night-backup.log
 
 It asks twice: "Plan correct?" (read the sizes, the dropped
