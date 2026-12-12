@@ -435,7 +435,14 @@ fn main() -> Status {
     if found.len() > 1 {
         items.push(Item::Other);
     }
-    items.extend([Item::Firmware, Item::Ubuntu, Item::Reboot, Item::PowerOff]);
+    // OCHNA-G8: the Ubuntu line exists only when a loader of Ubuntu is on another ESP. Before this the line was always
+    // there, so after Ubuntu is erased from the NVMe the menu would still offer a boot that can only fail.
+    // Looked up once, at menu build; find_ubuntu only reads the other file systems.
+    items.push(Item::Firmware);
+    if boot::find_ubuntu().is_some() {
+        items.push(Item::Ubuntu);
+    }
+    items.extend([Item::Reboot, Item::PowerOff]);
     let mut m = Menu { entries: found, items, sel: 0, sub: None, countdown: true, edit: None, message: None, text_log: false };
 
     let mut c = Canvas::new(w, h);

@@ -298,3 +298,6 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
   - `base/install-test.sh` (cài cả ổ) toàn PASS với bản `e98eaf6`.
   - Image dùng để thử là `out/` ngày 2026-11-30 (kernel 6.18.65); bước 8 của kế hoạch phải chạy lại trên image CI mới nhất.
   - Khác kế hoạch bước 4: mỗi ca từ chối kiểm bộ đếm sector đã ghi, SHA-256 cả ổ tính một lần quanh cả loạt; đối chứng dùng trình cài mới ở chế độ cả ổ.
+
+- 2026-12-12 `tools/ochna-boot/src/main.rs`, `tools/ochna-boot/vm-ubuntu-line-test.sh` (`OCHNA-G8`): menu chỉ hiện dòng Ubuntu khi `find_ubuntu` thấy loader trên ESP của ổ khác. BUG: dòng luôn có, nên sau khi Ubuntu bị xoá khỏi NVMe menu vẫn mời một lần boot chỉ có thể lỗi. FIX: `items.push(Item::Ubuntu)` có điều kiện, tra một lần lúc dựng menu. WHY: chỉ đọc các ESP khác, không đổi gì ở đường boot Ubuntu khi loader có. Kết quả QEMU/OVMF (ảnh `out/ochna-boot-qemu/g8-*.png`): không có loader thì menu còn 4 dòng (OchnaOS, UEFI firmware settings, Reboot, Power off); có `\EFI\ubuntu\shimx64.efi` giả trên ESP thứ hai thì còn dòng Ubuntu 26.04; đối chứng bản `ochna-boot.efi` cũ vẫn hiện Ubuntu khi không có loader. Chưa thử trên P50; tiêu chí 8 còn vế firmware (efibootmgr).
+  - Build: chroot dựng có rustup 1.100.1 kèm target UEFI (cài trong `~/ochna-buildroot/root/root`, ngoài git, đúng dòng lệnh của CI).

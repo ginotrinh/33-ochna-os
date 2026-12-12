@@ -47,7 +47,8 @@ fn version_key(v: &str) -> Vec<u64> {
 }
 
 /// Entries on the ESP that holds this image, newest first. Errors yield an empty list (the menu then still offers
-/// Ubuntu, firmware settings, reboot and power off, and returning lets systemd-boot show its own entries).
+/// firmware settings, Ubuntu (only when its loader is found), reboot and power off, and returning lets systemd-boot
+/// show its own entries).
 pub fn load(fs: &mut FileSystem) -> Vec<Entry> {
     let mut out = Vec::new();
     let dir = match fs.read_dir(uefi::cstr16!("\\loader\\entries")) {
