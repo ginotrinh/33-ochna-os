@@ -487,8 +487,10 @@ Done when:
 - [ ] 3. Thành phần có bản vá đổi được build; thành phần không đổi thì bỏ qua.
 - [ ] 4. `shellcheck` và `cargo audit` chạy và không chặn merge.
 - [x] 5. Quét bí mật của GitHub (secret scanning, push protection) bật. — bằng chứng: `gh api repos/ginotrinh/33-ochna-os` ghi cả hai `enabled`.
-- [ ] 6. `main` chỉ nhận merge khi `gate` đạt; tác vụ kernel theo lịch vẫn push được `kernel/status`.
+- [ ] 6. `main` chỉ nhận thay đổi qua PR có `gate` đạt, kể cả của chủ repo; tác vụ kernel theo lịch ghi `status` lên nhánh `kernel-status`.
 
 Ngoài phạm vi: chạy máy ảo trong CI; tự cài lên P50.
 
 Duyệt: ba lớp và bắt buộc CI đạt mới merge, 2026-12-13.
+
+Duyệt: tiêu chí 6, trạng thái kernel sang nhánh riêng ("làm (a)"), 2026-12-14.

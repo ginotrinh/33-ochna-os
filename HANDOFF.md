@@ -234,7 +234,8 @@
 
 ### Mọi máy
 
-29. ⏳ **OCHNA-A012: CI cho pull request (PR 2)** — chờ merge; sau đó quyết cách bắt buộc `gate` mà không chặn bước push của `kernel.yml`.
+29. ⏳ **OCHNA-A012: khoá `main` bằng check `gate`** — chờ anh merge PR 3; sau đó bật khoá và kiểm bằng nhánh thử.
+    - Sau lần chạy lịch thứ Hai của `kernel.yml`: xem ngày `checked=` trên nhánh `kernel-status`.
 
 28. ⏳ **OCHNA-D: bộ gõ Unikey trên P50 có lúc tự sang English (US), không chuyển lại được, phải khởi động lại fcitx5 (anh, 2026-12-13)** — chưa rõ nguyên nhân; dòng log của riêng fcitx5 trong lần boot 2026-12-13 không có lỗi, chưa có log lúc đang kẹt.
     - Cần trạng thái lúc đang kẹt, chạy trước khi khởi động lại: `{ fcitx5-remote; fcitx5-remote -n; journalctl -b --since -5min; } > ~/fcitx-stuck.txt 2>&1`, kèm: một app hay mọi app bị.
