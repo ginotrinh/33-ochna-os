@@ -368,7 +368,7 @@ Vì sao: anh chọn mẫu A ngày 2026-12-13.
 
 Done when:
 - [ ] 1. Màn đăng nhập đúng bố cục trên, không có khung nền và không có dải mờ (ảnh máy ảo).
-- [ ] 2. Màn khoá cùng bố cục (ảnh máy ảo).
+- [x] 2. Màn khoá cùng bố cục (ảnh máy ảo). — bằng chứng: máy ảo 2026-12-13, khoá bằng `loginctl lock-sessions`: bố cục một cột, gõ sai hiện lỗi, gõ đúng mở khoá.
 - [ ] 3. Trên nền `ochna-aero`, mọi chữ đọc được: ngày giờ màu trắng, chữ ở nửa dưới màu xanh đậm, lỗi màu đỏ đậm (ảnh P50).
 - [ ] 4. Dùng được như cũ: chọn phiên, bố cục bàn phím, trợ năng, đổi người dùng và gõ tên, mạng và pin, báo Caps Lock, đang xác thực, sai mật khẩu, người dùng không có avatar.
 - [ ] 5. `desktop/login-test.sh` và `desktop/fallback-test.sh` PASS; `anim-log-summary.py --check` trên log P50 PASS.
@@ -474,3 +474,21 @@ Done when:
 - [x] 3. Image dựng mới (cả bản không desktop) có tên mới. — bằng chứng: `base` run `49123577896` (không desktop), `base/vm-test.sh` với `SKIP_NVIDIA=1` trên P50 2026-12-13: `PASS os-release says OchnaOS (Beta 0), NAME stays Ubuntu`, `all checks passed`. Image có desktop chưa dựng lại; nó cài cùng gói `ochna-release` qua `base/build.sh`.
 
 Ngoài phạm vi: `NAME`, `/etc/issue`, `/etc/lsb-release`, `VERSION`, các URL, `LOGO`.
+
+## OCHNA-A012: CI cho pull request
+
+Cái gì: mỗi PR được kiểm lỗi cú pháp, bản vá vỡ và bảo mật trước khi merge. Mã: `ci/check.sh`, `.github/workflows/pr.yml`.
+
+Vì sao: làm lâu dài và theo dõi được.
+
+Done when:
+- [ ] 1. Cú pháp mọi script shell và Python; lỗi thì check `gate` đỏ (PR thử).
+- [ ] 2. Mọi bản vá `desktop/patches/` áp được lên commit đã ghim, gồm `libcosmic`; lỗi thì `gate` đỏ.
+- [ ] 3. Thành phần có bản vá đổi được build; thành phần không đổi thì bỏ qua.
+- [ ] 4. `shellcheck` và `cargo audit` chạy và không chặn merge.
+- [x] 5. Quét bí mật của GitHub (secret scanning, push protection) bật. — bằng chứng: `gh api repos/ginotrinh/33-ochna-os` ghi cả hai `enabled`.
+- [ ] 6. `main` chỉ nhận merge khi `gate` đạt; tác vụ kernel theo lịch vẫn push được `kernel/status`.
+
+Ngoài phạm vi: chạy máy ảo trong CI; tự cài lên P50.
+
+Duyệt: ba lớp và bắt buộc CI đạt mới merge, 2026-12-13.

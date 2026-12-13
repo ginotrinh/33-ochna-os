@@ -83,4 +83,12 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Loại: ý tưởng. Anh chọn mẫu A 2026-12-13. Trạng thái: đang làm.
 - SPEC: `docs/SPEC.md` mục Giai đoạn 6 vòng 3b. Mẫu: `docs/mockups/greeter.py`.
 - Mã: `desktop/patches/cosmic-greeter/0003-ochna-macos-login-layout.patch`.
-- Tiến độ: SPEC duyệt (`e39bebe`); bản vá viết xong, chưa build đạt, chưa thử trong máy ảo, chưa phát hành.
+- Tiến độ: SPEC duyệt (`e39bebe`); bản vá viết xong, build đạt và thử đăng nhập, màn khoá trong máy ảo đạt; chưa thử trên P50, chưa phát hành. PR nháp: `github.com/ginotrinh/33-ochna-os/pull/1`.
+
+### OCHNA-A012: CI kiểm lỗi cú pháp, lỗi vỡ và bảo mật cho mỗi PR
+
+- Loại: ý tưởng. Anh nêu 2026-12-13. Trạng thái: đang làm. SPEC: `docs/SPEC.md` mục OCHNA-A012. PR: `github.com/ginotrinh/33-ochna-os/pull/2`.
+- Phác thảo chặn PR: `bash -n` mọi `.sh`; `py_compile` mọi `.py`; mọi bản vá `desktop/patches/` áp được lên commit đã ghim; quét bí mật.
+- Phác thảo chỉ báo, chưa chặn: shellcheck, actionlint, `cargo audit` cho các `Cargo.lock` của repo.
+- Biên dịch: chỉ thành phần có bản vá đổi.
+- Trigger `pull_request`, quyền `contents: read`.
