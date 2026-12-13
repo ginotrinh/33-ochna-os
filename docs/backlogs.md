@@ -71,4 +71,7 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 ### OCHNA-A010: âm thanh ở lại loa trong dù tai nghe Bluetooth đã nối
 
-- Loại: hành vi cần quyết. Trạng thái: chờ anh chọn hành vi. Bản NVMe chưa có `~/.local/state/wireplumber/default-nodes`, nên sink mặc định theo độ ưu tiên (Bluetooth 2010, USB 1109, loa trong 1009) và loa Bluetooth mới nối được chọn. Khi người dùng đã chọn một đầu ra trong menu âm thanh, lựa chọn đó được cộng 30000 (`/usr/share/wireplumber/scripts/default-nodes/find-selected-default-node.lua`), nên thiết bị Bluetooth nối sau không được chọn (đọc mã, chưa thử trên máy). Chọn một thiết bị trong menu có giữ qua lần ngủ hay không: chưa kiểm.
+- Loại: hành vi. Anh chọn 2026-12-13: đầu ra mới nối luôn được dùng. Trạng thái: chạy trên P50 bằng file người dùng; chưa phát hành trong `ochna-desktop`.
+- File: `packaging/desktop/files/usr/share/pipewire/pipewire-pulse.conf.d/50-ochna-switch-on-connect.conf` (`module-switch-on-connect`, chặn `hdmi` và `bluez_input`). Trên P50 có bản chép cùng tên ở `~/.config/pipewire/pipewire-pulse.conf.d/`; gói mới cài xong thì xoá bản chép.
+- Thử trên P50 2026-12-13: đầu ra chọn tay là card USB, nối lại loa Bluetooth thì không có module sink mặc định vẫn là USB, có module thì sang loa; micro mặc định không đổi.
+- Chưa thử: sau khi ngủ dậy, cắm thiết bị âm thanh USB, tai nghe thứ hai.

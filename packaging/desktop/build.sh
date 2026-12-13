@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # OCHNA-U8: build ochna-desktop, the metapackage that carries new desktop packages to installed machines.
 # Usage: packaging/desktop/build.sh   (output: out/desktop/ochna-desktop/)
-# Depends = desktop/packages.txt plus the list below; files/ holds the system-wide input method defaults.
+# Depends = desktop/packages.txt plus the list below; files/ holds the system-wide input method and audio defaults.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
