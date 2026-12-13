@@ -23,6 +23,8 @@ OWN+=(fcitx5 fcitx5-unikey fcitx5-config-qt fcitx5-frontend-gtk3 fcitx5-frontend
 # FIX: depend on x11-xserver-utils, the Ubuntu package that ships xrdb.
 # WHY: here and not in a manual apt install, so every installed machine gets it through ochna-update.
 OWN+=(x11-xserver-utils)
+# OCHNA-G8: carry pkexec to installed machines; without it the FortiClient unlock button does nothing.
+OWN+=(pkexec)
 DEPENDS="$( { grep -vE '^[[:space:]]*(#|$)' "$ROOT/desktop/packages.txt"; printf '%s\n' "${OWN[@]}"; } | sort -u | paste -sd, - | sed 's/,/, /g')"
 
 rm -rf "$WORK" "$OUT"

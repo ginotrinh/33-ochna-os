@@ -328,3 +328,5 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
 - 2026-12-13 `docs/backlogs.md` (`OCHNA-A010`): triệu chứng ghi trên bản SSD SATA (sink đã lưu là LES-105) không có trên bản NVMe vì chưa lưu lựa chọn nào; nguyên nhân đọc từ mã WirePlumber 0.5.13.
 
 - 2026-12-13 packaging/desktop 50-ochna-switch-on-connect.conf (OCHNA-A010): BUG: đầu ra chọn tay được cộng 30000 nên loa Bluetooth nối sau không được chọn. FIX: nạp module-switch-on-connect, chặn bluez_input. WHY: module có sẵn của PipeWire, không cần script WirePlumber; không chặn bluez_input thì micro mặc định chuyển sang tai nghe.
+
+- 2026-12-13 packaging/desktop/build.sh (OCHNA-G8): BUG: không gói nào của desktop kéo pkexec nên nút mở khoá của FortiClient không phản ứng. FIX: thêm pkexec vào Depends của ochna-desktop. WHY: máy cài nhận qua ochna-update, không phải cài tay.
