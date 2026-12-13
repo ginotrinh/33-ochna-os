@@ -77,3 +77,10 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Bản cài từ gói (P50 2026-12-13, sau khởi động lại): một module `switch-on-connect` đúng `blocklist`, sink mặc định là loa Bluetooth trước và sau khi nối.
 - Chưa thử: giành quyền ngay sau đăng nhập khi lựa chọn đã lưu là thiết bị khác, cắm thiết bị âm thanh USB, tai nghe thứ hai. `packaging/desktop/vm-test.sh` không kiểm file này.
 - Khởi động lại WirePlumber khi loa đang nối: mặc định về card USB cho tới khi nối lại loa; có và không có module đều vậy (thử trên P50 2026-12-13).
+
+### OCHNA-A011: bố cục màn đăng nhập và màn khoá kiểu macOS, màu ochna-aero
+
+- Loại: ý tưởng. Anh chọn mẫu A 2026-12-13. Trạng thái: đang làm.
+- SPEC: `docs/SPEC.md` mục Giai đoạn 6 vòng 3b. Mẫu: `docs/mockups/greeter.py`.
+- Mã: `desktop/patches/cosmic-greeter/0003-ochna-macos-login-layout.patch`.
+- Tiến độ: SPEC duyệt (`e39bebe`); bản vá viết xong, chưa build đạt, chưa thử trong máy ảo, chưa phát hành.

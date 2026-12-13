@@ -21,3 +21,4 @@
 10. Comment trong mã: ticket ID và mô tả ngắn, tiếng Anh. BUG, FIX, WHY ghi vào `logs/notes.<YYYY.MM>.md` kèm ticket ID.
 11. Mã mới (driver, desktop, công cụ): viết bằng Rust; chỉ dùng C khi Rust không làm được, ghi lý do vào `logs/notes`.
 12. Chức năng dùng hằng ngày chạy ổn trước (ngủ, mạng, âm thanh, cập nhật, dịch vụ, dữ liệu), giao diện và chuyển cảnh sau. Lỗi chức năng làm ở giai đoạn đang mở, không chờ vòng desktop.
+13. Theo dõi tiến độ: mỗi tính năng hay ý tưởng anh giao có một mục `OCHNA-A<NNN>` trong `docs/backlogs.md` (trạng thái, SPEC, file mã, commit), cập nhật khi đổi trạng thái; mã của nó được commit trong repo. PR trên GitHub mở khi anh bảo push.
