@@ -57,8 +57,8 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 ### OCHNA-A007: os-release của OchnaOS vẫn ghi Ubuntu
 
-- Loại: lỗi nhỏ. Trạng thái: đang làm (thấy 2026-12-08, `build/p50-run36-data.txt`: `system: Ubuntu 26.04.1 LTS, kernel 6.18.67-ochna`).
-- Anh chọn 2026-12-13: chỉ đổi `PRETTY_NAME`, giữ `NAME=Ubuntu` và `ID=ubuntu`. Gói `ochna-release` (`packaging/release/`), chờ phát hành và cài. SPEC ở `docs/SPEC.md`.
+- Loại: lỗi nhỏ. Trạng thái: xong 2026-12-13 (thấy 2026-12-08, `build/p50-run36-data.txt`: `system: Ubuntu 26.04.1 LTS, kernel 6.18.67-ochna`).
+- Anh chọn 2026-12-13: chỉ đổi `PRETTY_NAME`, giữ `NAME=Ubuntu` và `ID=ubuntu`. Gói `ochna-release` (`packaging/release/`), phát hành và cài trên P50 (run 56). SPEC ở `docs/SPEC.md`.
 
 ### OCHNA-A008: thiết bị ghép qua applet Bluetooth của COSMIC có được đặt trusted không
 

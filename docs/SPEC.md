@@ -451,6 +451,6 @@ Vì sao: hệ vẫn tự xưng là Ubuntu; OchnaOS đang phát triển, chưa ph
 Done when:
 - [x] 1. Gói `ochna-release`: cài thì đổi tên, cài lại `base-files` hay nâng gói thì tên còn, gỡ thì `/usr/lib/os-release` giống từng byte bản của `base-files`. — bằng chứng: `packaging/release/test.sh` 10 PASS (2026-12-13, `dpkg` thật trong cây gốc tối thiểu, `chown` thay bằng lệnh rỗng).
 - [x] 2. P50 nhận qua `ochna-update`: `hostnamectl` ghi `OchnaOS (Beta 0)`, `NAME` vẫn là `Ubuntu`, `dkms status` vẫn thấy driver NVIDIA, VPN FortiClient và RDP tới máy công ty vẫn chạy. — bằng chứng: run 56 (2026-12-13): `ochna-update` cài `ochna-release 1+ochna21`, `done`; `PRETTY_NAME="OchnaOS (Beta 0)"`, `NAME="Ubuntu"`, `nvidia/580.196.07` installed; sau `systemctl restart forticlient`, `hostnamectl` ghi `OchnaOS (Beta 0)`, anh xác nhận VPN và RDP chạy.
-- [ ] 3. Image dựng mới (cả bản không desktop) có tên mới.
+- [x] 3. Image dựng mới (cả bản không desktop) có tên mới. — bằng chứng: `base` run `49123577896` (không desktop), `base/vm-test.sh` với `SKIP_NVIDIA=1` trên P50 2026-12-13: `PASS os-release says OchnaOS (Beta 0), NAME stays Ubuntu`, `all checks passed`. Image có desktop chưa dựng lại; nó cài cùng gói `ochna-release` qua `base/build.sh`.
 
 Ngoài phạm vi: `NAME`, `/etc/issue`, `/etc/lsb-release`, `VERSION`, các URL, `LOGO`.

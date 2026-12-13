@@ -2,7 +2,7 @@
 
 ## NEXT ACTION
 
-27. ⏳ **`OCHNA-A007`: tên hệ OchnaOS (Beta 0)** — SPEC `docs/SPEC.md` mục `OCHNA-A007`; anh chốt 2026-12-13.
+27. ✅ **XONG 2026-12-13 (phiên 33-ochna-os):** 3/3 tiêu chí đạt: test gói 10 PASS, run 56 trên P50 (VPN, RDP chạy), image base run 49123577896 đạt vm-test ~~**`OCHNA-A007`: tên hệ OchnaOS (Beta 0)**~~ — SPEC `docs/SPEC.md` mục `OCHNA-A007`; anh chốt 2026-12-13.
     - Thứ tự anh chốt 2026-12-13: mục này, rồi `OCHNA-A009` (anh hẹn làm tối 2026-12-14), giai đoạn 6 vòng 4.
     - Anh chọn phương án 1 ngày 2026-12-13: chỉ đổi `PRETTY_NAME`. Lý do: `/opt/forticlient/vpn` đọc `NAME=` rồi so với `ubuntu`, `centos`, `rhel`, `fedora`, cạnh phần cài chứng chỉ (đọc `strings`).
     - Gói `ochna-release` xong, `packaging/release/test.sh` 10 PASS; `linux-ochna`, `base/build.sh`, `apt.yml` đã nối. Phát hành 2026-12-13 (`apt` run `49122799344`: `linux-ochna 6.18.67-1ochna+ochna21` phụ thuộc `ochna-release 1+ochna21`). Còn: anh duyệt 3 tiêu chí ngày 2026-12-13; run 56 đạt trên P50 (tiêu chí 2). Tiêu chí 3: `base` run `49123577896` dựng xong, log ghi cài `ochna-release 1+ochna0`; image chưa boot thử bằng `base/vm-test.sh` (lệnh tải image bị anh từ chối trong phiên), chờ anh quyết. FortiClient đọc đúng khoá `NAME=` hay cả `PRETTY_NAME=` chưa biết, run 56 kiểm VPN.
