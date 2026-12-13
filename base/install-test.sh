@@ -31,9 +31,18 @@ check() { if "${SSH[@]}" "$2" >/dev/null 2>&1; then pass "$1"; else bad "$1"; fi
 for f in "$LIVE_IMG" "$RAW" "$OVMF_CODE" "$KEY.pub"; do [ -f "$f" ] || die "missing $f" 2; done
 mkdir -p "$VM_DIR"
 
+# OCHNA-I2: a unit passed by SMBIOS credential prints the TCP listeners to the serial console after each boot,
+# so a system with SSH off can be inspected without logging in to it
+cred() { printf 'type=11,value=io.systemd.credential.binary:%s=%s' "$1" "$(printf '%b' "$2" | base64 | tr -d '\n')"; }
+PROBE_UNIT='[Unit]\nDefaultDependencies=no\nAfter=multi-user.target\n[Service]\nType=oneshot\nExecStart=/bin/sh -c "sleep 20; { echo OCHNA-PROBE-BEGIN; ss -Hltn; echo OCHNA-PROBE-END; } >/dev/ttyS0; sync"\n'
+# wait_probe <boot name>: the probe of that boot has finished
+wait_probe() { for _ in $(seq 1 90); do grep -q OCHNA-PROBE-END "$VM_DIR/inst-serial-$1.log" 2>/dev/null && return 0; sleep 4; done; return 1; }
+# listens_22 <boot name>: the probe saw a listener on TCP port 22
+listens_22() { sed -n '/OCHNA-PROBE-BEGIN/,/OCHNA-PROBE-END/p' "$VM_DIR/inst-serial-$1.log" | grep -qE ':22[[:space:]]'; }
+
 stop_vm() { [ -f "$PID" ] && kill "$(cat "$PID")" 2>/dev/null; sleep 2; rm -f "$PID"; }
-# OCHNA-I1: boot with the given -drive arguments; disks get serials so /dev/disk/by-id has names
-boot() {
+# OCHNA-I1: start a VM with the given -drive arguments; disks get serials so /dev/disk/by-id has names
+launch() {
     local name="$1"; shift
     stop_vm
     cp "$OVMF_VARS" "$VARS"
@@ -43,8 +52,14 @@ boot() {
         "$@" \
         -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:"$PORT"-:22 \
         -smbios type=11,value="io.systemd.credential:ssh.authorized_keys.root=$(cat "$KEY.pub")" \
+        -smbios "$(cred systemd.extra-unit.ochna-probe.service "$PROBE_UNIT")" \
+        -smbios "$(cred systemd.unit-dropin.multi-user.target '[Unit]\nWants=ochna-probe.service\n')" \
         -display none -serial file:"$VM_DIR/inst-serial-$name.log" \
-        -daemonize -pidfile "$PID" || return 1
+        -daemonize -pidfile "$PID"
+}
+# OCHNA-I1: start a VM and wait until root can log in over SSH
+boot() {
+    launch "$@" || return 1
     for _ in $(seq 1 90); do "${SSH[@]}" true 2>/dev/null && return 0; sleep 4; done
     return 1
 }
@@ -98,12 +113,29 @@ grep -q "It contains: no filesystems" "$VM_DIR/inst-run.txt" && pass "confirmati
 NEW_PU="$(sed -n 's/.*root PARTUUID \([0-9a-f-]*\).*/\1/p' "$VM_DIR/inst-run.txt")"
 # OCHNA-I2: SSH is off on the installed system by default; the test turns it back on only to reach the VM
 check "installed system has ssh.socket and ssh.service disabled" "mkdir -p /mnt/t && mount /dev/disk/by-id/virtio-ochnatarget-part2 /mnt/t && [ \"\$(systemctl --root=/mnt/t is-enabled ssh.socket)\" = disabled ] && ! systemctl --root=/mnt/t is-enabled --quiet ssh.service"
-"${SSH[@]}" "systemctl --root=/mnt/t enable --quiet ssh.socket; umount /mnt/t" || log "re-enabling SSH for the test failed"
+"${SSH[@]}" "umount /mnt/t" || log "unmounting the target failed"
+"${SSH[@]}" 'systemctl poweroff' >/dev/null 2>&1; sleep 8
+
+# OCHNA-I2: the booted system, untouched by the test, must not listen on port 22
+log "boot the installed disk with SSH as installed"
+if launch quiet "${TGT_DRV[@]}" && wait_probe quiet; then
+    listens_22 quiet && bad "booted system listens on port 22" || pass "booted system does not listen on port 22"
+else
+    bad "no probe output from the installed system (see $VM_DIR/inst-serial-quiet.log)"
+fi
+
+# OCHNA-I2: both disks carry an ESP now, so the live disk is named as the one to boot
+boot live -drive "file=$LIVE,if=none,id=live" -device "virtio-blk-pci,drive=live,serial=ochnalive,bootindex=0" \
+    -drive "file=$TARGET,if=none,id=tgt" -device "virtio-blk-pci,drive=tgt,serial=ochnatarget,bootindex=1" \
+    || die "live VM not reachable on the second boot" 2
+"${SSH[@]}" "mkdir -p /mnt/t && mount /dev/disk/by-id/virtio-ochnatarget-part2 /mnt/t && systemctl --root=/mnt/t enable --quiet ssh.socket && umount /mnt/t" || log "re-enabling SSH for the test failed"
 "${SSH[@]}" 'systemctl poweroff' >/dev/null 2>&1; sleep 8
 
 # OCHNA-I1: criterion 3, installed disk alone
 log "boot the installed disk alone"
 if boot installed "${TGT_DRV[@]}"; then
+    # OCHNA-I2: positive control, the same probe must see port 22 once SSH is enabled
+    wait_probe installed && listens_22 installed && pass "probe sees port 22 when SSH is enabled" || bad "probe does not see port 22"
     check "root is the installed partition ($NEW_PU)" "findmnt -no SOURCE / | grep -q /dev/vda2 && blkid -s PARTUUID -o value /dev/vda2 | grep -qx '$NEW_PU'"
     check "no ochna.live on the installed system" "! grep -qw ochna.live /proc/cmdline"
     check "no serial console on the installed system" "! grep -q 'console=ttyS' /proc/cmdline /etc/kernel/cmdline"

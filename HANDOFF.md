@@ -315,7 +315,7 @@
     - **Bài học cho run sheet:** mật khẩu `gpg` từng hiện rõ trong log `script` vì bị gõ khi `gpg` chưa hỏi. Dặn gõ mật khẩu chỉ khi thấy dòng `Enter passphrase:`; chữ hiện rõ khi gõ nghĩa là chưa phải dấu nhắc. Bước 7 (`verify`) mất gần 2 giờ vì HDD SMR đọc lại 95 GB, run sheet nên nói trước.
     - **Giai đoạn 8 còn mở 2026-12-13:** tiêu chí 7 đạt (`docs/rescue.md` thử đủ năm bước từ hệ SSD SATA). Tiêu chí 8 đạt (firmware 0 mục Ubuntu, menu `ochna-boot` của cả hai bản không có dòng Ubuntu, ảnh có cả hai). Còn tiêu chí 6: chờ đủ 7 ngày dùng liền trên NVMe, sớm nhất 2026-12-20.
     - ✅ **XONG 2026-12-13:** SSH chạy ở lần boot đầu của NVMe là do một lệnh `systemctl` trong phiên đăng nhập (suy luận từ journal: polkit 18:15:56, reload 18:15:58, `ssh.service` 18:16:04 UTC 2026-12-12), không phải lỗi trình cài.
-    - ⏳ `base/install-test.sh` chưa kiểm hệ đã boot có đóng cổng 22.
+    - ⏳ `base/install-test.sh` có bài thử cổng 22 đóng trên hệ đã boot, đã push, chưa chạy (cần QEMU và `/dev/kvm` trên P50).
 
 ## Ý tưởng đã ghi (icebox)
 

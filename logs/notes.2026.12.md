@@ -318,3 +318,5 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
 - 2026-12-13 `HANDOFF.md` (`OCHNA-G8`): journal 18:14:00 tới 18:16:10 UTC không có `sudo COMMAND=`; `sshd-keygen.service` bị bỏ qua vì `ConditionFirstBoot=yes` không đạt; `ssh.service` chạy 18:16:04, 38 giây sau `Startup finished`. Loại giả thuyết bật tay bằng `sudo`. Chờ journal không lọc.
 
 - 2026-12-13 `HANDOFF.md` (`OCHNA-G8`): journal 18:15:45 tới 18:16:05 UTC: `polkit-agent-helper` cho UID 1000 lúc 18:15:56, `Reload requested` từ client `systemctl` trong `user@1000.service` lúc 18:15:58, `ssh.service` chạy 18:16:04. Suy luận: lệnh `systemctl` gõ không `sudo` trong phiên đăng nhập; journal không ghi nguyên văn lệnh. Trình cài không lỗi.
+
+- 2026-12-13 `base/install-test.sh` (`OCHNA-I2`): BUG: chỉ kiểm `is-enabled` trên đĩa rồi bật SSH trước khi boot, không bài nào kiểm hệ đã boot. FIX: unit truyền qua credential SMBIOS in `ss -Hltn` ra serial; một lần boot với SSH nguyên trạng phải không có cổng 22, lần boot có SSH phải thấy cổng 22 (đối chứng). WHY: hệ đã cài không có serial console và không đăng nhập được khi SSH tắt. Mới chạy `bash -n` và thử hàm đọc log; đường QEMU chưa chạy.
