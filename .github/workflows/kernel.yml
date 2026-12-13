@@ -12,11 +12,11 @@ on:
         required: false
         default: ""
       force:
-        description: "Build even if kernel/status already has this version"
+        description: "Build even if branch kernel-status already has this version"
         type: boolean
         default: false
       publish:
-        description: "Publish a Release and update kernel/status (off = test build, artifact only)"
+        description: "Publish a Release and record it on branch kernel-status (off = test build, artifact only)"
         type: boolean
         default: true
 
@@ -51,7 +51,7 @@ jobs:
           print(v[0] if v else '')" "$series")"
           fi
           [ -n "$version" ] || { echo "no release for series $series"; exit 1; }
-          built="$(sed -n 's/^built=//p' kernel/status)"
+          built="$(kernel/state.sh get built)"
           build=false
           if [ "$version" != "$built" ] || [ "$FORCE" = true ]; then build=true; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -60,13 +60,7 @@ jobs:
       # OCHNA-K2: no new release, record the check so the schedule stays active
       - if: steps.v.outputs.build == 'false'
         run: |
-          sed -i "s/^checked=.*/checked=$(date -u +%F)/" kernel/status
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git diff --quiet && exit 0
-          git commit -am "OCHNA-K2 (INFO): kernel check $(date -u +%F), no new release"
-          git pull --rebase -q origin "${GITHUB_REF_NAME}"
-          git push
+          kernel/state.sh set "OCHNA-K2 (INFO): kernel check $(date -u +%F), no new release" "checked=$(date -u +%F)"
 
   build:
     needs: check
@@ -150,9 +144,4 @@ jobs:
           tag="v$VERSION-ochna"
           gh release view "$tag" >/dev/null 2>&1 && gh release delete "$tag" --yes --cleanup-tag
           gh release create "$tag" out/*.deb out/SHA256SUMS --title "OchnaOS kernel $VERSION" --notes "linux $VERSION (kernel.org), local version -ochna."
-          sed -i "s/^built=.*/built=$VERSION/; s/^checked=.*/checked=$(date -u +%F)/" kernel/status
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "OCHNA-K2 (INFO): kernel $VERSION released"
-          git pull --rebase -q origin "${GITHUB_REF_NAME}"
-          git push
+          kernel/state.sh set "OCHNA-K2 (INFO): kernel $VERSION released" "built=$VERSION" "checked=$(date -u +%F)"

@@ -34,9 +34,9 @@ mkdir -p "$WORK/kernel" "$OUT"
 if [ -n "${KERNEL_DIR:-}" ]; then
     cp "$KERNEL_DIR"/linux-image-*-ochna_*.deb "$KERNEL_DIR"/linux-headers-*-ochna_*.deb "$KERNEL_DIR"/SHA256SUMS "$WORK/kernel/"
 else
-    # OCHNA-B4: release tag from kernel/status; direct download URLs avoid the API rate limit
-    KVER="${KERNEL_VERSION:-$(sed -n 's/^built=//p' "$ROOT/kernel/status")}"
-    [ -n "$KVER" ] || die "no built kernel in kernel/status"
+    # OCHNA-B4: release tag from the kernel-status branch; direct download URLs avoid the API rate limit
+    KVER="${KERNEL_VERSION:-$("$ROOT/kernel/state.sh" get built)}"
+    [ -n "$KVER" ] || die "no built kernel on branch kernel-status"
     BASE_URL="https://github.com/$REPO/releases/download/v$KVER-ochna"
     curl -fsSL -o "$WORK/kernel/SHA256SUMS" "$BASE_URL/SHA256SUMS"
     awk '{sub(/^\.\//, "", $2); print $2}' "$WORK/kernel/SHA256SUMS" | while read -r f; do

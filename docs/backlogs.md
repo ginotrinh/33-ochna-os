@@ -87,7 +87,7 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 ### OCHNA-A012: CI kiểm lỗi cú pháp, lỗi vỡ và bảo mật cho mỗi PR
 
-- Loại: ý tưởng. Anh nêu 2026-12-13. Trạng thái: đang làm. SPEC: `docs/SPEC.md` mục OCHNA-A012. PR: `github.com/ginotrinh/33-ochna-os/pull/2`.
+- Loại: ý tưởng. Anh nêu 2026-12-13. Trạng thái: đang làm. SPEC: `docs/SPEC.md` mục OCHNA-A012. PR: `github.com/ginotrinh/33-ochna-os/pull/2` (đã merge), PR 3 (trạng thái kernel sang nhánh `kernel-status`, sau đó khoá `main`).
 - Phác thảo chặn PR: `bash -n` mọi `.sh`; `py_compile` mọi `.py`; mọi bản vá `desktop/patches/` áp được lên commit đã ghim; quét bí mật.
 - Phác thảo chỉ báo, chưa chặn: shellcheck, actionlint, `cargo audit` cho các `Cargo.lock` của repo.
 - Biên dịch: chỉ thành phần có bản vá đổi.
