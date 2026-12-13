@@ -435,3 +435,19 @@ Done when:
 Ngoài phạm vi: di chuyển, co giãn hay format `p4`; format ổ HDD; dùng `/home` của Ubuntu làm thư mục nhà của OchnaOS; mã hoá đĩa; chỉnh giao diện desktop; tự động dọn dữ liệu (xoá gì là anh tự quyết và tự làm).
 
 Cổng riêng: xoá `p1` tới `p3` không lấy lại được, anh duyệt riêng ngay trước khi chạy, sau khi tiêu chí 1 tới 4 đạt.
+
+## OCHNA-A007: tên hệ OchnaOS
+
+Duyệt: OCHNA-A007, 2026-12-13.
+
+Cái gì: `os-release` ghi `PRETTY_NAME="OchnaOS (Beta 0)"` và `NAME="OchnaOS"`; mọi trường khác giữ nguyên, gồm `ID=ubuntu`.
+
+Vì sao: hệ vẫn tự xưng là Ubuntu; OchnaOS đang phát triển, chưa phát hành; còn cần gói ngoài theo `ID=ubuntu`.
+
+Done when:
+- [ ] 1. Trên P50, với tên mới gắn tạm: VPN FortiClient nối được, RDP tới máy công ty chạy, `hostnamectl` ghi `OchnaOS (Beta 0)`.
+- [ ] 2. Gói đưa tên mới tới máy đã cài qua `ochna-update`; cài lại `base-files` trong máy ảo thì tên mới còn nguyên.
+- [ ] 3. Gỡ gói trong máy ảo thì `/usr/lib/os-release` trở lại giống từng byte bản của `base-files`.
+- [ ] 4. Image dựng mới (cả bản không desktop) có tên mới; `dkms status` vẫn thấy driver NVIDIA trên P50.
+
+Ngoài phạm vi: `/etc/issue`, `/etc/lsb-release`, `VERSION`, các URL, `LOGO`.

@@ -334,3 +334,5 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
 - 2026-12-13 HANDOFF.md, docs/backlogs.md, docs/test-runs/run54-release-ochna35.txt (OCHNA-G8, OCHNA-A010): anh duyệt phát hành pkexec chung với bản sửa A010; bản +ochna35 đã lên kho apt, run 54 cài trên P50.
 
 - 2026-12-13 HANDOFF.md, docs/backlogs.md (OCHNA-A010, OCHNA-G8): run 54 cài +ochna35 trên P50 đạt; bản chép người dùng của file switch-on-connect đã xoá, file từ gói trùng từng byte với file trong repo.
+
+- 2026-12-13 docs/SPEC.md, HANDOFF.md, docs/backlogs.md, docs/test-runs/run55-os-name.txt (OCHNA-A007): anh chọn đổi PRETTY_NAME và NAME, giữ ID=ubuntu. Đọc mã: dkms đọc ID, kernel-install đọc PRETTY_NAME, FortiClient đọc NAME (strings).
