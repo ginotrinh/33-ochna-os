@@ -346,3 +346,5 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
 - 2026-12-13 ~/.config/cosmic trên P50 (desktop giai đoạn 6 vòng 4): anh ưng bố cục một thanh ở đáy kiểu Windows XP. CosmicPanel/v1/entries = [Panel]; CosmicPanel.Panel/v1: anchor Bottom, size S, wings trái AppButton, WorkspacesButton, AppList, AppletMinimize, wings phải các applet khay và Time, center rỗng. Mới là cấu hình người dùng, chưa đưa vào theme.
 
 - 2026-12-13 docs/SPEC.md, docs/backlogs.md, HANDOFF.md (OCHNA-A007): image base run 49123577896 boot trong máy ảo đạt phép kiểm tên; đóng A007.
+
+- 2026-12-13 cài tay trên P50: claude-desktop 19.9903.1 từ kho apt downloads.claude.ai (khoá 31DD...ECACE), gino thêm vào nhóm kvm, gnupg. Image tắt Install-Recommends nên virtiofsd và socat (Cowork) phải cài riêng.
