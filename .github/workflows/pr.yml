@@ -1,0 +1,82 @@
+# OCHNA-A012: checks on every pull request. "gate" is the one check meant to be required for a merge;
+# "report" shows findings and never blocks.
+name: pr
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      components: ${{ steps.c.outputs.components }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: ci/check.sh syntax
+      - run: ci/check.sh patches
+      - id: c
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: echo "components=$(ci/check.sh changed "$BASE")" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: checks
+    if: needs.checks.outputs.components != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJson(needs.checks.outputs.components) }}
+    steps:
+      - uses: actions/checkout@v4
+      # same container and packages as desktop.yml; the artifact is not uploaded
+      - name: build ${{ matrix.name }} in ubuntu:26.04
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          docker run --rm -e OCHNA_BUILD=0 -e NAME -v "$PWD:/w" -w /w ubuntu:26.04 bash -c '
+            set -e
+            export DEBIAN_FRONTEND=noninteractive
+            sed -i "s/^Types: deb$/Types: deb deb-src/" /etc/apt/sources.list.d/ubuntu.sources
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends git ca-certificates build-essential devscripts equivs dpkg-dev debhelper just cargo rustc >/dev/null
+            desktop/build.sh "$NAME"
+          '
+
+  gate:
+    needs: [checks, build]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          CHECKS: ${{ needs.checks.result }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "checks=$CHECKS build=$BUILD"
+          [ "$CHECKS" = success ] && { [ "$BUILD" = success ] || [ "$BUILD" = skipped ]; }
+
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=warning
+      - name: cargo audit
+        if: always()
+        run: |
+          cargo install --locked cargo-audit
+          status=0
+          for lock in $(git ls-files '*Cargo.lock'); do
+            echo "== $lock"
+            cargo audit --file "$lock" || status=1
+          done
+          exit "$status"
