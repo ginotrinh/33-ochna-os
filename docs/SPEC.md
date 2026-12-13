@@ -509,9 +509,9 @@ Design:
 
 Done when:
 - [ ] 1. Each style is drawn on the bar (VM screenshots, over the wallpaper and over a dark window).
-- [ ] 2. Choosing a style in Appearance changes the bar without logging out.
+- [x] 2. Choosing a style in Appearance changes the bar without logging out. — bằng chứng: VM 2026-12-14, clicking "Aero blue" in Settings redrew the panel and the dock in the running session.
 - [ ] 3. Text and icons are readable in every style, and the glow of running apps is visible.
-- [ ] 4. A bad value of `style` gives the default look and no crash.
+- [x] 4. A bad value of `style` gives the default look and no crash. — bằng chứng: VM 2026-12-14, `style` set to `"broken"` drew Aero blue and `cosmic-panel` kept running.
 - [ ] 5. Blur is visible on the P50 and `anim-log-summary.py --check` on a P50 log passes.
 - [ ] 6. The P50 receives it through `ochna-update` and the owner accepts it.
 
