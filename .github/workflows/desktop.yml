@@ -68,6 +68,7 @@ jobs:
             apt-get install -y -qq --no-install-recommends ca-certificates cargo rustc gcc libc6-dev git gtk-update-icon-cache >/dev/null
             desktop/theme/build.sh
             desktop/icons/build.sh
+            desktop/cursors/build.sh
             tools/ochna-update/build-deb.sh
             # OCHNA-U8: the theme depends on it, so it ships with the same run
             packaging/desktop/build.sh
@@ -80,7 +81,7 @@ jobs:
             curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain 1.100.1 --target x86_64-unknown-uefi
             PATH="$HOME/.cargo/bin:$PATH" tools/ochna-boot/build-deb.sh
             mkdir -p out/extras
-            cp out/desktop/ochna-aero-theme/*.deb out/desktop/ochna-icons-whitesur/*.deb out/desktop/ochna-update/*.deb out/desktop/ochna-desktop/*.deb out/desktop/ochna-install/*.deb out/desktop/ochna-boot/*.deb out/desktop/ochna-splash/*.deb out/extras/
+            cp out/desktop/ochna-aero-theme/*.deb out/desktop/ochna-icons-whitesur/*.deb out/desktop/ochna-cursors-whitesur/*.deb out/desktop/ochna-update/*.deb out/desktop/ochna-desktop/*.deb out/desktop/ochna-install/*.deb out/desktop/ochna-boot/*.deb out/desktop/ochna-splash/*.deb out/extras/
             chown -R '"$(id -u):$(id -g)"' out
           '
       - uses: actions/upload-artifact@v4

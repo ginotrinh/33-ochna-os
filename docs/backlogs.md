@@ -92,3 +92,7 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Phác thảo chỉ báo, chưa chặn: shellcheck, actionlint, `cargo audit` cho các `Cargo.lock` của repo.
 - Biên dịch: chỉ thành phần có bản vá đổi.
 - Trigger `pull_request`, quyền `contents: read`.
+
+### OCHNA-A015: macOS-like cursor
+
+- Type: idea. Status: in progress. SPEC: `docs/SPEC.md`, section OCHNA-A015.
