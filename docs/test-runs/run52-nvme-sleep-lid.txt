@@ -4,12 +4,11 @@ Wanted: 3 sleeps by command and 2 lid closes in one boot,
 no freeze error, Wi-Fi and the Bluetooth speaker back
 within 60 seconds each time. About 10 minutes. No restart.
 
-The boot that started 2026-12-13 11:44 has not slept yet,
-so it counts as a new boot. If you restarted since, that
-is fine too.
-
 STEP 1 (before)
 ---------------
+Save your work. Close Remmina and disconnect the VPN.
+Switch the input method to English before any sudo
+password.
 Connect the Bluetooth speaker you normally use. Turn
 Bluetooth OFF on your phone.
 
@@ -21,7 +20,8 @@ first.
 STEP 2 (3 sleeps by command)
 ----------------------------
 S=~/Desktop/projects/33-ochna-os/tools/ochna-data/ochna-laptop
-sudo sh $S sleep
+R=~/Desktop/projects/33-ochna-os/build/p50-run52-laptop.txt
+sudo OCHNA_LAPTOP_REPORT=$R sh $S sleep
 
 The machine wakes by itself after 45 seconds. Do not touch
 it.
