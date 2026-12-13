@@ -234,6 +234,10 @@
 
 ### Mọi máy
 
+28. ⏳ **OCHNA-D: bộ gõ Unikey trên P50 có lúc tự sang English (US), không chuyển lại được, phải khởi động lại fcitx5 (anh, 2026-12-13)** — chưa rõ nguyên nhân; journal fcitx5 không có lỗi.
+    - Cần trạng thái lúc đang kẹt, chạy trước khi khởi động lại: `{ fcitx5-remote; fcitx5-remote -n; journalctl -b --since -5min; } > ~/fcitx-stuck.txt 2>&1`, kèm: một app hay mọi app bị.
+    - Giả thuyết chưa kiểm trong `~/.config/fcitx5/`: `AltTriggerKeys=Shift_L`, `ShareInputState=No`, `DefaultIM=keyboard-us`.
+
 1. ✅ **XONG 2026-11-27 (Lucina):** `LICENSE` GPL-2.0 ~~**Chọn license cho repo**~~
 2. ⏳ **Tự thiết kế bộ icon riêng cho ochna-aero** — anh chốt 2026-11-29: tạm dùng WhiteSur (`ochna-icons-whitesur`, tên app COSMIC ghép qua `desktop/icons/aliases.txt`); sau này vẽ bộ icon riêng theo màu và hình anh muốn, đóng gói cùng khuôn `desktop/icons/`, đổi `icon_theme` trong `theme.ron`.
 3. ✅ **XONG 2026-11-30 (phiên 33-ochna-os):** anh chọn bỏ bước này 2026-11-30, kiểm thẳng trên P50 (4c vòng 2) ~~**Anh kiểm tay desktop trên máy ảo trước khi cài thật**~~ — chọn bộ icon (Settings › Appearance) và hình nền (Settings › Wallpaper) từ danh sách, nút cửa sổ, dock, kính mờ; lỗi gặp được ghi thành việc riêng trong backlog. Chuột ảo trong máy ảo GPU của agent không chạy nên phần bấm chọn chưa ai xem bằng mắt.

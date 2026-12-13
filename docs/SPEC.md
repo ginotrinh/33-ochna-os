@@ -474,3 +474,21 @@ Done when:
 - [x] 3. Image dựng mới (cả bản không desktop) có tên mới. — bằng chứng: `base` run `49123577896` (không desktop), `base/vm-test.sh` với `SKIP_NVIDIA=1` trên P50 2026-12-13: `PASS os-release says OchnaOS (Beta 0), NAME stays Ubuntu`, `all checks passed`. Image có desktop chưa dựng lại; nó cài cùng gói `ochna-release` qua `base/build.sh`.
 
 Ngoài phạm vi: `NAME`, `/etc/issue`, `/etc/lsb-release`, `VERSION`, các URL, `LOGO`.
+
+## OCHNA-A012: CI cho pull request
+
+Cái gì: mỗi PR được kiểm lỗi cú pháp, bản vá vỡ và bảo mật trước khi merge. Mã: `ci/check.sh`, `.github/workflows/pr.yml`.
+
+Vì sao: làm lâu dài và theo dõi được.
+
+Done when:
+- [ ] 1. Cú pháp mọi script shell và Python; lỗi thì check `gate` đỏ (PR thử).
+- [ ] 2. Mọi bản vá `desktop/patches/` áp được lên commit đã ghim, gồm `libcosmic`; lỗi thì `gate` đỏ.
+- [ ] 3. Thành phần có bản vá đổi được build; thành phần không đổi thì bỏ qua.
+- [ ] 4. `shellcheck` và `cargo audit` chạy và không chặn merge.
+- [ ] 5. Quét bí mật của GitHub (secret scanning, push protection) bật.
+- [ ] 6. `main` chỉ nhận merge khi `gate` đạt; tác vụ kernel theo lịch vẫn push được `kernel/status`.
+
+Ngoài phạm vi: chạy máy ảo trong CI; tự cài lên P50.
+
+Duyệt: ba lớp và bắt buộc CI đạt mới merge, 2026-12-13.
