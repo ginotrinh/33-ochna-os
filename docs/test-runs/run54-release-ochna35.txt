@@ -1,29 +1,40 @@
 RUN 54: install the +ochna35 release on the NVMe system
 =======================================================
-The restart ends the Claude session and turns SSH off.
-About 10 minutes.
+About 10 minutes. Not between 07:00 and 09:00, the news
+and tips jobs run then.
 
-STEP 1 (update)
----------------
+STEP 1 (update, no restart)
+---------------------------
 Save your work. Close Remmina and disconnect the VPN.
 Switch the input method to English before the password.
 
 script -q -e -c "sudo ochna-update" ~/ochna-run54-update.txt
-dpkg-query -W ochna-desktop cosmic-comp
+dpkg-query -W ochna-desktop cosmic-comp linux-ochna
 
-Wanted: "ochna-update: done", ochna-desktop 0.1.0+ochna35
-and cosmic-comp 0.1+ochna35. Any error: stop, do not
-restart, tell Claude.
+Wanted: "ochna-update: done", ochna-desktop 0.1.0+ochna35,
+cosmic-comp 0.1+ochna35, linux-ochna +ochna20. Any error:
+stop, do not restart, tell Claude.
+Tell Claude "update done" and wait.
 
 STEP 2 (drop the user copy, restart)
 ------------------------------------
-rm ~/.config/pipewire/pipewire-pulse.conf.d/50-ochna-switch-on-connect.conf
+The restart ends the Claude session and turns SSH off.
+Finish remote work first.
 
-Restart the machine and log in.
+D=pipewire-pulse.conf.d/50-ochna-switch-on-connect.conf
+test -f /usr/share/pipewire/$D && rm ~/.config/pipewire/$D
+
+Restart and log in. The Chromium window with Reddit should
+open by itself.
+Need remote access again: sudo systemctl start ssh
 
 STEP 3 (check)
 --------------
-Connect the Bluetooth speaker.
+Before touching the speaker, note the output:
+
+pactl get-default-sink
+
+Then connect the Bluetooth speaker and run:
 
 pactl list short modules | grep -c switch-on
 pactl get-default-sink
@@ -32,8 +43,8 @@ Wanted: 1, and a name starting with bluez_output.
 
 STEP 4
 ------
-Open a new Claude session and say "run 54 done", with
-anything that looks different on the desktop.
+Open a new Claude session and say "run 54 done", with both
+sink names and anything that looks different.
 
 IF THE DESKTOP DOES NOT COME UP
 -------------------------------
