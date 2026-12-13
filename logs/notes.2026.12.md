@@ -330,3 +330,5 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
 - 2026-12-13 packaging/desktop 50-ochna-switch-on-connect.conf (OCHNA-A010): BUG: đầu ra chọn tay được cộng 30000 nên loa Bluetooth nối sau không được chọn. FIX: nạp module-switch-on-connect, chặn bluez_input. WHY: module có sẵn của PipeWire, không cần script WirePlumber; không chặn bluez_input thì micro mặc định chuyển sang tai nghe.
 
 - 2026-12-13 packaging/desktop/build.sh (OCHNA-G8): BUG: không gói nào của desktop kéo pkexec nên nút mở khoá của FortiClient không phản ứng. FIX: thêm pkexec vào Depends của ochna-desktop. WHY: máy cài nhận qua ochna-update, không phải cài tay.
+
+- 2026-12-13 HANDOFF.md, docs/backlogs.md, docs/test-runs/run54-release-ochna35.txt (OCHNA-G8, OCHNA-A010): anh duyệt phát hành pkexec chung với bản sửa A010; bản +ochna35 đã lên kho apt, run 54 cài trên P50.

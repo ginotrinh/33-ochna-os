@@ -71,7 +71,7 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 ### OCHNA-A010: âm thanh ở lại loa trong dù tai nghe Bluetooth đã nối
 
-- Loại: hành vi. Anh chọn 2026-12-13: đầu ra mới nối luôn được dùng. Trạng thái: chạy trên P50 bằng file người dùng; chưa phát hành trong `ochna-desktop`.
+- Loại: hành vi. Anh chọn 2026-12-13: đầu ra mới nối luôn được dùng. Trạng thái: đã phát hành trong `ochna-desktop 0.1.0+ochna35`; P50 còn chạy bằng file người dùng, chờ run 54.
 - File: `packaging/desktop/files/usr/share/pipewire/pipewire-pulse.conf.d/50-ochna-switch-on-connect.conf` (`module-switch-on-connect`, chặn `hdmi` và `bluez_input`). Trên P50 có bản chép cùng tên ở `~/.config/pipewire/pipewire-pulse.conf.d/`; gói mới cài xong thì xoá bản chép.
 - Thử trên P50 2026-12-13: đầu ra chọn tay là card USB, nối lại loa Bluetooth thì không có module sink mặc định vẫn là USB, có module thì sang loa; micro mặc định không đổi.
 - Sau khi ngủ dậy (P50 2026-12-13): trước khi ngủ đầu ra chọn tay là card USB, sau khi thức là loa Bluetooth, micro giữ nguyên (`build/p50-run38-laptop.txt`, mục 15:02 và 15:03).

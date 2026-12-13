@@ -1,0 +1,42 @@
+RUN 54: install the +ochna35 release on the NVMe system
+=======================================================
+The restart ends the Claude session and turns SSH off.
+About 10 minutes.
+
+STEP 1 (update)
+---------------
+Save your work. Close Remmina and disconnect the VPN.
+Switch the input method to English before the password.
+
+script -q -e -c "sudo ochna-update" ~/ochna-run54-update.txt
+dpkg-query -W ochna-desktop cosmic-comp
+
+Wanted: "ochna-update: done", ochna-desktop 0.1.0+ochna35
+and cosmic-comp 0.1+ochna35. Any error: stop, do not
+restart, tell Claude.
+
+STEP 2 (drop the user copy, restart)
+------------------------------------
+rm ~/.config/pipewire/pipewire-pulse.conf.d/50-ochna-switch-on-connect.conf
+
+Restart the machine and log in.
+
+STEP 3 (check)
+--------------
+Connect the Bluetooth speaker.
+
+pactl list short modules | grep -c switch-on
+pactl get-default-sink
+
+Wanted: 1, and a name starting with bluez_output.
+
+STEP 4
+------
+Open a new Claude session and say "run 54 done", with
+anything that looks different on the desktop.
+
+IF THE DESKTOP DOES NOT COME UP
+-------------------------------
+Press the power button once and wait 30 seconds. Still
+nothing: hold it, press F12 at start and pick the SATA SSD
+(ATA HDD3). docs/rescue.md has the next steps.
