@@ -5,7 +5,7 @@
 - OchnaOS cho ThinkPad P50: kernel tự build (kernel.org LTS), nền Ubuntu 26.04 tối giản (`debootstrap`, `apt`), desktop tự thiết kế.
 - Repo công khai: `github.com/ginotrinh/33-ochna-os`.
 - Tiền thân: `32-ochna-os`.
-- Trao đổi, tài liệu: tiếng Việt. Comment trong mã, commit message: tiếng Anh.
+- Chat with the owner: Vietnamese. Everything written into the repo or a PR (docs, SPEC, HANDOFF items, backlog, notes, commit messages, code comments, PR titles and descriptions): English. New text only; existing Vietnamese text stays. Keep the markers scripts parse: HANDOFF section headings, `XONG`, `bằng chứng:`, `Duyệt:`.
 
 ## Luật
 

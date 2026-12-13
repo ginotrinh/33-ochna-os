@@ -1,5 +1,5 @@
 diff --git a/src/common.rs b/src/common.rs
-index e4eabf2..efc1d65 100644
+index e4eabf2..f62c78a 100644
 --- a/src/common.rs
 +++ b/src/common.rs
 @@ -6,7 +6,7 @@ use cosmic::iced::keyboard::{Event as KeyEvent, Key, Modifiers};
@@ -11,7 +11,7 @@ index e4eabf2..efc1d65 100644
  use cosmic::surface::corner_radius::rounded_rect_strips;
  use cosmic::widget::rectangle_tracker::{RectangleUpdate, rectangle_tracker_subscription};
  use cosmic::widget::{self, RectangleTracker};
-@@ -20,9 +20,68 @@ use wayland_client::{Connection, Proxy};
+@@ -20,9 +20,88 @@ use wayland_client::{Connection, Proxy};
  
  use crate::keyboard_layout_wayland;
  
@@ -26,7 +26,9 @@ index e4eabf2..efc1d65 100644
 +pub const AVATAR_SIZE: f32 = 128.;
 +
 +/// OCHNA-D: a text line in the dark colour used on the pale lower half of the wallpaper.
-+pub fn ink_text<'a, M: 'a>(label: impl Into<std::borrow::Cow<'a, str>> + 'a) -> cosmic::Element<'a, M> {
++pub fn ink_text<'a, M: 'a>(
++    label: impl Into<std::borrow::Cow<'a, str>> + 'a,
++) -> cosmic::Element<'a, M> {
 +    widget::text(label)
 +        .class(cosmic::theme::Text::Color(INK_COLOR))
 +        .into()
@@ -78,10 +80,28 @@ index e4eabf2..efc1d65 100644
 +    .into()
 +}
 +
++/// OCHNA-A011: a top-row button with its tooltip below it. No tooltip while a dropdown is open: the buttons sit
++/// at the top of the screen, so tooltip and menu both open downward and the tooltip covered the first row.
++pub fn tip<'a, M: 'a>(
++    content: impl Into<cosmic::Element<'a, M>>,
++    label: String,
++    menu_open: bool,
++) -> cosmic::Element<'a, M> {
++    if menu_open {
++        return content.into();
++    }
++    widget::tooltip(
++        content,
++        widget::text(label),
++        widget::tooltip::Position::Bottom,
++    )
++    .into()
++}
++
  #[derive(Debug, Clone, Eq, PartialEq)]
  pub struct ActiveLayout {
      pub layout: String,
-@@ -72,7 +131,6 @@ pub struct Common<M> {
+@@ -72,7 +151,6 @@ pub struct Common<M> {
      pub surface_names: HashMap<SurfaceId, String>,
      pub text_input_ids: HashMap<String, widget::Id>,
      pub time: crate::time::Time,
@@ -89,7 +109,17 @@ index e4eabf2..efc1d65 100644
  }
  
  #[derive(Clone, Debug)]
-@@ -145,7 +203,6 @@ impl<M: From<Message> + Send + 'static> Common<M> {
+@@ -126,7 +204,8 @@ impl<M: From<Message> + Send + 'static> Common<M> {
+             // splash, so the greeter fading in over the splash frame (cosmic-comp, render/ochna.rs) shows no
+             // jump; fall back to the bundled image elsewhere.
+             // WHY a fixed path: the wallpaper is rendered by the ochna-aero-theme package at that path.
+-            fallback_background: match std::fs::read("/usr/share/backgrounds/ochna/ochna-aero.png") {
++            fallback_background: match std::fs::read("/usr/share/backgrounds/ochna/ochna-aero.png")
++            {
+                 Ok(bytes) => widget::image::Handle::from_bytes(bytes),
+                 Err(_) => widget::image::Handle::from_bytes(
+                     include_bytes!("../res/background.jpg").as_slice(),
+@@ -145,7 +224,6 @@ impl<M: From<Message> + Send + 'static> Common<M> {
              surface_names: HashMap::new(),
              text_input_ids: HashMap::new(),
              time: crate::time::Time::new(),
@@ -97,7 +127,7 @@ index e4eabf2..efc1d65 100644
              battery_percent: 0.0,
              on_battery: false,
              charging_limit: None,
-@@ -400,43 +457,30 @@ impl<M: From<Message> + Send + 'static> Common<M> {
+@@ -400,43 +478,30 @@ impl<M: From<Message> + Send + 'static> Common<M> {
      }
  
      pub fn blur_rects(&mut self, id: SurfaceId) -> Task<M> {
@@ -165,9 +195,18 @@ index e4eabf2..efc1d65 100644
  
      pub fn subscription(&self) -> Subscription<Message> {
 diff --git a/src/greeter.rs b/src/greeter.rs
-index 1111a76..987a027 100644
+index 1111a76..ab32bd4 100644
 --- a/src/greeter.rs
 +++ b/src/greeter.rs
+@@ -28,7 +28,7 @@ use cosmic::iced::{
+     self, Alignment, Background, Border, Length, Point, Rectangle, Size, Subscription, window,
+ };
+ use cosmic::surface::action::{LiveSettings, app_layer_shell};
+-use cosmic::widget::{id_container, text};
++use cosmic::widget::id_container;
+ use cosmic::{Element, executor, surface, theme, widget};
+ use cosmic_greeter_config::Config as CosmicGreeterConfig;
+ use cosmic_greeter_daemon::{UserData, UserFilter};
 @@ -53,7 +53,7 @@ use wayland_client::Proxy;
  use wayland_client::protocol::wl_output::WlOutput;
  use zbus::{Connection, proxy};
@@ -208,44 +247,50 @@ index 1111a76..987a027 100644
                      ]
                      .align_y(Alignment::Center),
                  );
-@@ -729,69 +720,56 @@ impl App {
+@@ -729,69 +720,53 @@ impl App {
  
              let accessibility_button = accessibility_dropdown;
  
 -            let mut button_row = iced::widget::row![
+-                widget::tooltip(
 +            let button_row = iced::widget::row![
-                 widget::tooltip(
++                common::tip(
                      accessibility_button,
-                     text(fl!("accessibility")),
+-                    text(fl!("accessibility")),
 -                    widget::tooltip::Position::Top
-+                    widget::tooltip::Position::Bottom
++                    fl!("accessibility"),
++                    self.dropdown_opt.is_some()
                  ),
-                 widget::tooltip(
+-                widget::tooltip(
++                common::tip(
                      widget::button::custom(widget::icon::from_name("input-keyboard-symbolic"))
                          .padding(12.0)
                          .on_press(Message::Common(common::Message::OnScreenKeyboard)),
-                     text(fl!("on-screen-keyboard")),
+-                    text(fl!("on-screen-keyboard")),
 -                    widget::tooltip::Position::Top,
-+                    widget::tooltip::Position::Bottom,
++                    fl!("on-screen-keyboard"),
++                    self.dropdown_opt.is_some()
                  ),
-                 widget::tooltip(
+-                widget::tooltip(
++                common::tip(
                      input_button,
-                     text(fl!("keyboard-layout")),
+-                    text(fl!("keyboard-layout")),
 -                    widget::tooltip::Position::Top
-+                    widget::tooltip::Position::Bottom
-                 ),
-                 widget::tooltip(
-                     user_button,
-                     text(fl!("user")),
+-                ),
+-                widget::tooltip(
+-                    user_button,
+-                    text(fl!("user")),
 -                    widget::tooltip::Position::Top
-+                    widget::tooltip::Position::Bottom
-                 ),
-                 widget::tooltip(
-                     session_button,
-                     text(fl!("session")),
+-                ),
+-                widget::tooltip(
+-                    session_button,
+-                    text(fl!("session")),
 -                    widget::tooltip::Position::Top
-+                    widget::tooltip::Position::Bottom
++                    fl!("keyboard-layout"),
++                    self.dropdown_opt.is_some()
                  ),
++                common::tip(user_button, fl!("user"), self.dropdown_opt.is_some()),
++                common::tip(session_button, fl!("session"), self.dropdown_opt.is_some()),
              ];
 +            let mut power_row = iced::widget::row![].spacing(40.0);
              if self.flags.logind_available {
@@ -286,21 +331,23 @@ index 1111a76..987a027 100644
                      ));
              }
 -            let button_row = button_row.padding([16.0, 0.0, 0.0, 0.0]).spacing(8.0);
--
+ 
 -            widget::container(iced::widget::column![
--                date_time_column,
++            (
+                 date_time_column,
 -                widget::divider::horizontal::default().width(Length::Fixed(menu_width / 2. - 16.)),
--                status_row,
+                 status_row,
 -                widget::divider::horizontal::default().width(Length::Fixed(menu_width / 2. - 16.)),
 -                button_row,
 -            ])
 -            .align_x(Alignment::Start)
-+
-+            (date_time_column, status_row, button_row.spacing(8.0), power_row)
++                button_row.spacing(8.0),
++                power_row,
++            )
          };
  
          let right_element = {
-@@ -799,20 +777,6 @@ impl App {
+@@ -799,21 +774,6 @@ impl App {
                  .spacing(12.0)
                  .max_width(280.0);
  
@@ -318,10 +365,11 @@ index 1111a76..987a027 100644
 -            // Add top spacing for better visual appearance
 -            // Bottom of the password text input field should align with bottom of time widget
 -            column = column.push(widget::space::vertical().height(Length::Fixed(space_height)));
- 
+-
              match &self.socket_state {
                  SocketState::Pending => {
-@@ -832,29 +796,30 @@ impl App {
+                     column = column.push(widget::text("Opening GREETD_SOCK"));
+@@ -832,31 +792,36 @@ impl App {
                                  column = column.push(
                                      widget::container(
                                          widget::image(icon_handle)
@@ -344,7 +392,8 @@ index 1111a76..987a027 100644
                                  column = column.push(
                                      widget::container(
 -                                        widget::space::horizontal().width(Length::Fixed(78.0)),
-+                                        widget::space::horizontal().width(Length::Fixed(common::AVATAR_SIZE)),
++                                        widget::space::horizontal()
++                                            .width(Length::Fixed(common::AVATAR_SIZE)),
                                      )
                                      .padding(0.0)
                                      .width(Length::Fill)
@@ -355,10 +404,17 @@ index 1111a76..987a027 100644
                              }
                              column = column.push(
 -                                widget::container(widget::text::title4(&user_data.full_name))
-+                                widget::container(widget::text::title3(&user_data.full_name).class(theme::Text::Color(common::INK_COLOR)))
-                                     .width(Length::Fill)
-                                     .align_x(Alignment::Center),
+-                                    .width(Length::Fill)
+-                                    .align_x(Alignment::Center),
++                                widget::container(
++                                    widget::text::title3(&user_data.full_name)
++                                        .class(theme::Text::Color(common::INK_COLOR)),
++                                )
++                                .width(Length::Fill)
++                                .align_x(Alignment::Center),
                              );
+                         }
+                     }
 @@ -923,7 +888,7 @@ impl App {
                                      column = column.push(text_input);
  
@@ -377,7 +433,7 @@ index 1111a76..987a027 100644
                              }
                          }
                      }
-@@ -957,7 +922,7 @@ impl App {
+@@ -957,16 +922,14 @@ impl App {
                              .spacing(8.0)
                              .align_y(Alignment::Center)
                              .push(widget::indeterminate_circular().size(16.0).bar_height(2.0))
@@ -386,16 +442,18 @@ index 1111a76..987a027 100644
                      )
                      .width(Length::Fill)
                      .align_x(Alignment::Center),
-@@ -965,7 +930,7 @@ impl App {
-             } else if let Some(error) = &self.common.error_opt {
-                 column = column.push(
-                     widget::text(error)
--                        .class(theme::Text::Color(iced::Color::from_rgb(1.0, 0.0, 0.0))),
-+                        .class(theme::Text::Color(common::ERROR_COLOR)),
                  );
+             } else if let Some(error) = &self.common.error_opt {
+-                column = column.push(
+-                    widget::text(error)
+-                        .class(theme::Text::Color(iced::Color::from_rgb(1.0, 0.0, 0.0))),
+-                );
++                column =
++                    column.push(widget::text(error).class(theme::Text::Color(common::ERROR_COLOR)));
                  if !self.common.caps_lock {
                      column = column.push(widget::text(""));
-@@ -986,43 +951,16 @@ impl App {
+                 }
+@@ -986,43 +949,16 @@ impl App {
              )
          };
  
@@ -449,7 +507,7 @@ index 1111a76..987a027 100644
  
          // TODO make these opaque?
          let popover = widget::popover(menu).modal(true);
-@@ -1293,20 +1231,11 @@ impl cosmic::Application for App {
+@@ -1293,20 +1229,11 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -475,7 +533,7 @@ index 1111a76..987a027 100644
                          );
                          self.common
                              .subsurface_rects
-@@ -1374,7 +1303,6 @@ impl cosmic::Application for App {
+@@ -1374,7 +1301,6 @@ impl cosmic::Application for App {
                          match self.common.surface_ids.remove(&output) {
                              Some(surface_id) => {
                                  self.common.surface_images.remove(&surface_id);
@@ -483,6 +541,17 @@ index 1111a76..987a027 100644
                                  if let Some(n) = self.common.surface_names.remove(&surface_id) {
                                      self.common.text_input_ids.remove(&n);
                                  }
+@@ -1712,7 +1638,9 @@ impl cosmic::Application for App {
+                     .common
+                     .surface_ids
+                     .values()
+-                    .map(|&surface_id| set_keyboard_interactivity(surface_id, KeyboardInteractivity::None))
++                    .map(|&surface_id| {
++                        set_keyboard_interactivity(surface_id, KeyboardInteractivity::None)
++                    })
+                     .collect();
+                 commands.push(cosmic::task::future(async {
+                     tokio::time::sleep(EXIT_DELAY).await;
 @@ -1926,7 +1854,7 @@ impl cosmic::Application for App {
                      tracing::error!("Randr error: {err}");
                  }
@@ -506,7 +575,7 @@ index 1111a76..987a027 100644
              }
          }
 diff --git a/src/locker.rs b/src/locker.rs
-index ce1b3d1..a1a4d4e 100644
+index ce1b3d1..330d47a 100644
 --- a/src/locker.rs
 +++ b/src/locker.rs
 @@ -35,7 +35,7 @@ use tracing_subscriber::{EnvFilter, fmt};
@@ -558,18 +627,27 @@ index ce1b3d1..a1a4d4e 100644
                  /*TODO: greeter accessibility options
                  widget::button::custom(widget::icon::from_name(
                      "applications-accessibility-symbolic"
-@@ -463,33 +454,24 @@ impl App {
+@@ -458,38 +449,34 @@ impl App {
+                 .padding(12.0)
+                 .on_press(Message::None),
+                 */
+-                widget::tooltip(
++                common::tip(
+                     widget::button::custom(widget::icon::from_name("input-keyboard-symbolic"))
                          .padding(12.0)
                          .on_press(Message::Common(common::Message::OnScreenKeyboard)),
-                     widget::text(fl!("on-screen-keyboard")),
+-                    widget::text(fl!("on-screen-keyboard")),
 -                    widget::tooltip::Position::Top,
-+                    widget::tooltip::Position::Bottom,
++                    fl!("on-screen-keyboard"),
++                    self.dropdown_opt.is_some()
                  ),
-                 widget::tooltip(
+-                widget::tooltip(
++                common::tip(
                      input_button,
-                     widget::text(fl!("keyboard-layout")),
+-                    widget::text(fl!("keyboard-layout")),
 -                    widget::tooltip::Position::Top
-+                    widget::tooltip::Position::Bottom
++                    fl!("keyboard-layout"),
++                    self.dropdown_opt.is_some()
                  ),
              ];
 +            let mut power_row = iced::widget::row![].spacing(40.0);
@@ -587,21 +665,23 @@ index ce1b3d1..a1a4d4e 100644
                  ));
              }
 -            let button_row = button_row.padding([16.0, 0.0, 0.0, 0.0]).spacing(8.0);
--
+ 
 -            widget::container(iced::widget::column![
--                date_time_column,
++            (
+                 date_time_column,
 -                widget::divider::horizontal::default().width(Length::Fixed(menu_width / 2. - 16.)),
--                status_row,
+                 status_row,
 -                widget::divider::horizontal::default().width(Length::Fixed(menu_width / 2. - 16.)),
 -                button_row,
 -            ])
 -            .align_x(Alignment::Start)
-+
-+            (date_time_column, status_row, button_row.spacing(8.0), power_row)
++                button_row.spacing(8.0),
++                power_row,
++            )
          };
  
          let right_element = {
-@@ -497,43 +479,35 @@ impl App {
+@@ -497,45 +484,41 @@ impl App {
                  .spacing(12.0)
                  .max_width(280.0);
  
@@ -614,7 +694,7 @@ index ce1b3d1..a1a4d4e 100644
 -            // Add top spacing for better visual appearance
 -            // Bottom of the password text input field should align with bottom of time widget
 -            column = column.push(widget::space::vertical().height(Length::Fixed(space_height)));
- 
+-
              // Display user icon or empty transparent box
              if let Some(icon_handle) = &self.flags.user_icon {
                  column = column.push(
@@ -638,22 +718,34 @@ index ce1b3d1..a1a4d4e 100644
                  // Empty transparent box for users without icons
                  column = column.push(
 -                    widget::container(widget::space::horizontal().width(Length::Fixed(78.0)))
-+                    widget::container(widget::space::horizontal().width(Length::Fixed(common::AVATAR_SIZE)))
-                         .padding(0.0)
-                         .width(Length::Fill)
+-                        .padding(0.0)
+-                        .width(Length::Fill)
 -                        .height(Length::Fixed(78.0))
-+                        .height(Length::Fixed(common::AVATAR_SIZE))
-                         .align_x(Alignment::Center),
+-                        .align_x(Alignment::Center),
++                    widget::container(
++                        widget::space::horizontal().width(Length::Fixed(common::AVATAR_SIZE)),
++                    )
++                    .padding(0.0)
++                    .width(Length::Fill)
++                    .height(Length::Fixed(common::AVATAR_SIZE))
++                    .align_x(Alignment::Center),
                  );
              }
  
              column = column.push(
 -                widget::container(widget::text::title4(&self.flags.user_data.full_name))
-+                widget::container(widget::text::title3(&self.flags.user_data.full_name).class(theme::Text::Color(common::INK_COLOR)))
-                     .width(Length::Fill)
-                     .align_x(Alignment::Center),
+-                    .width(Length::Fill)
+-                    .align_x(Alignment::Center),
++                widget::container(
++                    widget::text::title3(&self.flags.user_data.full_name)
++                        .class(theme::Text::Color(common::INK_COLOR)),
++                )
++                .width(Length::Fill)
++                .align_x(Alignment::Center),
              );
-@@ -581,13 +555,13 @@ impl App {
+ 
+             if let Some((prompt, secret, value_opt)) = &self.common.prompt_opt {
+@@ -581,13 +564,13 @@ impl App {
                          column = column.push(text_input);
  
                          if self.common.caps_lock && !self.authenticating {
@@ -669,7 +761,7 @@ index ce1b3d1..a1a4d4e 100644
                      }
                  }
              }
-@@ -600,7 +574,7 @@ impl App {
+@@ -600,16 +583,14 @@ impl App {
                              .spacing(8.0)
                              .align_y(Alignment::Center)
                              .push(widget::indeterminate_circular().size(16.0).bar_height(2.0))
@@ -678,16 +770,18 @@ index ce1b3d1..a1a4d4e 100644
                      )
                      .width(Length::Fill)
                      .align_x(Alignment::Center),
-@@ -608,7 +582,7 @@ impl App {
-             } else if let Some(error) = &self.common.error_opt {
-                 column = column.push(
-                     widget::text(error)
--                        .class(theme::Text::Color(iced::Color::from_rgb(1.0, 0.0, 0.0))),
-+                        .class(theme::Text::Color(common::ERROR_COLOR)),
                  );
+             } else if let Some(error) = &self.common.error_opt {
+-                column = column.push(
+-                    widget::text(error)
+-                        .class(theme::Text::Color(iced::Color::from_rgb(1.0, 0.0, 0.0))),
+-                );
++                column =
++                    column.push(widget::text(error).class(theme::Text::Color(common::ERROR_COLOR)));
                  if !self.common.caps_lock {
                      column = column.push(widget::text(""));
-@@ -621,43 +595,16 @@ impl App {
+                 }
+@@ -621,43 +602,16 @@ impl App {
                  .align_x(Alignment::Center)
                  .width(Length::Fill)
          };
@@ -740,7 +834,7 @@ index ce1b3d1..a1a4d4e 100644
      }
  }
  
-@@ -805,20 +752,11 @@ impl cosmic::Application for App {
+@@ -805,20 +759,11 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -766,7 +860,7 @@ index ce1b3d1..a1a4d4e 100644
                          );
  
                          self.common
-@@ -864,7 +802,6 @@ impl cosmic::Application for App {
+@@ -864,7 +809,6 @@ impl cosmic::Application for App {
                              Some(surface_id) => {
                                  self.common.surface_images.remove(&surface_id);
                                  self.common.surface_names.remove(&surface_id);
@@ -774,7 +868,7 @@ index ce1b3d1..a1a4d4e 100644
                                  if let Some(n) = self.common.surface_names.remove(&surface_id) {
                                      self.common.text_input_ids.remove(&n);
                                  }
-@@ -886,14 +823,12 @@ impl cosmic::Application for App {
+@@ -886,14 +830,12 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -795,7 +889,7 @@ index ce1b3d1..a1a4d4e 100644
                          self.common
                              .subsurface_rects
                              .insert(output.clone(), Rectangle::new(loc, sub_size));
-@@ -1055,7 +990,6 @@ impl cosmic::Application for App {
+@@ -1055,7 +997,6 @@ impl cosmic::Application for App {
                      let mut commands = Vec::new();
                      for (_output, surface_id) in self.common.surface_ids.iter() {
                          self.common.surface_names.remove(surface_id);
@@ -803,7 +897,7 @@ index ce1b3d1..a1a4d4e 100644
                          commands.push(destroy_lock_surface(*surface_id));
                      }
                      if cfg!(feature = "logind") && self.flags.logind_available {
-@@ -1187,7 +1121,6 @@ impl cosmic::Application for App {
+@@ -1187,7 +1128,6 @@ impl cosmic::Application for App {
  
                          for (_output, surface_id) in self.common.surface_ids.iter() {
                              self.common.surface_names.remove(surface_id);
@@ -812,10 +906,10 @@ index ce1b3d1..a1a4d4e 100644
                          }
  
 diff --git a/src/time.rs b/src/time.rs
-index bc2c22d..7786f4b 100644
+index bc2c22d..3fc1da0 100644
 --- a/src/time.rs
 +++ b/src/time.rs
-@@ -98,12 +98,14 @@ impl Time {
+@@ -98,12 +98,17 @@ impl Time {
          Element::from(
              column::with_capacity(2)
                  .padding(16.)
@@ -824,7 +918,10 @@ index bc2c22d..7786f4b 100644
 +                .spacing(4.0)
 +                // OCHNA-D: centred and white over the top of the wallpaper (was left, accent colour).
 +                .align_x(cosmic::iced::Alignment::Center)
-+                .push(text::title2(self.format_date()).class(style::Text::Color(crate::common::CLOCK_COLOR)))
++                .push(
++                    text::title2(self.format_date())
++                        .class(style::Text::Color(crate::common::CLOCK_COLOR)),
++                )
                  .push(
                      text(self.format_time(military_time))
 -                        .size(if military_time { 112. } else { 75. })
