@@ -1,0 +1,26 @@
+RUN 53: stage 7 criteria 5 and 6 on the NVMe install
+====================================================
+A local build survives an update, and after --release the
+update brings the repository build. No restart.
+
+Already prepared: ~/keep-test/zero.deb
+(ochna-desktop 0.1.0+ochna0).
+
+STEP 1 (keep)
+-------------
+Switch the input method to English before the password.
+
+sudo ochna-update --keep ~/keep-test/zero.deb
+script -q -e -c "sudo ochna-update" ~/ochna-run53-keep.txt
+dpkg-query -W ochna-desktop
+
+Wanted: 0.1.0+ochna0 and "ochna-update: done".
+Any error: stop, tell Claude.
+
+STEP 2 (release)
+----------------
+sudo ochna-update --release ochna-desktop
+script -q -e -c "sudo ochna-update" ~/ochna-run53-release.txt
+dpkg-query -W ochna-desktop
+
+Wanted: 0.1.0+ochna34 or newer.

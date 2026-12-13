@@ -322,3 +322,5 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
 - 2026-12-13 `base/install-test.sh` (`OCHNA-I2`): BUG: chỉ kiểm `is-enabled` trên đĩa rồi bật SSH trước khi boot, không bài nào kiểm hệ đã boot. FIX: unit truyền qua credential SMBIOS in `ss -Hltn` ra serial; một lần boot với SSH nguyên trạng phải không có cổng 22, lần boot có SSH phải thấy cổng 22 (đối chứng). WHY: hệ đã cài không có serial console và không đăng nhập được khi SSH tắt. Mới chạy `bash -n` và thử hàm đọc log; đường QEMU chưa chạy.
 
 - 2026-12-13 `HANDOFF.md`, `docs/test-runs/run52-nvme-sleep-lid.txt` (`OCHNA-G8`): tiêu chí 6 giai đoạn 8 đòi kiểm lại tiêu chí 1 tới 6 và 8 của giai đoạn 7 trên NVMe; phần chỉ đọc đã kiểm, run 52 cho phần ngủ và gập nắp.
+
+- 2026-12-13 `HANDOFF.md`, `docs/test-runs/run53-nvme-update-keep.txt` (`OCHNA-G8`): run 52 xong trên NVMe; run 53 kiểm tiêu chí 5 và 6 bằng một gói `ochna-desktop` số `+ochna0`.
