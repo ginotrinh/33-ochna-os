@@ -1,7 +1,16 @@
 diff --git a/src/common.rs b/src/common.rs
-index e4eabf2..3992e7a 100644
+index e4eabf2..efc1d65 100644
 --- a/src/common.rs
 +++ b/src/common.rs
+@@ -6,7 +6,7 @@ use cosmic::iced::keyboard::{Event as KeyEvent, Key, Modifiers};
+ use cosmic::iced::platform_specific::shell::commands::blur::blur;
+ use cosmic::iced::runtime::core::window::Id as SurfaceId;
+ use cosmic::iced::runtime::platform_specific::wayland::CornerRadius;
+-use cosmic::iced::{self, Rectangle, Size, Subscription};
++use cosmic::iced::{self, Rectangle, Subscription};
+ use cosmic::surface::corner_radius::rounded_rect_strips;
+ use cosmic::widget::rectangle_tracker::{RectangleUpdate, rectangle_tracker_subscription};
+ use cosmic::widget::{self, RectangleTracker};
 @@ -20,9 +20,68 @@ use wayland_client::{Connection, Proxy};
  
  use crate::keyboard_layout_wayland;
@@ -156,7 +165,7 @@ index e4eabf2..3992e7a 100644
  
      pub fn subscription(&self) -> Subscription<Message> {
 diff --git a/src/greeter.rs b/src/greeter.rs
-index 1111a76..9065d46 100644
+index 1111a76..1c558c9 100644
 --- a/src/greeter.rs
 +++ b/src/greeter.rs
 @@ -53,7 +53,7 @@ use wayland_client::Proxy;
@@ -199,7 +208,12 @@ index 1111a76..9065d46 100644
                      ]
                      .align_y(Alignment::Center),
                  );
-@@ -733,65 +724,52 @@ impl App {
+@@ -729,69 +720,56 @@ impl App {
+ 
+             let accessibility_button = accessibility_dropdown;
+ 
+-            let mut button_row = iced::widget::row![
++            let button_row = iced::widget::row![
                  widget::tooltip(
                      accessibility_button,
                      text(fl!("accessibility")),
@@ -490,7 +504,7 @@ index 1111a76..9065d46 100644
              }
          }
 diff --git a/src/locker.rs b/src/locker.rs
-index ce1b3d1..b7ad147 100644
+index ce1b3d1..af6375e 100644
 --- a/src/locker.rs
 +++ b/src/locker.rs
 @@ -35,7 +35,7 @@ use tracing_subscriber::{EnvFilter, fmt};
@@ -533,6 +547,15 @@ index ce1b3d1..b7ad147 100644
                      ]
                      .align_y(Alignment::Center),
                  );
+@@ -450,7 +441,7 @@ impl App {
+             }
+ 
+             //TODO: implement these buttons
+-            let mut button_row = iced::widget::row![
++            let button_row = iced::widget::row![
+                 /*TODO: greeter accessibility options
+                 widget::button::custom(widget::icon::from_name(
+                     "applications-accessibility-symbolic"
 @@ -463,33 +454,24 @@ impl App {
                          .padding(12.0)
                          .on_press(Message::Common(common::Message::OnScreenKeyboard)),
