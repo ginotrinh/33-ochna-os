@@ -1,0 +1,58 @@
+RUN 52: stage 7 criterion 3 again, on the NVMe install
+======================================================
+Wanted: 3 sleeps by command and 2 lid closes in one boot,
+no freeze error, Wi-Fi and the Bluetooth speaker back
+within 60 seconds each time. About 10 minutes. No restart.
+
+The boot that started 2026-12-13 11:44 has not slept yet,
+so it counts as a new boot. If you restarted since, that
+is fine too.
+
+STEP 1 (before)
+---------------
+Connect the Bluetooth speaker you normally use. Turn
+Bluetooth OFF on your phone.
+
+bluetoothctl devices Connected
+
+Wanted: the speaker is in the list. Empty: connect it
+first.
+
+STEP 2 (3 sleeps by command)
+----------------------------
+S=~/Desktop/projects/33-ochna-os/tools/ochna-data/ochna-laptop
+sudo sh $S sleep
+
+The machine wakes by itself after 45 seconds. Do not touch
+it.
+
+Wanted last line: RESULT wake: PASS
+
+Log in, wait 60 seconds without touching the Bluetooth
+menu, then:
+
+bluetoothctl devices Connected
+
+Do this 3 times in total.
+Speaker missing: write down which round, connect it by
+hand, go on.
+
+STEP 3 (2 lid closes)
+---------------------
+Check the speaker is connected. Close the lid, count to
+20, open it, log in, wait 60 seconds, run the same line.
+Do this 2 times.
+
+Look once: the panel Bluetooth icon is not crossed out and
+the battery level looks right.
+
+STEP 4
+------
+Tell Claude "run 52 done", which rounds did not reconnect,
+icon and battery. Claude reads the journal for the rest.
+
+IF THE SCREEN STAYS DARK AFTER A SLEEP
+--------------------------------------
+Wait 2 minutes, press the power button ONCE and wait
+30 seconds. Still dead: hold it and start OchnaOS again.
+Tell Claude which round it was.

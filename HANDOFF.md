@@ -316,6 +316,8 @@
     - **Giai đoạn 8 còn mở 2026-12-13:** tiêu chí 7 đạt (`docs/rescue.md` thử đủ năm bước từ hệ SSD SATA). Tiêu chí 8 đạt (firmware 0 mục Ubuntu, menu `ochna-boot` của cả hai bản không có dòng Ubuntu, ảnh có cả hai). Còn tiêu chí 6: chờ đủ 7 ngày dùng liền trên NVMe, sớm nhất 2026-12-20.
     - ✅ **XONG 2026-12-13:** SSH chạy ở lần boot đầu của NVMe là do một lệnh `systemctl` trong phiên đăng nhập (suy luận từ journal: polkit 18:15:56, reload 18:15:58, `ssh.service` 18:16:04 UTC 2026-12-12), không phải lỗi trình cài.
     - ✅ **XONG 2026-12-13:** bài thử cổng 22 của `base/install-test.sh` (`e09f485`) chạy trên P50: `booted system does not listen on port 22`, đối chứng `probe sees port 22 when SSH is enabled`, `all checks passed`.
+    - **Tiêu chí 6, kiểm lại giai đoạn 7 trên NVMe (2026-12-13 13:17, boot `74d54880`, chỉ đọc, không `sudo`):** boot: `/proc/cmdline` và `/etc/fstab` dùng PARTUUID của `nvme0n1p2` và `nvme0n1p1`. Tiêu chí 1: commit và push gaos từ máy này (`b2a88b21`). Tiêu chí 2: phiên Claude ở gaos có hook chặn lệnh, output style Gino và memory. Tiêu chí 4: `news-radar-nightly` 07:00 chạy, Reddit `ok`, portal HTTP 200, không có `tailscaled`, `sshd`, `sni-split-proxy`, `ssh.socket` tắt. Tiêu chí 8: journal boot này 0 dòng lỗi `pam_env`, 0 dòng `xrdb not found`. Gói: `ochna-desktop`, `cosmic-comp`, `cosmic-applets` bản `+ochna34`, không gói nào bị giữ.
+    - ⏳ **Còn kiểm lại cho tiêu chí 6:** tiêu chí 3 (`docs/test-runs/run52-nvme-sleep-lid.txt`, journal từ 2026-12-13 chưa có lần ngủ nào), tiêu chí 5 (bản giữ không bị `ochna-update` đè) và 6 (một lượt `ochna-update` trên bản NVMe), cả hai cần `sudo`.
 
 ## Ý tưởng đã ghi (icebox)
 
