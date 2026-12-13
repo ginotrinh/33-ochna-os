@@ -70,6 +70,8 @@ check "disk write and read 256 MiB" "dd if=/dev/urandom of=/root/t bs=1M count=2
 check "apt update and upgrade" "DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y -qq"
 check "no Ubuntu kernel installed" "! dpkg-query -W -f '\${Package}\n' 'linux-image-*' | grep -v -- '-ochna\$'"
 check "Ubuntu kernel cannot be installed" "! apt-get -s install linux-generic"
+# OCHNA-A007: the image ships ochna-release; NAME stays Ubuntu for software that reads it.
+check "os-release says OchnaOS (Beta 0), NAME stays Ubuntu" "grep -qx 'PRETTY_NAME=\"OchnaOS (Beta 0)\"' /etc/os-release && grep -qx 'NAME=\"Ubuntu\"' /etc/os-release"
 # OCHNA-B2: criterion 5
 if [ "${SKIP_NVIDIA:-0}" != 1 ]; then
     check "nvidia-dkms-580 builds for $KREL" "DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends nvidia-dkms-580 && dkms status | grep -q 'nvidia.*$KREL.*installed'"
