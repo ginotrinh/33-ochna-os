@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       kernel_release:
-        description: "Kernel version with a GitHub Release, e.g. 6.18.65 (empty = kernel/status)"
+        description: "Kernel version with a GitHub Release, e.g. 6.18.65 (empty = built= on branch kernel-status)"
         required: false
         default: ""
       desktop_run:
@@ -37,7 +37,7 @@ jobs:
           KREL_IN: ${{ inputs.kernel_release }}
         run: |
           set -euo pipefail
-          K="${KREL_IN:-$(sed -n 's/^built=//p' kernel/status)}"
+          K="${KREL_IN:-$(kernel/state.sh get built)}"
           base="https://github.com/${{ github.repository }}/releases/download/v$K-ochna"
           mkdir -p debs/kernel
           cd debs/kernel
