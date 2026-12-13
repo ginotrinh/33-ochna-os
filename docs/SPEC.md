@@ -205,7 +205,7 @@ Done when:
 
 Ngoài phạm vi vòng 2: micro của tai nghe (profile HFP); hệ thống đã cài tự nhận gói mới thêm vào image qua `ochna-update` (hiện chỉ image mới có).
 
-## Giai đoạn 6: từ bật máy tới desktop (vòng 1, 2, 3 đã duyệt; vòng 3b chờ duyệt; vòng 4 phác thảo)
+## Giai đoạn 6: từ bật máy tới desktop (vòng 1, 2, 3 đã duyệt; vòng 3b đã duyệt; vòng 4 phác thảo)
 
 Cái gì: mỗi màn hình từ lúc thoát firmware Lenovo tới desktop mang giao diện OchnaOS, và mỗi lần chuyển cảnh giữa hai màn là một hiệu ứng mượt có chiều sâu (phóng, xoay, mờ dần kiểu 3D), không chớp đen, không lộ chữ log.
 
@@ -377,6 +377,8 @@ Done when:
 Đường lùi: nếu bản không khung không vẽ được thì dùng khung kính mờ (mẫu B).
 
 Ngoài phạm vi: hình nền khác `ochna-aero`; ép hình nền của người dùng về `ochna-aero`; màu màn chờ khởi động; nút mũi tên trong ô mật khẩu.
+
+Duyệt: vòng 3b, 2026-12-13; làm ngay, không chờ giai đoạn 8.
 
 ### Vòng 4: desktop
 
