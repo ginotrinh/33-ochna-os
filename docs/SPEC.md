@@ -484,8 +484,8 @@ Vì sao: làm lâu dài và theo dõi được.
 Done when:
 - [ ] 1. Cú pháp mọi script shell và Python; lỗi thì check `gate` đỏ (PR thử).
 - [ ] 2. Mọi bản vá `desktop/patches/` áp được lên commit đã ghim, gồm `libcosmic`; lỗi thì `gate` đỏ.
-- [ ] 3. Thành phần có bản vá đổi được build; thành phần không đổi thì bỏ qua.
-- [ ] 4. `shellcheck` và `cargo audit` chạy và không chặn merge.
+- [x] 3. Thành phần có bản vá đổi được build; thành phần không đổi thì bỏ qua. — bằng chứng: PR 1 build `cosmic-greeter` đạt (run 49139645346, 11 phút); PR 2 và 3 job `build` bị bỏ qua.
+- [x] 4. `shellcheck` và `cargo audit` chạy và không chặn merge. — bằng chứng: PR 2 và 3 job `report` đỏ, `gate` xanh, merge được.
 - [x] 5. Quét bí mật của GitHub (secret scanning, push protection) bật. — bằng chứng: `gh api repos/ginotrinh/33-ochna-os` ghi cả hai `enabled`.
 - [ ] 6. `main` chỉ nhận thay đổi qua PR có `gate` đạt, kể cả của chủ repo; tác vụ kernel theo lịch ghi `status` lên nhánh `kernel-status`.
 

@@ -234,7 +234,7 @@
 
 ### Mọi máy
 
-29. ⏳ **OCHNA-A012: khoá `main` bằng check `gate`** — chờ anh merge PR 3; sau đó bật khoá và kiểm bằng nhánh thử.
+29. ⏳ **OCHNA-A012: `main` đã khoá bằng check `gate` (2026-12-14, áp cả cho chủ repo)** — còn tiêu chí 1, 2 (PR thử đỏ) và 6 (lần chạy theo lịch).
     - Sau lần chạy lịch thứ Hai của `kernel.yml`: xem ngày `checked=` trên nhánh `kernel-status`.
 
 28. ⏳ **OCHNA-D: bộ gõ Unikey trên P50 có lúc tự sang English (US), không chuyển lại được, phải khởi động lại fcitx5 (anh, 2026-12-13)** — chưa rõ nguyên nhân; dòng log của riêng fcitx5 trong lần boot 2026-12-13 không có lỗi, chưa có log lúc đang kẹt.
