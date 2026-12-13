@@ -74,5 +74,6 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Loại: hành vi. Anh chọn 2026-12-13: đầu ra mới nối luôn được dùng. Trạng thái: chạy trên P50 bằng file người dùng; chưa phát hành trong `ochna-desktop`.
 - File: `packaging/desktop/files/usr/share/pipewire/pipewire-pulse.conf.d/50-ochna-switch-on-connect.conf` (`module-switch-on-connect`, chặn `hdmi` và `bluez_input`). Trên P50 có bản chép cùng tên ở `~/.config/pipewire/pipewire-pulse.conf.d/`; gói mới cài xong thì xoá bản chép.
 - Thử trên P50 2026-12-13: đầu ra chọn tay là card USB, nối lại loa Bluetooth thì không có module sink mặc định vẫn là USB, có module thì sang loa; micro mặc định không đổi.
-- Chưa thử: sau khi ngủ dậy, sau đăng nhập, cắm thiết bị âm thanh USB, tai nghe thứ hai, file cài từ gói ở `/usr/share` (`packaging/desktop/vm-test.sh` chưa chạy).
+- Sau khi ngủ dậy (P50 2026-12-13): trước khi ngủ đầu ra chọn tay là card USB, sau khi thức là loa Bluetooth, micro giữ nguyên (`build/p50-run38-laptop.txt`, mục 15:02 và 15:03).
+- Chưa thử: sau đăng nhập, cắm thiết bị âm thanh USB, tai nghe thứ hai, file cài từ gói ở `/usr/share` (`packaging/desktop/vm-test.sh` chưa chạy).
 - Khởi động lại WirePlumber khi loa đang nối: mặc định về card USB cho tới khi nối lại loa; có và không có module đều vậy (thử trên P50 2026-12-13).
