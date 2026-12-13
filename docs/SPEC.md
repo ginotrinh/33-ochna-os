@@ -494,3 +494,24 @@ Ngoài phạm vi: chạy máy ảo trong CI; tự cài lên P50.
 Duyệt: ba lớp và bắt buộc CI đạt mới merge, 2026-12-13.
 
 Duyệt: tiêu chí 6, trạng thái kernel sang nhánh riêng ("làm (a)"), 2026-12-14.
+
+## OCHNA-A015: macOS-like cursor
+
+What: package `ochna-cursors-whitesur` (WhiteSur cursors, GPL-3.0, pinned commit of `vinceliuice/WhiteSur-cursors`), made the default cursor theme of the system, with a choice between it and the standard cursor in Settings, Desktop, Appearance.
+
+Why: the owner asked for the desktop decoration in the order cursor, glass menus and notifications, window frames.
+
+Design:
+- The package follows `desktop/icons/build.sh`: fetched at a pinned commit, licence file shipped, wired into the `desktop` workflow, the apt list, `ochna-desktop` and `docs/ASSETS.md`.
+- System default: the `x-cursor-theme` alternative and a gschema override.
+- Per user: the selector writes `~/.icons/default/index.theme` and the GTK `cursor-theme` key; no root. It applies at the next login.
+
+Done when:
+- [ ] 1. The cursor shows on the login screen and the desktop.
+- [ ] 2. The same cursor shows over a COSMIC app, a GTK app and an XWayland or snap app.
+- [ ] 3. The selector returns to the standard cursor and back, after logging in again.
+- [ ] 4. The P50 receives it through `ochna-update` and the owner accepts it.
+
+Out of scope: animated or per-app cursor themes.
+
+Duyệt: 2026-12-14, "giữ thứ tự em đề xuất, em làm nhé".
