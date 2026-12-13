@@ -332,3 +332,5 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
 - 2026-12-13 packaging/desktop/build.sh (OCHNA-G8): BUG: không gói nào của desktop kéo pkexec nên nút mở khoá của FortiClient không phản ứng. FIX: thêm pkexec vào Depends của ochna-desktop. WHY: máy cài nhận qua ochna-update, không phải cài tay.
 
 - 2026-12-13 HANDOFF.md, docs/backlogs.md, docs/test-runs/run54-release-ochna35.txt (OCHNA-G8, OCHNA-A010): anh duyệt phát hành pkexec chung với bản sửa A010; bản +ochna35 đã lên kho apt, run 54 cài trên P50.
+
+- 2026-12-13 HANDOFF.md, docs/backlogs.md (OCHNA-A010, OCHNA-G8): run 54 cài +ochna35 trên P50 đạt; bản chép người dùng của file switch-on-connect đã xoá, file từ gói trùng từng byte với file trong repo.
