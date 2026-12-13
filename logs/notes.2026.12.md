@@ -342,3 +342,5 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
 - 2026-12-13 docs/SPEC.md, HANDOFF.md (OCHNA-G8): anh duyệt cho bật SSH bằng tay để làm từ xa (review bản tin qua ssh -L, TTS); điều SPEC cần giữ là SSH không tự bật lúc boot.
 
 - 2026-12-13 base/vm-test.sh, docs/SPEC.md, HANDOFF.md (OCHNA-A007): thêm phép kiểm tên hệ cho image; run 56 đạt trên P50.
+
+- 2026-12-13 ~/.config/cosmic trên P50 (desktop giai đoạn 6 vòng 4): anh ưng bố cục một thanh ở đáy kiểu Windows XP. CosmicPanel/v1/entries = [Panel]; CosmicPanel.Panel/v1: anchor Bottom, size S, wings trái AppButton, WorkspacesButton, AppList, AppletMinimize, wings phải các applet khay và Time, center rỗng. Mới là cấu hình người dùng, chưa đưa vào theme.
