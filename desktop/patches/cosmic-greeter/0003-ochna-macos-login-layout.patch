@@ -165,7 +165,7 @@ index e4eabf2..efc1d65 100644
  
      pub fn subscription(&self) -> Subscription<Message> {
 diff --git a/src/greeter.rs b/src/greeter.rs
-index 1111a76..1c558c9 100644
+index 1111a76..987a027 100644
 --- a/src/greeter.rs
 +++ b/src/greeter.rs
 @@ -53,7 +53,7 @@ use wayland_client::Proxy;
@@ -321,15 +321,17 @@ index 1111a76..1c558c9 100644
  
              match &self.socket_state {
                  SocketState::Pending => {
-@@ -832,29 +796,29 @@ impl App {
+@@ -832,29 +796,30 @@ impl App {
                                  column = column.push(
                                      widget::container(
                                          widget::image(icon_handle)
 -                                            .width(Length::Fixed(78.0))
 -                                            .height(Length::Fixed(78.0))
+-                                            .content_fit(iced::ContentFit::Fill),
 +                                            .width(Length::Fixed(common::AVATAR_SIZE))
 +                                            .height(Length::Fixed(common::AVATAR_SIZE))
-                                             .content_fit(iced::ContentFit::Fill),
++                                            .content_fit(iced::ContentFit::Fill)
++                                            .border_radius(common::AVATAR_SIZE / 2.),
                                      )
                                      .padding(0.0)
                                      .width(Length::Fill)
@@ -357,7 +359,7 @@ index 1111a76..1c558c9 100644
                                      .width(Length::Fill)
                                      .align_x(Alignment::Center),
                              );
-@@ -923,7 +887,7 @@ impl App {
+@@ -923,7 +888,7 @@ impl App {
                                      column = column.push(text_input);
  
                                      if self.common.caps_lock {
@@ -366,7 +368,7 @@ index 1111a76..1c558c9 100644
                                      } else if self.common.error_opt.is_none() {
                                          column = column.push(widget::text(""));
                                      }
-@@ -933,7 +897,7 @@ impl App {
+@@ -933,7 +898,7 @@ impl App {
                                  // `value_opt == None` is used for non-interactive auth messages
                                  // (e.g. PAM_TEXT_INFO via greetd). This is where fingerprint
                                  // prompts typically come through, so show the message to the user.
@@ -375,7 +377,7 @@ index 1111a76..1c558c9 100644
                              }
                          }
                      }
-@@ -957,7 +921,7 @@ impl App {
+@@ -957,7 +922,7 @@ impl App {
                              .spacing(8.0)
                              .align_y(Alignment::Center)
                              .push(widget::indeterminate_circular().size(16.0).bar_height(2.0))
@@ -384,7 +386,7 @@ index 1111a76..1c558c9 100644
                      )
                      .width(Length::Fill)
                      .align_x(Alignment::Center),
-@@ -965,7 +929,7 @@ impl App {
+@@ -965,7 +930,7 @@ impl App {
              } else if let Some(error) = &self.common.error_opt {
                  column = column.push(
                      widget::text(error)
@@ -393,7 +395,7 @@ index 1111a76..1c558c9 100644
                  );
                  if !self.common.caps_lock {
                      column = column.push(widget::text(""));
-@@ -986,43 +950,16 @@ impl App {
+@@ -986,43 +951,16 @@ impl App {
              )
          };
  
@@ -447,7 +449,7 @@ index 1111a76..1c558c9 100644
  
          // TODO make these opaque?
          let popover = widget::popover(menu).modal(true);
-@@ -1293,20 +1230,11 @@ impl cosmic::Application for App {
+@@ -1293,20 +1231,11 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -473,7 +475,7 @@ index 1111a76..1c558c9 100644
                          );
                          self.common
                              .subsurface_rects
-@@ -1374,7 +1302,6 @@ impl cosmic::Application for App {
+@@ -1374,7 +1303,6 @@ impl cosmic::Application for App {
                          match self.common.surface_ids.remove(&output) {
                              Some(surface_id) => {
                                  self.common.surface_images.remove(&surface_id);
@@ -481,7 +483,7 @@ index 1111a76..1c558c9 100644
                                  if let Some(n) = self.common.surface_names.remove(&surface_id) {
                                      self.common.text_input_ids.remove(&n);
                                  }
-@@ -1926,7 +1853,7 @@ impl cosmic::Application for App {
+@@ -1926,7 +1854,7 @@ impl cosmic::Application for App {
                      tracing::error!("Randr error: {err}");
                  }
              },
@@ -490,7 +492,7 @@ index 1111a76..1c558c9 100644
                  let Some(subsurface_id) = self
                      .surface_id_pairs
                      .iter()
-@@ -1935,11 +1862,7 @@ impl cosmic::Application for App {
+@@ -1935,11 +1863,7 @@ impl cosmic::Application for App {
                      tracing::error!("Failed to find subsurface menu id");
                      return Task::none();
                  };
@@ -504,7 +506,7 @@ index 1111a76..1c558c9 100644
              }
          }
 diff --git a/src/locker.rs b/src/locker.rs
-index ce1b3d1..af6375e 100644
+index ce1b3d1..a1a4d4e 100644
 --- a/src/locker.rs
 +++ b/src/locker.rs
 @@ -35,7 +35,7 @@ use tracing_subscriber::{EnvFilter, fmt};
@@ -599,7 +601,7 @@ index ce1b3d1..af6375e 100644
          };
  
          let right_element = {
-@@ -497,43 +479,34 @@ impl App {
+@@ -497,43 +479,35 @@ impl App {
                  .spacing(12.0)
                  .max_width(280.0);
  
@@ -620,9 +622,11 @@ index ce1b3d1..af6375e 100644
                          widget::image(icon_handle)
 -                            .width(Length::Fixed(78.0))
 -                            .height(Length::Fixed(78.0))
+-                            .content_fit(iced::ContentFit::Fill),
 +                            .width(Length::Fixed(common::AVATAR_SIZE))
 +                            .height(Length::Fixed(common::AVATAR_SIZE))
-                             .content_fit(iced::ContentFit::Fill),
++                            .content_fit(iced::ContentFit::Fill)
++                            .border_radius(common::AVATAR_SIZE / 2.),
                      )
                      .padding(0.0)
                      .width(Length::Fill)
@@ -649,7 +653,7 @@ index ce1b3d1..af6375e 100644
                      .width(Length::Fill)
                      .align_x(Alignment::Center),
              );
-@@ -581,13 +554,13 @@ impl App {
+@@ -581,13 +555,13 @@ impl App {
                          column = column.push(text_input);
  
                          if self.common.caps_lock && !self.authenticating {
@@ -665,7 +669,7 @@ index ce1b3d1..af6375e 100644
                      }
                  }
              }
-@@ -600,7 +573,7 @@ impl App {
+@@ -600,7 +574,7 @@ impl App {
                              .spacing(8.0)
                              .align_y(Alignment::Center)
                              .push(widget::indeterminate_circular().size(16.0).bar_height(2.0))
@@ -674,7 +678,7 @@ index ce1b3d1..af6375e 100644
                      )
                      .width(Length::Fill)
                      .align_x(Alignment::Center),
-@@ -608,7 +581,7 @@ impl App {
+@@ -608,7 +582,7 @@ impl App {
              } else if let Some(error) = &self.common.error_opt {
                  column = column.push(
                      widget::text(error)
@@ -683,7 +687,7 @@ index ce1b3d1..af6375e 100644
                  );
                  if !self.common.caps_lock {
                      column = column.push(widget::text(""));
-@@ -621,43 +594,16 @@ impl App {
+@@ -621,43 +595,16 @@ impl App {
                  .align_x(Alignment::Center)
                  .width(Length::Fill)
          };
@@ -736,7 +740,7 @@ index ce1b3d1..af6375e 100644
      }
  }
  
-@@ -805,20 +751,11 @@ impl cosmic::Application for App {
+@@ -805,20 +752,11 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -762,7 +766,7 @@ index ce1b3d1..af6375e 100644
                          );
  
                          self.common
-@@ -864,7 +801,6 @@ impl cosmic::Application for App {
+@@ -864,7 +802,6 @@ impl cosmic::Application for App {
                              Some(surface_id) => {
                                  self.common.surface_images.remove(&surface_id);
                                  self.common.surface_names.remove(&surface_id);
@@ -770,7 +774,7 @@ index ce1b3d1..af6375e 100644
                                  if let Some(n) = self.common.surface_names.remove(&surface_id) {
                                      self.common.text_input_ids.remove(&n);
                                  }
-@@ -886,14 +822,12 @@ impl cosmic::Application for App {
+@@ -886,14 +823,12 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -791,7 +795,7 @@ index ce1b3d1..af6375e 100644
                          self.common
                              .subsurface_rects
                              .insert(output.clone(), Rectangle::new(loc, sub_size));
-@@ -1055,7 +989,6 @@ impl cosmic::Application for App {
+@@ -1055,7 +990,6 @@ impl cosmic::Application for App {
                      let mut commands = Vec::new();
                      for (_output, surface_id) in self.common.surface_ids.iter() {
                          self.common.surface_names.remove(surface_id);
@@ -799,7 +803,7 @@ index ce1b3d1..af6375e 100644
                          commands.push(destroy_lock_surface(*surface_id));
                      }
                      if cfg!(feature = "logind") && self.flags.logind_available {
-@@ -1187,7 +1120,6 @@ impl cosmic::Application for App {
+@@ -1187,7 +1121,6 @@ impl cosmic::Application for App {
  
                          for (_output, surface_id) in self.common.surface_ids.iter() {
                              self.common.surface_names.remove(surface_id);
