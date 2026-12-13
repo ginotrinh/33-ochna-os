@@ -1,0 +1,30 @@
+Run 57: trial of the new login and lock screen on the P50 (OCHNA-A011), cosmic-greeter 1.11.0+ochna36.
+
+Before you start: switch the input method to English. Save your work, because step 3 logs you out.
+Take a phone photo of: the login screen, a wrong password, the lock screen.
+
+1. Install (the old packages are kept and a guard is armed):
+
+sudo ~/Desktop/projects/33-ochna-os/tmp/wt-login/desktop/greeter-trial.sh install ~/Desktop/projects/33-ochna-os/tmp/deb-49145334982 gino
+
+2. Check the version, it must say 1.11.0+ochna36:
+
+dpkg-query -W -f='${Version}\n' cosmic-greeter
+
+3. Log out from the power menu. Do not restart the cosmic-greeter service by hand.
+   The new login screen appears. Try a wrong password once, then log in.
+   If you cannot log in, wait 5 minutes without touching anything: the guard puts 1.11.0+ochna35 back and
+   restarts the login screen.
+
+4. Lock test. Arm an automatic unlock first, then lock within 30 seconds:
+
+sudo systemd-run --on-active=120 loginctl unlock-sessions
+
+   Press Super+Esc (or lock from the power menu). Note whether typing works without a click. Unlock yourself;
+   if you cannot, wait until the two minutes are over.
+
+5. To go back to the old version at any time, then log out:
+
+sudo ~/Desktop/projects/33-ochna-os/tmp/wt-login/desktop/greeter-trial.sh undo
+
+Report: what looked wrong, whether the dropdown menus have blur, whether the fade is smooth, the clock format.
