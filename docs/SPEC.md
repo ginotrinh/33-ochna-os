@@ -205,7 +205,7 @@ Done when:
 
 Ngoài phạm vi vòng 2: micro của tai nghe (profile HFP); hệ thống đã cài tự nhận gói mới thêm vào image qua `ochna-update` (hiện chỉ image mới có).
 
-## Giai đoạn 6: từ bật máy tới desktop (vòng 1, 2, 3 đã duyệt; vòng 4 phác thảo)
+## Giai đoạn 6: từ bật máy tới desktop (vòng 1, 2, 3 đã duyệt; vòng 3b chờ duyệt; vòng 4 phác thảo)
 
 Cái gì: mỗi màn hình từ lúc thoát firmware Lenovo tới desktop mang giao diện OchnaOS, và mỗi lần chuyển cảnh giữa hai màn là một hiệu ứng mượt có chiều sâu (phóng, xoay, mờ dần kiểu 3D), không chớp đen, không lộ chữ log.
 
@@ -359,6 +359,24 @@ Ngoài phạm vi vòng này: đổi bố cục khung đăng nhập (giữ giao d
   - 9 đạt ở lần thử 30 với gói đã phát hành: tối dần khi Log Out chạy qua ảnh chụp tĩnh nên kịp vblank 47/47 (lần 28: 0/17 ở 30 khung/giây); số liệu ở dòng tiêu chí 9.
 - Plan khác dự kiến: đồng hồ của mọi hiệu ứng đổi từ thời gian thực sang tiến theo từng khung, tối đa 25 ms mỗi khung (lần thử 14, mở rộng cho nền hiện từ đen và tối dần sau lần thử 24). Vẽ ngay sau vblank khi đang có hiệu ứng (lần thử 18). Tắt blur của khung đăng nhập khi đang mờ (lần thử 17). Cosmic-session dừng compositor trước các app (lần thử 19). Panel và dock chờ 1 giây trước khi trượt (lần thử 23).
 - Quyết định giữa chừng: anh chọn hiệu ứng kiểu macOS (mờ dần và trượt) thay cho chỉ mờ dần; anh thêm tiêu chí 9 và 10; em chọn `slide_wait_ms` 1000 làm mặc định theo số đo lần thử 23 (không đổi Done when nên không có dòng `Duyệt`; ghi ở `tools/ochna-splash/transitions.conf`).
+
+### Vòng 3b: bố cục màn đăng nhập và màn khoá
+
+Cái gì: màn đăng nhập và màn khoá đổi sang một cột giữa kiểu macOS, không khung: ngày giờ ở trên, avatar, tên và ô mật khẩu ở giữa, các nút Suspend, Restart, Shut Down có nhãn ở đáy. Màu theo hình nền `ochna-aero`. Mẫu: `docs/mockups/greeter.py`.
+
+Vì sao: anh chọn mẫu A ngày 2026-12-13.
+
+Done when:
+- [ ] 1. Màn đăng nhập đúng bố cục trên, không có khung nền và không có dải mờ (ảnh máy ảo).
+- [ ] 2. Màn khoá cùng bố cục (ảnh máy ảo).
+- [ ] 3. Trên nền `ochna-aero`, mọi chữ đọc được: ngày giờ màu trắng, chữ ở nửa dưới màu xanh đậm, lỗi màu đỏ đậm (ảnh P50).
+- [ ] 4. Dùng được như cũ: chọn phiên, bố cục bàn phím, trợ năng, đổi người dùng và gõ tên, mạng và pin, báo Caps Lock, đang xác thực, sai mật khẩu, người dùng không có avatar.
+- [ ] 5. `desktop/login-test.sh` và `desktop/fallback-test.sh` PASS; `anim-log-summary.py --check` trên log P50 PASS.
+- [ ] 6. P50 nhận qua `ochna-update`; anh xem và chấp nhận.
+
+Đường lùi: nếu bản không khung không vẽ được thì dùng khung kính mờ (mẫu B).
+
+Ngoài phạm vi: hình nền khác `ochna-aero`; ép hình nền của người dùng về `ochna-aero`; màu màn chờ khởi động; nút mũi tên trong ô mật khẩu.
 
 ### Vòng 4: desktop
 

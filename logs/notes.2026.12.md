@@ -348,3 +348,4 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
 - 2026-12-13 docs/SPEC.md, docs/backlogs.md, HANDOFF.md (OCHNA-A007): image base run 49123577896 boot trong máy ảo đạt phép kiểm tên; đóng A007.
 
 - 2026-12-13 cài tay trên P50: claude-desktop 19.9903.1 từ kho apt downloads.claude.ai (khoá 31DD...ECACE), gino thêm vào nhóm kvm, gnupg. Image tắt Install-Recommends nên virtiofsd và socat (Cowork) phải cài riêng.
+- 2026-12-13 docs/SPEC.md (giai đoạn 6 vòng 3b), docs/mockups/greeter.py, HANDOFF.md (OCHNA-D): anh chọn mẫu A, giữ màu aero; màu khác có vấn đề thì anh báo sau. Vòng 3 ghi "đổi bố cục khung đăng nhập" ngoài phạm vi nên mở vòng 3b. Tiền lệ 32-ochna-os 0001-macos-layout.patch (cosmic-greeter của Pop) đã chạy bố cục không khung trong máy ảo ngày 2026-11-25, đăng nhập được; dải mờ 866 px hết khi chỉ theo dõi blur ở ô mật khẩu; bản đó chưa đổi màn khoá, và phải chuyển sang commit 80e8a10.
