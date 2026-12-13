@@ -338,3 +338,5 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
 - 2026-12-13 docs/SPEC.md, HANDOFF.md, docs/backlogs.md, docs/test-runs/run55-os-name.txt (OCHNA-A007): anh chọn đổi PRETTY_NAME và NAME, giữ ID=ubuntu. Đọc mã: dkms đọc ID, kernel-install đọc PRETTY_NAME, FortiClient đọc NAME (strings).
 
 - 2026-12-13 packaging/release/, packaging/linux-ochna/build.sh, base/build.sh, .github/workflows/apt.yml, tools/ochna-splash/vm-deb-test.sh (OCHNA-A007): anh chọn chỉ đổi PRETTY_NAME vì FortiClient đọc NAME. Dùng dpkg-divert --no-rename để os-release không lúc nào mất; linux-ochna phụ thuộc gói này để máy không desktop cũng nhận. Chưa xem cách các bản phái sinh khác của Ubuntu đóng gói os-release.
+
+- 2026-12-13 docs/SPEC.md, HANDOFF.md (OCHNA-G8): anh duyệt cho bật SSH bằng tay để làm từ xa (review bản tin qua ssh -L, TTS); điều SPEC cần giữ là SSH không tự bật lúc boot.

@@ -326,8 +326,8 @@
     - **Run 53 (2026-12-13):** tiêu chí 5 và 6 đạt trên NVMe. `ochna-update` với bản giữ `ochna-desktop 0.1.0+ochna0` báo `held`, nâng `linux-ochna` lên `+ochna19`, kết thúc `done` (`build/p50-run53-keep.txt`); sau `--release` lượt kế nâng `ochna-desktop` lên `+ochna34`, `done` (`build/p50-run53-release.txt`); không còn gói bị giữ, không unit hỏng.
     - **`OCHNA-A010` (2026-12-13):** đầu ra mới nối giành quyền mặc định, xong, chạy trên P50 từ gói `ochna-desktop`; chi tiết ở `docs/backlogs.md`.
     - ✅ **XONG 2026-12-13: phát hành và cài `+ochna35`** (`desktop` run `49086401602` 26/26, `apt` run `49089396270`, run sheet `docs/test-runs/run54-release-ochna35.txt`). P50: `ochna-update` nâng 34 gói, `done`; sau khởi động lại (20:04) `ochna-desktop` và `cosmic-comp` ở `+ochna35`, nhân `6.18.67-ochna`, không unit hỏng, `switch-on-connect` đúng 1 module, bản chép ở `~/.config/pipewire/` đã xoá, portal HTTP 200, hai timer còn hẹn.
-    - **SSH trên P50:** anh quyết 2026-12-13 giữ bật để làm từ xa (`systemctl start`, reboot là tắt). Bằng chứng "SSH tắt" lúc 13:17 có trước quyết định này; SPEC giai đoạn 7 và 8 ghi SSH tắt, hỏi anh trước khi kiểm lại các tiêu chí đó.
-    - ⏳ **Còn lại của tiêu chí 6 giai đoạn 8:** 7 ngày dùng liền trên NVMe (sớm nhất 2026-12-20), xác nhận danh sách carry-over đủ, và chốt SSH (tắt hay sửa SPEC).
+    - **SSH trên P50:** anh duyệt sửa SPEC 2026-12-13: SSH không tự bật lúc boot, bật tay bằng `systemctl start` để làm từ xa, khởi động lại là tắt. `ssh.socket` và `ssh.service` đang `disabled`.
+    - ⏳ **Còn lại của tiêu chí 6 giai đoạn 8:** 7 ngày dùng liền trên NVMe (sớm nhất 2026-12-20) và xác nhận danh sách carry-over đủ.
 
 ## Ý tưởng đã ghi (icebox)
 
