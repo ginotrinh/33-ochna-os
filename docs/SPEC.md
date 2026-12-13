@@ -440,14 +440,15 @@ Cổng riêng: xoá `p1` tới `p3` không lấy lại được, anh duyệt ri�
 
 Duyệt: OCHNA-A007, 2026-12-13.
 
-Cái gì: `os-release` ghi `PRETTY_NAME="OchnaOS (Beta 0)"` và `NAME="OchnaOS"`; mọi trường khác giữ nguyên, gồm `ID=ubuntu`.
+Duyệt: OCHNA-A007 sửa: chỉ đổi `PRETTY_NAME`, giữ `NAME=Ubuntu` cho FortiClient (anh, 2026-12-13, phương án 1).
 
-Vì sao: hệ vẫn tự xưng là Ubuntu; OchnaOS đang phát triển, chưa phát hành; còn cần gói ngoài theo `ID=ubuntu`.
+Cái gì: `os-release` ghi `PRETTY_NAME="OchnaOS (Beta 0)"`; mọi trường khác giữ nguyên, gồm `NAME=Ubuntu` và `ID=ubuntu`.
+
+Vì sao: hệ vẫn tự xưng là Ubuntu; OchnaOS đang phát triển, chưa phát hành; phần mềm ngoài nhận máy theo `NAME` và `ID`.
 
 Done when:
-- [ ] 1. Trên P50, với tên mới gắn tạm: VPN FortiClient nối được, RDP tới máy công ty chạy, `hostnamectl` ghi `OchnaOS (Beta 0)`.
-- [ ] 2. Gói đưa tên mới tới máy đã cài qua `ochna-update`; cài lại `base-files` trong máy ảo thì tên mới còn nguyên.
-- [ ] 3. Gỡ gói trong máy ảo thì `/usr/lib/os-release` trở lại giống từng byte bản của `base-files`.
-- [ ] 4. Image dựng mới (cả bản không desktop) có tên mới; `dkms status` vẫn thấy driver NVIDIA trên P50.
+- [x] 1. Gói `ochna-release`: cài thì đổi tên, cài lại `base-files` hay nâng gói thì tên còn, gỡ thì `/usr/lib/os-release` giống từng byte bản của `base-files`. — bằng chứng: `packaging/release/test.sh` 10 PASS (2026-12-13, `dpkg` thật trong cây gốc tối thiểu, `chown` thay bằng lệnh rỗng).
+- [ ] 2. P50 nhận qua `ochna-update`: `hostnamectl` ghi `OchnaOS (Beta 0)`, `NAME` vẫn là `Ubuntu`, `dkms status` vẫn thấy driver NVIDIA, VPN FortiClient và RDP tới máy công ty vẫn chạy.
+- [ ] 3. Image dựng mới (cả bản không desktop) có tên mới.
 
-Ngoài phạm vi: `/etc/issue`, `/etc/lsb-release`, `VERSION`, các URL, `LOGO`.
+Ngoài phạm vi: `NAME`, `/etc/issue`, `/etc/lsb-release`, `VERSION`, các URL, `LOGO`.

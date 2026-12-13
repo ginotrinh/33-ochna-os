@@ -1,0 +1,7 @@
+#!/bin/sh
+# OCHNA-A007: put the file of base-files back.
+set -e
+if [ "$1" = remove ]; then
+    [ ! -f /usr/lib/os-release.distrib ] || mv /usr/lib/os-release.distrib /usr/lib/os-release
+    dpkg-divert --package ochna-release --no-rename --remove /usr/lib/os-release
+fi

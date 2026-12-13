@@ -31,8 +31,9 @@ SPLASH_DEB=$(ls "$R"/out/desktop/ochna-splash/ochna-splash_*_amd64.deb | tail -n
 REPO="$R/tmp/vmrepo"
 rm -rf "$REPO"
 mkdir -p "$REPO"
+"$R/packaging/release/build.sh" > /dev/null   # OCHNA-A007: linux-ochna depends on it
 OCHNA_BUILD=901 "$R/packaging/linux-ochna/build.sh" "$KDIR" > /dev/null
-cp "$R"/out/packaging/linux-ochna_"$KVER"+ochna901_amd64.deb "$SPLASH_DEB" "$REPO/"
+cp "$R"/out/packaging/linux-ochna_"$KVER"+ochna901_amd64.deb "$R"/out/packaging/ochna-release_*.deb "$SPLASH_DEB" "$REPO/"
 (cd "$REPO" && apt-ftparchive packages . > Packages && gzip -kf Packages)
 vm "rm -rf /root/vmrepo /root/vmparts; mkdir -p /root/vmparts"
 "${SCP[@]}" "$REPO" root@127.0.0.1:/root/vmrepo

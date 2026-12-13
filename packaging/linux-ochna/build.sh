@@ -30,7 +30,8 @@ printf 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.
 # ochna-splash deb next to it, so a Depends there would break the image; unset, the package is what it was.
 # ponytail: the image does not ship the splash; upgrade path: build ochna-splash before the image, drop the condition.
 META_VERSION="$VERSION${OCHNA_BUILD:++ochna$OCHNA_BUILD}"
-DEPENDS="$IMAGE_PKG (= $VERSION), $HEADERS_PKG (= $VERSION)${OCHNA_BUILD:+, ochna-splash}"
+# OCHNA-A007: every machine takes the system name through this metapackage, desktop or not.
+DEPENDS="$IMAGE_PKG (= $VERSION), $HEADERS_PKG (= $VERSION)${OCHNA_BUILD:+, ochna-splash, ochna-release}"
 printf 'Package: %s\nVersion: %s\nArchitecture: amd64\nMaintainer: OchnaOS <ochna@localhost>\nDepends: %s\nSection: kernel\nPriority: optional\nDescription: OchnaOS kernel (latest)\n Depends on the current OchnaOS kernel image and headers (and, in the apt repository, the boot splash).\n' \
     "$PKG" "$META_VERSION" "$DEPENDS" > "$WORK/DEBIAN/control"
 dpkg-deb --root-owner-group --build "$WORK" "$OUT/${PKG}_${META_VERSION}_amd64.deb"

@@ -1,0 +1,36 @@
+RUN 56: install the system name, then check the VPN
+===================================================
+About 10 minutes. No restart expected. Do it when a broken
+VPN would not hurt, not right before work.
+
+STEP 1 (update)
+---------------
+Disconnect the VPN and quit FortiClient from its tray icon.
+Switch the input method to English before the password.
+
+script -q -e -c "sudo ochna-update" ~/ochna-run56-update.txt
+grep -E '^(PRETTY_)?NAME=' /etc/os-release
+dkms status
+
+Wanted: "ochna-update: done", PRETTY_NAME="OchnaOS (Beta 0)",
+NAME="Ubuntu", nvidia installed. Any error: stop, tell Claude.
+
+STEP 2 (VPN)
+------------
+sudo systemctl restart forticlient systemd-hostnamed
+hostnamectl | grep "Operating System"
+
+Open FortiClient, connect, open Remmina and reach the
+company PC.
+
+Wanted: "OchnaOS (Beta 0)", VPN and RDP as before.
+Tell Claude the result.
+
+IF THE VPN FAILS (put the old file back)
+----------------------------------------
+sudo cp -p /usr/lib/os-release.distrib /usr/lib/os-release
+sudo systemctl restart forticlient
+
+Do not remove the ochna-release package: linux-ochna
+depends on it and would go with it. The next update that
+touches it writes the new name again.

@@ -1,0 +1,9 @@
+#!/bin/sh
+# OCHNA-A007: write os-release from the copy of base-files, changing PRETTY_NAME only.
+set -e
+src=/usr/lib/os-release.distrib
+dst=/usr/lib/os-release
+[ -f "$src" ] || exit 0
+sed 's/^PRETTY_NAME=.*/PRETTY_NAME="OchnaOS (Beta 0)"/' "$src" > "$dst.ochna-new"
+chmod 0644 "$dst.ochna-new"
+mv "$dst.ochna-new" "$dst"
