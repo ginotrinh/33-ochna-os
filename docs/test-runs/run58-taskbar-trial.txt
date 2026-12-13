@@ -1,6 +1,8 @@
 Run 58: trial of the glass taskbar on the P50 (OCHNA-A014), cosmic-panel and cosmic-settings from desktop run 37.
 
-STATUS: these two packages have not been booted anywhere yet. Wait until this line says they passed in the VM.
+STATUS: BLOCKED, do not run. In the VM (2026-12-14, clean boot, ochna37) switching the taskbar style while a window is
+maximized makes cosmic-panel exit and restart over and over (12 times in one switch), so the panel and dock disappear.
+Without a maximized window, five switches gave no restart. Wait for a new package and a new step list.
 
 Do this after run 57 (login screen). One trial at a time.
 
