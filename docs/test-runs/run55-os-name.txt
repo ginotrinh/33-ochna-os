@@ -1,37 +1,35 @@
 RUN 55: try the new system name on the VPN, nothing installed
 =============================================================
 About 10 minutes. No restart needed. A restart also undoes
-everything.
+everything, and turns SSH off.
 
 STEP 1 (bind the new names over the file)
 -----------------------------------------
 Disconnect the VPN and quit FortiClient from its tray icon.
 Switch the input method to English before the password.
 
-sudo mount --bind ~/Desktop/projects/33-ochna-os/tmp/a007/os-release /usr/lib/os-release
-grep -E '^(PRETTY_)?NAME=' /etc/os-release
+sed -e 's/^PRETTY_NAME=.*/PRETTY_NAME="OchnaOS (Beta 0)"/' -e 's/^NAME=.*/NAME="OchnaOS"/' /usr/lib/os-release > /tmp/os-release.ochna
+sudo mount --bind /tmp/os-release.ochna /usr/lib/os-release
 sudo systemctl restart forticlient systemd-hostnamed
+findmnt /usr/lib/os-release
 hostnamectl | grep "Operating System"
 
-Wanted: NAME="OchnaOS" and "OchnaOS (Beta 0)".
+Wanted: one mount line and "OchnaOS (Beta 0)".
+Tell Claude "step 1 done" and wait.
 
 STEP 2 (use the VPN)
 --------------------
 Open FortiClient, connect, open Remmina and reach the
-company PC.
+company PC. Leave it connected and tell Claude.
 
 Wanted: both work as before. Any error: note the message.
 
 STEP 3 (undo)
 -------------
-Disconnect the VPN, then:
+Disconnect the VPN, quit FortiClient, then:
 
 sudo umount /usr/lib/os-release
 sudo systemctl restart forticlient systemd-hostnamed
 grep -E '^NAME=' /etc/os-release
 
 Wanted: NAME="Ubuntu".
-
-STEP 4
-------
-Tell Claude what happened in step 2.
