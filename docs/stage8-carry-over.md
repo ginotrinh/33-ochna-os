@@ -13,7 +13,7 @@ Cách đưa sang chung: bản OchnaOS trên SSD SATA không bị trình cài đ�
   - Đưa sang: `sudo snap install` từng cái.
   - Kiểm: `snap list`.
 - **Claude Code:** `~/.local/bin/claude`.
-  - Đưa sang: chép cả file theo cách chung.
+  - Đưa sang: `~/.local/bin/claude` là symlink tuyệt đối tới `~/.local/share/claude/versions/<bản>`, nên chép cả `~/.local/share/claude` cùng symlink (đọc từ root SATA đang mount thì kiểm bằng `-L`, không dùng `-e`, vì đích của symlink trỏ vào root của máy đang chạy).
   - Kiểm: `claude --version` và mở một phiên ở gaos.
 - **Gói chỉ có trên bản mới nhất của kho:** trình cài mới và `ochna-boot` có dòng Ubuntu có điều kiện chỉ tới máy qua kho apt, sau khi anh bảo push và CI build.
   - Kiểm: `apt-cache policy ochna-boot ochna-install` cho bản `+ochna<số run>` mới nhất.
@@ -46,7 +46,7 @@ Cách đưa sang chung: bản OchnaOS trên SSD SATA không bị trình cài đ�
 
 ## Thư mục nhà
 
-- **Khoá và danh tính:** `~/.ssh` (khoá, `known_hosts`), `~/.gitconfig`, `~/.config/gh`.
+- **Khoá và danh tính:** `~/.ssh` (khoá, `known_hosts`), `~/.gitconfig`, `~/.config/gh`. Token của `gh` nằm trong keyring nên không theo sang: chạy `gh auth login -h github.com -p ssh -w` và chọn Skip ở câu hỏi tải khoá lên.
   - Kiểm: `ssh -T` vào GitHub đúng tài khoản; `gh auth status`; `git config user.name`.
 - **Claude:** `~/.claude`, `~/.claude.json`.
   - Kiểm: phiên Claude ở gaos có đủ hook, skill, memory, output style Gino.
@@ -56,11 +56,11 @@ Cách đưa sang chung: bản OchnaOS trên SSD SATA không bị trình cài đ�
 
 ## Tự chạy của gaos
 
-- **Autostart:** `gaos-reddit-chromium.desktop` (hồ sơ Chromium riêng ở `~/snap/chromium/common/reddit`, giữ đăng nhập Reddit) và `org.fcitx.Fcitx5.desktop`.
+- **Autostart:** `gaos-reddit-chromium.desktop` (hồ sơ Chromium riêng ở `~/snap/chromium/common/reddit-profile`, giữ đăng nhập Reddit) và `org.fcitx.Fcitx5.desktop`.
   - Đưa sang: chép file `.desktop` và cả hồ sơ Chromium.
   - Kiểm: sau đăng nhập, Chromium mở ở cổng 9222 và còn đăng nhập Reddit.
 - **User unit:** `gaos-portal.service`, `news-radar-nightly.timer`.
-  - Đưa sang: chép từ `~/.config/systemd/user/`, `systemctl --user enable --now`.
+  - Đưa sang: chép từ `~/.config/systemd/user/`, rồi `systemctl --user daemon-reload` và `systemctl --user start` (trình quản lý unit của người dùng chạy từ lúc boot nên không tự đọc unit mới; unit autostart của Chromium Reddit cũng chỉ được sinh sau `daemon-reload`).
   - Kiểm: `systemctl --user list-timers` có timer 07:00; `127.0.0.1:8765` trả HTTP 200.
 
 ## VPN công ty
