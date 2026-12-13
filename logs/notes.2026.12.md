@@ -324,3 +324,5 @@ Không đọc được hoặc chỉ lướt: thư Ray Strode trên lore.kernel.o
 - 2026-12-13 `HANDOFF.md`, `docs/test-runs/run52-nvme-sleep-lid.txt` (`OCHNA-G8`): tiêu chí 6 giai đoạn 8 đòi kiểm lại tiêu chí 1 tới 6 và 8 của giai đoạn 7 trên NVMe; phần chỉ đọc đã kiểm, run 52 cho phần ngủ và gập nắp.
 
 - 2026-12-13 `HANDOFF.md`, `docs/test-runs/run53-nvme-update-keep.txt` (`OCHNA-G8`): run 52 xong trên NVMe; run 53 kiểm tiêu chí 5 và 6 bằng một gói `ochna-desktop` số `+ochna0`.
+
+- 2026-12-13 `docs/backlogs.md` (`OCHNA-A010`): triệu chứng ghi trên bản SSD SATA (sink đã lưu là LES-105) không có trên bản NVMe vì chưa lưu lựa chọn nào; nguyên nhân đọc từ mã WirePlumber 0.5.13.

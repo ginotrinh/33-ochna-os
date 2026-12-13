@@ -71,4 +71,4 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 ### OCHNA-A010: âm thanh ở lại loa trong dù tai nghe Bluetooth đã nối
 
-- Loại: hành vi cần quyết. Trạng thái: chưa làm. Sink cấu hình là LES-105, dự phòng là loa trong (`~/.local/state/wireplumber/default-nodes`), nên L88 nối lại cũng không được chọn. Chọn L88 trong menu âm thanh có giữ qua lần ngủ hay không: chưa kiểm.
+- Loại: hành vi cần quyết. Trạng thái: chờ anh chọn hành vi. Bản NVMe chưa có `~/.local/state/wireplumber/default-nodes`, nên sink mặc định theo độ ưu tiên (Bluetooth 2010, USB 1109, loa trong 1009) và loa Bluetooth mới nối được chọn. Khi người dùng đã chọn một đầu ra trong menu âm thanh, lựa chọn đó được cộng 30000 (`/usr/share/wireplumber/scripts/default-nodes/find-selected-default-node.lua`), nên thiết bị Bluetooth nối sau không được chọn (đọc mã, chưa thử trên máy). Chọn một thiết bị trong menu có giữ qua lần ngủ hay không: chưa kiểm.
