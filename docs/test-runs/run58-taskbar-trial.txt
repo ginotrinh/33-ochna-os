@@ -1,8 +1,8 @@
 Run 58: trial of the glass taskbar on the P50 (OCHNA-A014), cosmic-panel and cosmic-settings from desktop run 37.
 
-STATUS: BLOCKED, do not run. In the VM (2026-12-14, clean boot, ochna37) switching the taskbar style while a window is
-maximized makes cosmic-panel exit and restart over and over (12 times in one switch), so the panel and dock disappear.
-Without a maximized window, five switches gave no restart. Wait for a new package and a new step list.
+STATUS: BLOCKED, do not run these packages. ochna37 panics when the style is aero clear or white glass and a window is
+maximized, so the panel and dock disappear. The cause is fixed in the source and passed in the VM; wait for a new
+package and a new step list.
 
 Do this after run 57 (login screen). One trial at a time.
 

@@ -42,7 +42,7 @@ index 71bec40..41e6c9d 100644
      config: &CosmicPanelContainerConfig,
      handle: LoopHandle<GlobalState>,
 diff --git a/cosmic-panel-bin/src/iced/elements/background.rs b/cosmic-panel-bin/src/iced/elements/background.rs
-index 683a900..f6d071a 100644
+index 683a900..2ef2ab2 100644
 --- a/cosmic-panel-bin/src/iced/elements/background.rs
 +++ b/cosmic-panel-bin/src/iced/elements/background.rs
 @@ -49,6 +49,7 @@ pub fn background_element(
@@ -76,7 +76,7 @@ index 683a900..f6d071a 100644
          let mut bg = container(content)
              .width(Length::Fixed(width))
              .height(Length::Fixed(height))
-@@ -139,3 +149,72 @@ impl Program for Background {
+@@ -139,3 +149,74 @@ impl Program for Background {
          Element::from(bg)
      }
  }
@@ -100,7 +100,9 @@ index 683a900..f6d071a 100644
 +            gradient::Linear::new(Radians(std::f32::consts::PI)).add_stop(0., from).add_stop(1., to),
 +        ))
 +    };
-+    let tint = |c: [f32; 4]| Color::from_rgba(c[0], c[1], c[2], c[3] * factor);
++    // OCHNA-A014: the scaled alphas come from Glass::tints, which keeps them at 1 or below.
++    let (top, bottom) = glass.tints(alpha);
++    let tint = |c: [f32; 4]| Color::from_rgba(c[0], c[1], c[2], c[3]);
 +    let white = |a: f32| Color::from_rgba(1., 1., 1., a * factor.min(1.));
 +    let strip = |h: f32, fill: Fill, r: [f32; 4]| {
 +        container(space::horizontal().width(Length::Fixed(width)))
@@ -131,7 +133,7 @@ index 683a900..f6d071a 100644
 +        rim,
 +        strip(gloss_height, vertical(white(glass.gloss), white(0.06)), [top_left, top_right, 0., 0.]),
 +    ];
-+    let fill = vertical(tint(glass.top), tint(glass.bottom));
++    let fill = vertical(tint(top), tint(bottom));
 +    let fill_radius = [top_left, top_right, bottom_right, bottom_left];
 +    container(gloss)
 +        .width(Length::Fixed(width))
@@ -278,10 +280,10 @@ index db2616f..76b36fa 100644
          self.space_list.retain(|s| s.config.name != name);
 diff --git a/cosmic-panel-bin/src/taskbar.rs b/cosmic-panel-bin/src/taskbar.rs
 new file mode 100644
-index 0000000..1f44e15
+index 0000000..42bc610
 --- /dev/null
 +++ b/cosmic-panel-bin/src/taskbar.rs
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,116 @@
 +// OCHNA-A014: glass taskbar styles, chosen in COSMIC Settings and kept in the cosmic-config namespace
 +// io.ochna.Taskbar (key `style`). A separate namespace, so CosmicPanelConfig, which Settings vendors at
 +// another commit, does not change.
@@ -308,6 +310,36 @@ index 0000000..1f44e15
 +    pub top: [f32; 4],
 +    pub bottom: [f32; 4],
 +    pub gloss: f32,
++}
++
++impl Glass {
++    /// Top and bottom tint when the bottom edge has `alpha`; the top edge is scaled by the same factor.
++    // OCHNA-A014: cap the scaled alphas at 1.
++    // BUG: under a maximized window the bar turns opaque (alpha 1), and aero clear (0.42 / 0.34) and white glass
++    // (0.38 / 0.22) then asked for a top alpha above 1; tiny-skia rejects that colour and the panel panicked.
++    // FIX: clamp both stops.
++    // WHY: the styles keep their look at every other opacity, and aero blue (top below bottom) is unchanged.
++    pub fn tints(&self, alpha: f32) -> ([f32; 4], [f32; 4]) {
++        let factor = alpha / self.bottom[3];
++        let at = |c: [f32; 4]| [c[0], c[1], c[2], (c[3] * factor).clamp(0., 1.)];
++        (at(self.top), at(self.bottom))
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::TaskbarStyle;
++
++    #[test]
++    fn every_tint_alpha_stays_a_valid_colour_at_any_opacity() {
++        for style in [TaskbarStyle::AeroBlue, TaskbarStyle::AeroClear, TaskbarStyle::WhiteGlass] {
++            let glass = style.glass().unwrap();
++            for step in 1..=100 {
++                let (top, bottom) = glass.tints(step as f32 / 100.);
++                assert!(top[3] <= 1. && bottom[3] <= 1., "{style:?} at {step}%: {} {}", top[3], bottom[3]);
++            }
++        }
++    }
 +}
 +
 +impl TaskbarStyle {
