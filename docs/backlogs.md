@@ -85,6 +85,11 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Mã: `desktop/patches/cosmic-greeter/0003-ochna-macos-login-layout.patch`.
 - Tiến độ: SPEC duyệt (`e39bebe`); bản vá viết xong, build đạt và thử đăng nhập, màn khoá trong máy ảo đạt; chưa thử trên P50, chưa phát hành. PR nháp: `github.com/ginotrinh/33-ochna-os/pull/1`.
 
+### OCHNA-A016: login fades to black, then the desktop fades in
+
+- Type: idea. Status: in progress. Asked by the owner 2026-12-15 after run 57. SPEC: `docs/SPEC.md`, section OCHNA-A016.
+- Also seen: `ochna-replay`, named in `/etc/ochna/transitions.conf`, is not installed on the P50.
+
 ### OCHNA-A012: CI kiểm lỗi cú pháp, lỗi vỡ và bảo mật cho mỗi PR
 
 - Loại: ý tưởng. Anh nêu 2026-12-13. Trạng thái: đang làm. SPEC: `docs/SPEC.md` mục OCHNA-A012. PR: `github.com/ginotrinh/33-ochna-os/pull/2` (đã merge), PR 3 (trạng thái kernel sang nhánh `kernel-status`, sau đó khoá `main`).

@@ -458,6 +458,30 @@ Ngoài phạm vi: di chuyển, co giãn hay format `p4`; format ổ HDD; dùng `
 
 Cổng riêng: xoá `p1` tới `p3` không lấy lại được, anh duyệt riêng ngay trước khi chạy, sau khi tiêu chí 1 tới 4 đạt.
 
+## OCHNA-A016: login fades to black, then the desktop fades in
+
+What: after a correct password the login screen darkens to black, the screen stays black for a moment, then the desktop fades up.
+
+Why: in run 57 (2026-12-15) the owner saw everything on the login screen slide down to the right before the desktop, and asked: "sau khi login thì mờ dần rồi đen rồi sáng từ từ vào desktop". The slide is the shrink of stage 6 round 3 criterion 12: the compositor moves the draw origin toward the centre but surface elements keep their size (inferred from the code).
+
+Done when:
+- [ ] 1. With `login_through_black` on (the default), a correct password darkens the login screen to black within 450 ms, with no visible jump.
+- [ ] 2. The screen stays black, then the desktop fades up: black hold `login_hold_ms` (default 500, 0 to 2000), fade `desktop_fade_in_ms` (default 500, 100 to 2000). No bright frame before the fade.
+- [ ] 3. The login surface neither moves nor changes size; `greeter_out_scale_pct` is gone.
+- [ ] 4. The panel and dock still slide in as in round 3 criteria 8 and 11.
+- [ ] 5. With `login_through_black = off` the login box fades over the wallpaper and no black frame appears.
+- [ ] 6. The screen never stays black: the desktop is fully visible at most hold + 2 x fade after the first frame even with slow frames, and the login overlay is dropped if its compositor is still running 5 s later. A configuration file with wrong values still logs in.
+- [ ] 7. Stage 6 round 3 criterion 9 (at least 85% of frames on the next vblank, no gap over 2 vblanks) holds for both new effects on the P50.
+- [ ] 8. The P50 trial has an automatic rollback of `cosmic-comp`, shown to fire in a VM with a build that stays black.
+
+Out of scope: lock screen, log out and power off (already fade to black), boot.
+
+Changes to stage 6 round 3 while the switch is on: criterion 6 (no dark frame from login to desktop) and criterion 7 (the box fades over the wallpaper) no longer apply, criterion 12 (the box shrinks) is removed, and "không chớp đen" means no sudden black frame.
+
+Default chosen by the agent: the panel and dock keep sliding in; the owner was asked and has not said otherwise.
+
+Duyệt: OCHNA-A016, 2026-12-15, owner: "duyệt fade đen, nhớ animation mượt nhé".
+
 ## OCHNA-A007: tên hệ OchnaOS
 
 Duyệt: OCHNA-A007, 2026-12-13.
