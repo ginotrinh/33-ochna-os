@@ -10,7 +10,7 @@ every other line.
 import re
 import sys
 
-STEP = re.compile(r"\+(\d+) (greeter in|greeter out|slide \w+|close|open) p=([0-9.]+)")
+STEP = re.compile(r"\+(\d+) (greeter in|greeter out|greeter dim|slide \w+|close|open) p=([0-9.]+)")
 RENDER = re.compile(r" render (.+) ([0-9.]+) ms$")
 FLIP = re.compile(r" flip (.+) \+(\d+)$")
 
@@ -78,6 +78,15 @@ def check(path: str, expect_close: bool) -> list[str]:
             leaving, done = True, False
         elif "greeter out p=1.000" in line:
             done = True
+        # OCHNA-A016: with login_through_black the greeter darkens instead and leaves the screen blank.
+        elif "greeter darkening start" in line:
+            leaving, done = True, False
+        elif "greeter dim p=1.000" in line:
+            done = True
+        elif "exit: screen darkened" in line and leaving:
+            if not done:
+                fails.append(f"{name}: greeter exited before the screen was black")
+            leaving = False
         elif "exit: CLOSEFB" in line and leaving:
             if not done:
                 fails.append(f"{name}: greeter exited before its fade-out reached 1.0")

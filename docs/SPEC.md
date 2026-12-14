@@ -465,16 +465,24 @@ What: after a correct password the login screen darkens to black, the screen sta
 Why: in run 57 (2026-12-15) the owner saw everything on the login screen slide down to the right before the desktop, and asked: "sau khi login thì mờ dần rồi đen rồi sáng từ từ vào desktop". The slide is the shrink of stage 6 round 3 criterion 12: the compositor moves the draw origin toward the centre but surface elements keep their size (inferred from the code).
 
 Done when:
-- [ ] 1. With `login_through_black` on (the default), a correct password darkens the login screen to black within 450 ms, with no visible jump.
-- [ ] 2. The screen stays black, then the desktop fades up: black hold `login_hold_ms` (default 500, 0 to 2000), fade `desktop_fade_in_ms` (default 500, 100 to 2000). No bright frame before the fade.
+- [x] 1. With `login_through_black` on (the default), a correct password darkens the login screen to black within 450 ms, with no visible jump. — bằng chứng: VM 2026-12-15 (screen dumps every 40 ms), brightness 204, 185, 160, 131, 100, 69, 39, 18, 4 from 0.60 to 0.93 s; a wrong password leaves it at 212. P50 not run yet.
+- [x] 2. The screen stays black, then the desktop fades up: black hold `login_hold_ms` (default 500, 0 to 2000), fade `desktop_fade_in_ms` (default 500, 100 to 2000). No bright frame before the fade. — bằng chứng: VM 2026-12-15 without the kernel console framebuffer (as on the P50), black from 0.93 to 3.07 s, then 11, 33, 56, 99, 142, 177, 196, 207 over 0.8 s, no bright frame; session log `framebuffer None, fade in from black`, panel slide starts after it.
 - [ ] 3. The login surface neither moves nor changes size; `greeter_out_scale_pct` is gone.
-- [ ] 4. The panel and dock still slide in as in round 3 criteria 8 and 11.
+- [x] 4. The panel and dock still slide in as in round 3 criteria 8 and 11. — bằng chứng: VM session log `slide Panel p=0.000 y=-40` after the fade-in, `anim-log-summary.py --check` reports no slide failure.
 - [ ] 5. With `login_through_black = off` the login box fades over the wallpaper and no black frame appears.
 - [ ] 6. The screen never stays black: the desktop is fully visible at most hold + 2 x fade after the first frame even with slow frames, and the login overlay is dropped if its compositor is still running 5 s later. A configuration file with wrong values still logs in.
 - [ ] 7. Stage 6 round 3 criterion 9 (at least 85% of frames on the next vblank, no gap over 2 vblanks) holds for both new effects on the P50.
 - [ ] 8. The P50 trial has an automatic rollback of `cosmic-comp`, shown to fire in a VM with a build that stays black.
 
 Out of scope: lock screen, log out and power off (already fade to black), boot.
+
+Progress 2026-12-15 (criteria 3, 5 to 8 stay open):
+- 3: the shrink is removed from the code; the P50 login has to show it.
+- 5: with the switch off the VM shows 0.17 s of dark at session start, the released `+ochna35` 0.13 s on the same VM, so it predates this change.
+- 6: unit tests cover both deadlines and a wrong configuration file logs in; the 5 s drop of the login overlay is not tested against a hung greeter.
+- 8: `desktop/comp-trial.sh` went back to the old package after 40 s without `confirm` in the VM, and kept the new one after `confirm`. It was not run with a build that stays black: the guard never looks at the screen.
+- The fade from black needs the kernel console framebuffer off (`drm_kms_helper.fbdev_emulation=0`), as the P50 boots. With it on, the console takes the screen back when the greeter exits and the desktop appears without a fade.
+- `anim-log-summary.py --check --expect-close` fails on the first log out in the VM with this build and with `+ochna35` alike.
 
 Changes to stage 6 round 3 while the switch is on: criterion 6 (no dark frame from login to desktop) and criterion 7 (the box fades over the wallpaper) no longer apply, criterion 12 (the box shrinks) is removed, and "không chớp đen" means no sudden black frame.
 
