@@ -481,7 +481,10 @@ Progress 2026-12-15 (criteria 3, 5 to 8 stay open):
 - 5: with the switch off the VM shows 0.17 s of dark at session start, the released `+ochna35` 0.13 s on the same VM, so it predates this change.
 - 6: unit tests cover both deadlines and a wrong configuration file logs in; the 5 s drop of the login overlay is not tested against a hung greeter.
 - 8: `desktop/comp-trial.sh` went back to the old package after 40 s without `confirm` in the VM, and kept the new one after `confirm`. It was not run with a build that stays black: the guard never looks at the screen.
-- The fade from black needs the kernel console framebuffer off (`drm_kms_helper.fbdev_emulation=0`), as the P50 boots. With it on, the console takes the screen back when the greeter exits and the desktop appears without a fade.
+- The fade from black needs the kernel console framebuffer off (`drm_kms_helper.fbdev_emulation=0`), as the P50 boots. With it on, the console takes the screen back when the greeter exits: the VM showed one bright frame between black ones and the desktop appeared without a fade. Images that keep the console framebuffer need `login_through_black = off` as their default before this merges.
+- The darkening keeps the login box at full opacity while its blur is off: fine with the frameless layout of A011 (`+ochna36`, blur only on an open dropdown), a visible jump with the older card. A016 ships with or after A011.
+- Before push: regenerate patch 0004 with `desktop/patch-refresh.sh`, run `desktop/fallback-test.sh`.
+- Ticked criteria are VM results; the P50 has not run them.
 - `anim-log-summary.py --check --expect-close` fails on the first log out in the VM with this build and with `+ochna35` alike.
 
 Changes to stage 6 round 3 while the switch is on: criterion 6 (no dark frame from login to desktop) and criterion 7 (the box fades over the wallpaper) no longer apply, criterion 12 (the box shrinks) is removed, and "không chớp đen" means no sudden black frame.

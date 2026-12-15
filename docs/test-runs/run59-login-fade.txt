@@ -1,7 +1,13 @@
 Run 59: trial of the login fade through black on the P50 (OCHNA-A016), cosmic-comp 0.1+ochna35.1.
 
-Before you start: switch the input method to English. Save your work, because step 3 logs you out, and if you
-do not confirm in step 5 the login screen restarts and ends your session.
+The package was built in a VM with plain cargo build (no LTO) and repackaged from the released +ochna35; it is not
+a CI build.
+
+Do not leave this trial unconfirmed overnight: 5 minutes after the first log out without "confirm", the old
+compositor comes back and the login screen restarts, which ends your session and stops the user jobs (Linger=no,
+04:00 job).
+
+Before you start: switch the input method to English. Save your work, step 3 logs you out.
 
 1. Install (the old package is kept and a guard is armed):
 
@@ -11,17 +17,22 @@ sudo ~/Desktop/projects/33-ochna-os/tmp/wt-fade/desktop/comp-trial.sh install ~/
 
 dpkg-query -W -f='${Version}\n' cosmic-comp
 
-3. Log out from the power menu, then log in. The first log-out still runs the old compositor in your session.
+3. Log out from the power menu, then log in. The login screen already runs the new compositor.
    Watch: the login screen darkens, stays black, the desktop fades up, then the panel and dock slide in.
    Nothing should slide sideways. A phone video (60 frames per second) helps judge smoothness.
-4. Log out and log in once more, this time with the new compositor on both sides.
-5. If it works, keep it (within 5 minutes of logging out):
+
+4. If it works, keep it (within 5 minutes of the log out):
 
 sudo ~/Desktop/projects/33-ochna-os/tmp/wt-fade/desktop/comp-trial.sh confirm
+
+5. Copy the login screen's trace for the frame figures:
+
+sudo cp /var/lib/cosmic-greeter/ochna-comp.log /tmp/greeter-comp.log && sudo chmod 644 /tmp/greeter-comp.log
 
 If the screen stays black or you cannot log in: do nothing for 5 minutes, the old compositor comes back.
 To go back by hand at any time, then log out:
 
 sudo ~/Desktop/projects/33-ochna-os/tmp/wt-fade/desktop/comp-trial.sh undo
 
-Report: whether it is smooth, whether the black time feels too long or too short.
+Report: whether it is smooth, whether the black time feels too long or too short (login_hold_ms in
+/etc/ochna/transitions.conf changes it without a rebuild).
