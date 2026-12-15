@@ -468,7 +468,7 @@ Done when:
 - [x] 1. With `login_through_black` on (the default), a correct password darkens the login screen to black within 450 ms, with no visible jump. — bằng chứng: VM 2026-12-15 (screen dumps every 40 ms), brightness 204, 185, 160, 131, 100, 69, 39, 18, 4 from 0.60 to 0.93 s; a wrong password leaves it at 212. P50 not run yet.
 - [x] 2. The screen stays black, then the desktop fades up: black hold `login_hold_ms` (default 500, 0 to 2000), fade `desktop_fade_in_ms` (default 500, 100 to 2000). No bright frame before the fade. — bằng chứng: VM 2026-12-15 without the kernel console framebuffer (as on the P50), black from 0.93 to 3.07 s, then 11, 33, 56, 99, 142, 177, 196, 207 over 0.8 s, no bright frame; session log `framebuffer None, fade in from black`, panel slide starts after it.
 - [ ] 3. The login surface neither moves nor changes size; `greeter_out_scale_pct` is gone.
-- [x] 4. The panel and dock still slide in as in round 3 criteria 8 and 11. — bằng chứng: VM session log `slide Panel p=0.000 y=-40` after the fade-in, `anim-log-summary.py --check` reports no slide failure.
+- [x] 4. Each bar appears gently from the edge it is anchored to: a bottom bar rises, a top bar comes down, a side bar only fades; 12 px over 600 ms, no bounce. — bằng chứng: VM 2026-12-15 with `cosmic-comp` 0.1+ochna35.2 (release profile). One bar at the bottom: `slide Panel p=0.000 y=12`, 62 steps to y=0, never above its place, and the bottom strip darkens over about 0.45 s; 35.1 on the same layout fails the same check (`y=-40`). Default two bars: Panel `y=-12` to 0, Dock `y=12` to 0. Unit test `a_bar_comes_from_the_edge_it_is_anchored_to` passed; a side bar has this unit test only.
 - [ ] 5. With `login_through_black = off` the login box fades over the wallpaper and no black frame appears.
 - [ ] 6. The screen never stays black: the desktop is fully visible at most hold + 2 x fade after the first frame even with slow frames, and the login overlay is dropped if its compositor is still running 5 s later. A configuration file with wrong values still logs in.
 - [ ] 7. Stage 6 round 3 criterion 9 (at least 85% of frames on the next vblank, no gap over 2 vblanks) holds for both new effects on the P50.
@@ -489,7 +489,9 @@ Progress 2026-12-15 (criteria 3, 5 to 8 stay open):
 
 Changes to stage 6 round 3 while the switch is on: criterion 6 (no dark frame from login to desktop) and criterion 7 (the box fades over the wallpaper) no longer apply, criterion 12 (the box shrinks) is removed, and "không chớp đen" means no sudden black frame.
 
-Default chosen by the agent: the panel and dock keep sliding in; the owner was asked and has not said otherwise.
+Change 2026-12-15, replaces the agent default "the bars keep sliding as before" and changes round 3 criteria 8 and 11 (direction by name, 40 and 72 px, 22% bounce): the owner has one bar at the bottom and saw it appear stiffly after the desktop. The distance, time and curve are the agent's choice; `panel_slide_px`, `dock_slide_px`, `slide_ms` and `slide_overshoot_pct` change them.
+
+Duyệt: OCHNA-A016 criterion 4, 2026-12-15, owner: "anh muốn dock cũng hiện nhẹ nhàng luôn".
 
 Duyệt: OCHNA-A016, 2026-12-15, owner: "duyệt fade đen, nhớ animation mượt nhé".
 

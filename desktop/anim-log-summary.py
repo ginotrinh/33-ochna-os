@@ -111,7 +111,8 @@ def check(path: str, expect_close: bool) -> list[str]:
             ys.setdefault(m.group(1), []).append(int(m.group(2)))
     fails += check_flips(name, lines)
     if "session" in name:
-        for bar in ("Panel", "Dock"):
+        # OCHNA-A016: only the bars this layout has; one bar at the bottom is a "Panel" without a "Dock".
+        for bar in [b for b in ("Panel", "Dock") if any(f"{b} content ready" in x for x in lines)] or ["Panel"]:
             y = ys.get(bar, [])
             if not y:
                 fails.append(f"{name}: no {bar} slide logged")
