@@ -120,6 +120,11 @@ def check(path: str, expect_close: bool) -> list[str]:
                 fails.append(f"{name}: {bar} slide starts at y=0, it does not move")
             elif abs(y[-1]) > 3:
                 fails.append(f"{name}: {bar} slide ends at y={y[-1]}, not at its place")
+            # OCHNA-A016: the start must match the distance the compositor chose from the bar's anchor; a bottom
+            # bar that starts above its place (negative y) dropped in from the top. Older logs have no such line.
+            chosen = [int(m.group(1)) for x in lines if (m := re.search(rf"slide {bar}: anchor .*distance (-?\d+)", x))]
+            if y and chosen and y[0] != chosen[-1]:
+                fails.append(f"{name}: {bar} slide starts at y={y[0]}, its anchor asks for {chosen[-1]}")
     return fails
 
 

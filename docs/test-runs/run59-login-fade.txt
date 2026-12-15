@@ -1,7 +1,8 @@
 Run 59: trial of the login fade through black on the P50 (OCHNA-A016), cosmic-comp 0.1+ochna35.2.
 
 The package was built in a VM with cargo build --release (the release profile, LTO as released) and repackaged
-from the released +ochna35; it is not a CI build.
+from the released +ochna35; it is not a CI build. It was built before one unused function was deleted from
+patch 0004; the behaviour is the same.
 
 Do not leave this trial unconfirmed overnight: 5 minutes after the first log out without "confirm", the old
 compositor comes back and the login screen restarts, which ends your session and stops the user jobs (Linger=no,
