@@ -472,7 +472,7 @@ Done when:
 - [ ] 5. With `login_through_black = off` the login box fades over the wallpaper and no black frame appears.
 - [ ] 6. The screen never stays black: the desktop is fully visible at most hold + 2 x fade after the first frame even with slow frames, and the login overlay is dropped if its compositor is still running 5 s later. A configuration file with wrong values still logs in.
 - [ ] 7. Stage 6 round 3 criterion 9 (at least 85% of frames on the next vblank, no gap over 2 vblanks) holds for both new effects on the P50.
-- [ ] 8. The P50 trial has an automatic rollback of `cosmic-comp`, shown to fire in a VM with a build that stays black.
+- [x] 8. The P50 trial has an automatic rollback of `cosmic-comp`, shown to fire in a VM with a build that stays black. — bằng chứng: VM 2026-12-16, trial of `cosmic-comp` 0.1+ochna35.2 with `WAIT=60`; the session binary was replaced by a stub that starts the greeter and then sleeps, so after login the screen capture stayed black from 0.94 s to the end of 6 s (`tmp/dock/a016/guardblack2/brightness.tsv`). The guard log has `guard: not confirmed, going back to the old package` and `dpkg: warning: downgrading cosmic-comp (0.1+ochna35.2) to (0.1+ochna35)`, then `Setting up cosmic-comp (0.1+ochna35)`; `ochna-comp-trial.service` is gone, `/var/lib/ochna-comp-trial/rolled-back` = `2026-12-16 16:11:27`, and the login screen returned (`tmp/dock/a016/guardblack2/after-rollback.png`).
 
 Out of scope: lock screen, log out and power off (already fade to black), boot.
 
