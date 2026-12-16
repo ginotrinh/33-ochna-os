@@ -27,6 +27,7 @@ install)
     [ -f "$new" ] && [ -f "$old" ] || die "package not found"
     id "$user" >/dev/null || die "no user $user"
     disarm
+    rm -f "$STATE/rolled-back"
     rm -rf "$STATE" && mkdir -p "$STATE"
     cp "$new" "$STATE/new.deb" && cp "$old" "$STATE/old.deb"
     echo "$user" >"$STATE/user"
@@ -47,6 +48,8 @@ guard)
     sleep "$wait"
     echo "guard: not confirmed, going back to the old package"
     dpkg -i "$STATE/old.deb"
+    # Run 59: a late `confirm` said "the new package stays" after this rollback; leave a mark it can report.
+    date '+%F %T' >"$STATE/rolled-back"
     systemctl restart cosmic-greeter.service
     # Not disarm: `disable --now` would stop this very process.
     systemctl disable ochna-comp-trial.service >/dev/null 2>&1 || true
@@ -55,6 +58,7 @@ guard)
     ;;
 confirm)
     [ -f "$STATE/new.deb" ] || die "no trial running"
+    [ -f "$STATE/rolled-back" ] && die "too late: the guard put the old package back at $(cat "$STATE/rolled-back"); install again"
     disarm
     echo "comp-trial: confirmed, the new package stays"
     ;;

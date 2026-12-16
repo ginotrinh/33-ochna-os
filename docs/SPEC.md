@@ -486,6 +486,7 @@ Progress 2026-12-15 (criteria 3, 5 to 8 stay open):
 - Before push: regenerate patch 0004 with `desktop/patch-refresh.sh`, run `desktop/fallback-test.sh`.
 - Ticked criteria are VM results; the P50 has not run them.
 - The delivered build (0.1+ochna35.2, release profile) repeated criteria 1, 2 and 4 on a copy of the P50 configuration and bar layout: dark by 0.96 s, black until about 2.9 s, up by 3.56 s, `slide Panel` y 12 to 0.
+- P50 run 59 (2026-12-16, 0.1+ochna35.2): the greeter darkened (`greeter dim p=1.000`, then "exit: screen darkened"), the session faded in from black and `slide Panel` went y 12 to 0 with 36 of 36 frames on time; greeter dim 24 of 25 on time. Criterion 7 fails for the desktop fade-in: 18 of 25 frames on time (72%), longest gap 5 vblanks, all in the first second of the session. The guard went back to `+ochna35` 5 minutes after the log out because `confirm` came 13 minutes later; `comp-trial.sh` now refuses a `confirm` after that instead of printing "the new package stays".
 - `anim-log-summary.py --check --expect-close` fails on the first log out in the VM with this build and with `+ochna35` alike.
 
 Changes to stage 6 round 3 while the switch is on: criterion 6 (no dark frame from login to desktop) and criterion 7 (the box fades over the wallpaper) no longer apply, criterion 12 (the box shrinks) is removed, and "không chớp đen" means no sudden black frame.
