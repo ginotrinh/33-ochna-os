@@ -53,7 +53,7 @@ index 2383ad8..06263e8 100644
                      ochna::layer_blur_strength(&layer, blur_strength),
                      FRAME_TIME_FILTER,
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 610caea..f6ee74e 100644
+index 610caea..e9ebcb4 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -44,7 +44,7 @@ use smithay::{
@@ -306,7 +306,20 @@ index 610caea..f6ee74e 100644
  fn ease_out_back(t: f32, c: f32) -> f32 {
      let u = t - 1.0;
      1.0 + (c + 1.0) * u.powi(3) + c * u.powi(2)
-@@ -516,19 +602,18 @@ fn back_constant(pct: f32) -> f32 {
+@@ -507,28 +593,27 @@ fn back_constant(pct: f32) -> f32 {
+     (lo + hi) / 2.0
+ }
+ 
+-/// How to draw a layer surface this frame: opacity, a vertical offset in logical pixels, and a scale about the
+-/// surface's centre.
++/// How to draw a layer surface this frame: opacity and a vertical offset in logical pixels.
+ /// - The greeter fades in over the boot backdrop on its first frames (Tunables::fade_in). When it drops its keyboard
+-///   interactivity to None, which the patched cosmic-greeter does once greetd has started the session, it fades
+-///   out over the wallpaper (Tunables::fade_out) and shrinks to Tunables::greeter_out_scale before it exits.
++///   interactivity to None, which the patched cosmic-greeter does once greetd has started the session, it either
++///   darkens (Tunables::through_black) or fades out over the wallpaper (Tunables::fade_out); it does not move or
++///   change size.
+ /// - In the user's compositor, the Panel and Dock containers slide in from their edge on their first frames
  ///   (Tunables::slide), going slightly past their place (Tunables::slide_back), if they show up within
  ///   SLIDE_WINDOW of the compositor's start.
  /// - Every other surface: (1.0, 0, 1.0), unchanged.
@@ -409,11 +422,13 @@ index 610caea..f6ee74e 100644
  }
  
  /// Greeter commits seen so far, to start the fade-in only once the greeter has drawn its content.
-@@ -688,11 +774,36 @@ fn content_ready(layer: &LayerSurface, label: &str, min_commits: u32) -> bool {
+@@ -687,12 +773,37 @@ fn content_ready(layer: &LayerSurface, label: &str, min_commits: u32) -> bool {
+     ready
  }
  
- /// Opacity and scale of the greeter this frame (layer_motion).
+-/// Opacity and scale of the greeter this frame (layer_motion).
 -fn greeter_motion(layer: &LayerSurface) -> (f32, f32) {
++/// Opacity of the greeter this frame (layer_motion).
 +fn greeter_motion(layer: &LayerSurface) -> f32 {
      let leaving = layer.cached_state().keyboard_interactivity == KeyboardInteractivity::None;
      let ready = content_ready(layer, "greeter", GREETER_MIN_COMMITS);
