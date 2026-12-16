@@ -374,6 +374,8 @@ Done when:
 - [ ] 5. `desktop/login-test.sh` và `desktop/fallback-test.sh` PASS; `anim-log-summary.py --check` trên log P50 PASS.
 - [ ] 6. P50 nhận qua `ochna-update`; anh xem và chấp nhận.
 
+Progress, P50 run 57 (2026-12-15 and 2026-12-16, `cosmic-greeter` 1.11.0+ochna36 from the trial package): the owner logged in, saw the wrong-password message, called the fade smooth; on the lock screen (Super+Esc) the password field had focus without a click and the right password unlocked. These cover part of criterion 4 only; criteria 3 and 4 still need the P50 photos and the remaining items.
+
 Đường lùi: nếu bản không khung không vẽ được thì dùng khung kính mờ (mẫu B).
 
 Ngoài phạm vi: hình nền khác `ochna-aero`; ép hình nền của người dùng về `ochna-aero`; màu màn chờ khởi động; nút mũi tên trong ô mật khẩu.
