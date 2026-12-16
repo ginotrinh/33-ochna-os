@@ -90,6 +90,7 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Type: idea. Status: in progress. Asked by the owner 2026-12-15 after run 57. SPEC: `docs/SPEC.md`, section OCHNA-A016.
 - Also seen: `ochna-replay`, named in `/etc/ochna/transitions.conf`, is not installed on the P50.
 - Progress 2026-12-16: code in `desktop/patches/cosmic-comp/0004-ochna-login-through-black.patch` (regenerated 515 lines) and `tools/ochna-splash/transitions.conf`; branch `ochna-a016-login-fade`. P50 run 59 (0.1+ochna35.2) passed the darkening, fade and bar; criteria 1, 2, 3, 4, 8 ticked, 5, 6, 7 open. Criterion 7 proposal in the SPEC, waiting for the owner.
+- Progress 2026-12-17: criterion 7 still-picture fade in patch 0004 (673 lines), timing unchanged; VM release build and unit tests pass, `login-test.sh` PASS, session log `open: still picture rendered in 124.6 ms`. P50 run 60 sheet `docs/test-runs/run60-fade-still.txt`, package `tmp/deb-a016/cosmic-comp_0.1+ochna35.3_amd64.deb`. Criterion 7 stays open for P50 run 60.
 
 ### OCHNA-A012: CI kiểm lỗi cú pháp, lỗi vỡ và bảo mật cho mỗi PR
 
