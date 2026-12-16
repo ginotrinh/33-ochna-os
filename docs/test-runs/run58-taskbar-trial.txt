@@ -1,7 +1,11 @@
 Run 58: trial of the glass taskbar on the P50 (OCHNA-A014), cosmic-panel and cosmic-settings from desktop run 38 (commit b84a61b).
 
-STATUS: ready for the trial, pending the review. ochna38 has the fix for the panel crash in run 37: a maximized
-window with Aero clear or white glass killed the panel and the dock. Do not use ochna37.
+RESULT 2026-12-17: passed. The owner installed ochna38 (dpkg 00:16) and switched Aero blue, Aero clear,
+White glass, and Aero blue with a maximized Chrome window. The bar and dock stayed every time; 3
+cosmic-panel and 13 cosmic-applet processes; no panel panic in the journal.
+
+ochna38 has the fix for the panel crash in run 37: a maximized window with Aero clear or white glass killed
+the panel and the dock. Do not use ochna37.
 
 Do this after run 57 (login screen). One trial at a time.
 

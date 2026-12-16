@@ -520,3 +520,5 @@ Out of scope: edge refraction, the round Start button of the mockup, the tray la
 Duyệt: 2026-12-14, "B đi em, nhưng cho phép tùy chỉnh sang A và C ở menu appearance trong system settings để anh tùy chỉnh qua lại nhé. ngoài ra làm luôn đi, ko cần chờ đâu, vì anh đang dùng luôn rồi".
 
 Progress 2026-12-16: desktop CI run 38 built `b84a61b`; `cosmic-panel` 1.11.0+ochna38 and `cosmic-settings` 1.11.0+ochna38 are in `tmp/deb-49835818499`, and `docs/test-runs/run58-taskbar-trial.txt` points at them. Waiting for the review, then the P50 trial.
+
+Progress 2026-12-17: P50 run 58 passed the style and crash-fix trial. Owner installed ochna38 (`dpkg` 00:16) and switched Aero blue, Aero clear, White glass, and Aero blue with a maximized Chrome window; the bar and dock stayed every time, 3 `cosmic-panel` and 13 `cosmic-applet` processes, and the journal has no panel panic. Criteria stay open where the run gives no evidence for them.
