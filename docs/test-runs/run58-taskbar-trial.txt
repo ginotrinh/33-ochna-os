@@ -1,8 +1,7 @@
-Run 58: trial of the glass taskbar on the P50 (OCHNA-A014), cosmic-panel and cosmic-settings from desktop run 37.
+Run 58: trial of the glass taskbar on the P50 (OCHNA-A014), cosmic-panel and cosmic-settings from desktop run 38 (commit b84a61b).
 
-STATUS: BLOCKED, do not run these packages. ochna37 panics when the style is aero clear or white glass and a window is
-maximized, so the panel and dock disappear. The cause is fixed in the source and passed in the VM; wait for a new
-package and a new step list.
+STATUS: ready for the trial, pending the review. ochna38 has the fix for the panel crash in run 37: a maximized
+window with Aero clear or white glass killed the panel and the dock. Do not use ochna37.
 
 Do this after run 57 (login screen). One trial at a time.
 
@@ -14,9 +13,9 @@ Before you start:
 
 1. Install the new packages:
 
-sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/deb-49160635177/cosmic-panel_*.deb ~/Desktop/projects/33-ochna-os/tmp/deb-49160635177/cosmic-settings_*.deb
+sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/deb-49835818499/cosmic-panel_*.deb ~/Desktop/projects/33-ochna-os/tmp/deb-49835818499/cosmic-settings_*.deb
 
-2. Check the versions, both must say 1.11.0+ochna37:
+2. Check the versions, both must say 1.11.0+ochna38:
 
 dpkg-query -W -f='${Package} ${Version}\n' cosmic-panel cosmic-settings
 
@@ -40,7 +39,7 @@ pgrep -c cosmic-panel; pgrep -fc cosmic-applet
 
 7. Switch the style five times, end on the one you like, and run step 4 again. The numbers must not grow.
 
-8. To go back to the old version at any time, then log out and in:
+8. To go back to the old version (1.11.0+ochna35) at any time, then log out and in:
 
 sudo bash ~/Desktop/projects/33-ochna-os/tmp/deb-ochna35-rollback/undo.sh
 
