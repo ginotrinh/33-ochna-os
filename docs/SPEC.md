@@ -367,7 +367,7 @@ Cái gì: màn đăng nhập và màn khoá đổi sang một cột giữa kiể
 Vì sao: anh chọn mẫu A ngày 2026-12-13.
 
 Done when:
-- [ ] 1. Màn đăng nhập đúng bố cục trên, không có khung nền và không có dải mờ (ảnh máy ảo).
+- [x] 1. Màn đăng nhập đúng bố cục trên, không có khung nền và không có dải mờ (ảnh máy ảo). — bằng chứng: VM 2026-12-16, cosmic-greeter 1.11.0+ochna36: one centered column, date and time at the top, round avatar and user name, password box, three buttons at the bottom; no background frame and no blur band. Screenshot: `tmp/dock/a016/guardblack2/after-rollback.png` (the A016 guard had returned the old cosmic-comp, the greeter was the new one).
 - [x] 2. Màn khoá cùng bố cục (ảnh máy ảo). — bằng chứng: máy ảo 2026-12-13, khoá bằng `loginctl lock-sessions`: bố cục một cột, gõ sai hiện lỗi, gõ đúng mở khoá.
 - [ ] 3. Trên nền `ochna-aero`, mọi chữ đọc được: ngày giờ màu trắng, chữ ở nửa dưới màu xanh đậm, lỗi màu đỏ đậm (ảnh P50).
 - [ ] 4. Dùng được như cũ: chọn phiên, bố cục bàn phím, trợ năng, đổi người dùng và gõ tên, mạng và pin, báo Caps Lock, đang xác thực, sai mật khẩu, người dùng không có avatar.
@@ -375,6 +375,8 @@ Done when:
 - [ ] 6. P50 nhận qua `ochna-update`; anh xem và chấp nhận.
 
 Progress, P50 run 57 (2026-12-15 and 2026-12-16, `cosmic-greeter` 1.11.0+ochna36 from the trial package): the owner logged in, saw the wrong-password message, called the fade smooth; on the lock screen (Super+Esc) the password field had focus without a click and the right password unlocked. These cover part of criterion 4 only; criteria 3 and 4 still need the P50 photos and the remaining items.
+
+Progress, criterion 5, 2026-12-16: `desktop/login-test.sh` and `desktop/fallback-test.sh` passed on the package on 2026-12-14 (notes: `logs/notes.2026.12.md`). The P50 log check still fails: on the run 59 log (`tmp/dock/run59/greeter.log`) `anim-log-summary.py --check` reports `open on time 93% of 15 flips, longest +4 (criterion 9: 85 %, +2)`. That `open` is the greeter's fade-in from black, not the new layout; a new P50 log after the fade-in is fixed is needed.
 
 Đường lùi: nếu bản không khung không vẽ được thì dùng khung kính mờ (mẫu B).
 
