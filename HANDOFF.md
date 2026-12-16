@@ -234,6 +234,8 @@
 
 ### Mọi máy
 
+30. ⏳ **OCHNA-A014: glass taskbar, style B by default, A and C selectable in Appearance** — SPEC approved 2026-12-14, build now. Next: patches for `cosmic-panel` and `cosmic-settings`, VM screenshots, then a P50 trial after run 57.
+
 29. ⏳ **OCHNA-A012: `main` đã khoá bằng check `gate` (2026-12-14, áp cả cho chủ repo)** — còn tiêu chí 1, 2 (PR thử đỏ) và 6 (lần chạy theo lịch).
     - Sau lần chạy lịch thứ Hai của `kernel.yml`: xem ngày `checked=` trên nhánh `kernel-status`.
 

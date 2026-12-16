@@ -494,3 +494,27 @@ Ngoài phạm vi: chạy máy ảo trong CI; tự cài lên P50.
 Duyệt: ba lớp và bắt buộc CI đạt mới merge, 2026-12-13.
 
 Duyệt: tiêu chí 6, trạng thái kernel sang nhánh riêng ("làm (a)"), 2026-12-14.
+
+## OCHNA-A014: glass taskbar with three styles
+
+What: the COSMIC panel bars (the owner's single bottom bar, and the panel and dock of the image default) are drawn as Aero glass: a tinted translucent fill, a gloss band over the upper half and a light top rim, over the blur that the theme already enables. Three styles can be switched in Settings, Desktop, Appearance: Aero blue (default), Aero clear, white glass; a fourth entry keeps the upstream look. Mockup: `docs/mockups/taskbar.py`.
+
+Why: the owner asked for a taskbar like Windows 7 Aero and picked mockup B, keeping A and C as choices.
+
+Design:
+- The choice is one cosmic-config key, `io.ochna.Taskbar` v1 `style`: `aero-blue`, `aero-clear`, `white-glass`, `off`. A missing or unknown value means `aero-blue`. No field is added to the panel configuration.
+- Patches: `cosmic-panel` draws the style, `cosmic-settings` adds the selector.
+- Aero blue uses light text and icons in the applets.
+- The opacity setting of a panel scales the alpha of the style.
+
+Done when:
+- [ ] 1. Each style is drawn on the bar (VM screenshots, over the wallpaper and over a dark window).
+- [x] 2. Choosing a style in Appearance changes the bar without logging out. — bằng chứng: VM 2026-12-14, clicking "Aero blue" in Settings redrew the panel and the dock in the running session.
+- [ ] 3. Text and icons are readable in every style, and the glow of running apps is visible.
+- [x] 4. A bad value of `style` gives the default look and no crash. — bằng chứng: VM 2026-12-14, `style` set to `"broken"` drew Aero blue and `cosmic-panel` kept running.
+- [ ] 5. Blur is visible on the P50 and `anim-log-summary.py --check` on a P50 log passes.
+- [ ] 6. The P50 receives it through `ochna-update` and the owner accepts it.
+
+Out of scope: edge refraction, the round Start button of the mockup, the tray layout, window title bars.
+
+Duyệt: 2026-12-14, "B đi em, nhưng cho phép tùy chỉnh sang A và C ở menu appearance trong system settings để anh tùy chỉnh qua lại nhé. ngoài ra làm luôn đi, ko cần chờ đâu, vì anh đang dùng luôn rồi".

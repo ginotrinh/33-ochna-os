@@ -1,0 +1,50 @@
+Run 58: trial of the glass taskbar on the P50 (OCHNA-A014), cosmic-panel and cosmic-settings from desktop run 37.
+
+STATUS: BLOCKED, do not run these packages. ochna37 panics when the style is aero clear or white glass and a window is
+maximized, so the panel and dock disappear. The cause is fixed in the source and passed in the VM; wait for a new
+package and a new step list.
+
+Do this after run 57 (login screen). One trial at a time.
+
+Before you start:
+- Step 3 logs you out, and this machine has Linger=no: logging out stops everything running under your user.
+  Do not run it while a render is running, or across 07:00 (news bulletin) and 08:30 (Claude Tips).
+- Switch the input method to English. Save your work.
+- Open a terminal and keep this file open in it, so the undo command is at hand.
+
+1. Install the new packages:
+
+sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/deb-49160635177/cosmic-panel_*.deb ~/Desktop/projects/33-ochna-os/tmp/deb-49160635177/cosmic-settings_*.deb
+
+2. Check the versions, both must say 1.11.0+ochna37:
+
+dpkg-query -W -f='${Package} ${Version}\n' cosmic-panel cosmic-settings
+
+3. Log out from the power menu and log in again. The bar must be Aero blue.
+   If there is no bar, open a terminal (Super key, type "terminal") and run step 8.
+   If there is no desktop, switch to a text console (Ctrl+Alt+F3), log in, run step 8,
+   then: sudo systemctl restart cosmic-greeter
+
+4. Count the panel processes and write the two numbers down (before this trial they were 3 and 14):
+
+pgrep -c cosmic-panel; pgrep -fc cosmic-applet
+
+5. Settings, Desktop, Appearance, "Taskbar style". For each of Aero blue, Aero clear, white glass:
+   - take a screenshot over the wallpaper;
+   - drag a dark window (a terminal) behind the bar and take a second one;
+   - check that text and icons are readable and that the glow under running apps is visible;
+   - check that the blur behind the bar is visible.
+
+6. Stay on Aero blue. Maximize a window, then open the sound popup and the network popup from the bar.
+   Screenshot anything that is unreadable or misplaced.
+
+7. Switch the style five times, end on the one you like, and run step 4 again. The numbers must not grow.
+
+8. To go back to the old version at any time, then log out and in:
+
+sudo bash ~/Desktop/projects/33-ochna-os/tmp/deb-ochna35-rollback/undo.sh
+
+Known: Settings does not reread a style changed outside it. Do not delete ~/.config/cosmic/io.ochna.Taskbar
+while the panel runs; if you did, log out and in.
+
+Report: the screenshots, the four numbers from steps 4 and 7, and what looked wrong.

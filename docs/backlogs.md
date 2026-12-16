@@ -92,3 +92,12 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Phác thảo chỉ báo, chưa chặn: shellcheck, actionlint, `cargo audit` cho các `Cargo.lock` của repo.
 - Biên dịch: chỉ thành phần có bản vá đổi.
 - Trigger `pull_request`, quyền `contents: read`.
+
+### OCHNA-A013: write repository content in English
+
+- Loại: ý tưởng. Trạng thái: xong. `CLAUDE.md`, PR `github.com/ginotrinh/33-ochna-os/pull/5` (merged).
+
+### OCHNA-A014: glass taskbar with three styles
+
+- Type: idea. Status: in progress. SPEC: `docs/SPEC.md`, section OCHNA-A014. Mockup: `docs/mockups/taskbar.py`.
+- Found and fixed 2026-12-15: a maximized window turns the bar opaque, and aero clear and white glass then asked for a gradient alpha above 1, which made tiny-skia panic. The panel's own panic message never reached the journal (only exit code 101); it showed after adding a panic hook that prints to stderr, in a throwaway build.
