@@ -1,4 +1,4 @@
-Run 60: trial of the desktop fade-in over a still image on the P50 (OCHNA-A016), cosmic-comp 0.1+ochna35.4.
+Run 60: trial of the desktop fade-in over a still image on the P50 (OCHNA-A016), cosmic-comp 0.1+ochna35.5.
 
 The package was built in a VM with cargo build --release (the release profile, LTO as released) and repackaged
 from the released +ochna35; it is not a CI build. The timing is unchanged: login_hold_ms 500 and
@@ -9,9 +9,9 @@ Before you start: switch the input method to English. Save your work, step 3 log
 
 1. Install:
 
-sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/deb-a016/cosmic-comp_0.1+ochna35.4_amd64.deb
+sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/deb-a016/cosmic-comp_0.1+ochna35.5_amd64.deb
 
-2. Check the version, it must say 0.1+ochna35.4:
+2. Check the version, it must say 0.1+ochna35.5:
 
 dpkg-query -W -f='${Version}\n' cosmic-comp
 

@@ -196,7 +196,7 @@ index 2383ad8..e5907b6 100644
  pub fn render_output<'d, R>(
      gpu: Option<&DrmNode>,
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 610caea..659b799 100644
+index 610caea..9598738 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -44,7 +44,7 @@ use smithay::{
@@ -208,7 +208,7 @@ index 610caea..659b799 100644
      },
  };
  
-@@ -164,7 +164,57 @@ thread_local! {
+@@ -164,7 +164,63 @@ thread_local! {
      static BLACK_ID: Id = Id::new();
  }
  
@@ -250,6 +250,12 @@ index 610caea..659b799 100644
 +    }
 +
 +    #[test]
++    fn the_black_fade_is_off_when_the_console_owns_the_screen() {
++        assert!(!black_stays(std::path::Path::new("/")));
++        assert!(black_stays(std::path::Path::new("/no-such-framebuffer")));
++    }
++
++    #[test]
 +    fn the_screen_never_stays_black() {
 +        let (hold, fade) = (Duration::from_millis(500), Duration::from_millis(500));
 +        assert_eq!(reveal_floor(Duration::from_millis(500), hold, fade), 0.0);
@@ -267,7 +273,7 @@ index 610caea..659b799 100644
  static FROM_BLACK: AtomicBool = AtomicBool::new(false);
  /// OCHNA-D6: fade-in from black, advanced per frame (see MAX_STEP); created by the first overlay drawn.
  /// BUG: P50 run 24, the fade-in jumped from 0 to 0.286 on its first frame: a wall-clock timer started when the
-@@ -175,8 +225,9 @@ static OPENING: OnceLock<Mutex<Anim>> = OnceLock::new();
+@@ -175,8 +231,9 @@ static OPENING: OnceLock<Mutex<Anim>> = OnceLock::new();
  /// OCHNA-D6: fade to black, advanced per frame like OPENING; created by the first overlay drawn after SIGTERM.
  static CLOSING_ANIM: OnceLock<Mutex<Anim>> = OnceLock::new();
  
@@ -279,7 +285,7 @@ index 610caea..659b799 100644
  /// BUG: P50 run 20, after a log out and after ochna-replay the screen went from black to the bright login screen
  /// in one frame (41.73 to 41.77 s on the clip): the session faded to black and exited (its framebuffers removed,
  /// the plane off), then the greeter's first frame was the bright splash backdrop.
-@@ -186,7 +237,15 @@ pub fn note_initial_scanout<D: smithay::reexports::drm::control::Device>(
+@@ -186,7 +243,15 @@ pub fn note_initial_scanout<D: smithay::reexports::drm::control::Device>(
      device: &D,
      crtc: smithay::reexports::drm::control::crtc::Handle,
  ) {
@@ -296,7 +302,7 @@ index 610caea..659b799 100644
          return;
      }
      let fb = device.get_crtc(crtc).ok().and_then(|info| info.framebuffer());
-@@ -198,9 +257,11 @@ pub fn note_initial_scanout<D: smithay::reexports::drm::control::Device>(
+@@ -198,9 +263,11 @@ pub fn note_initial_scanout<D: smithay::reexports::drm::control::Device>(
  
  /// Alpha of the black overlay this frame, or None for no overlay: rising 0 -> 1 over close_fade while stopping,
  /// falling 1 -> 0 over close_fade from the first frame of a greeter that started on a blank screen.
@@ -309,7 +315,7 @@ index 610caea..659b799 100644
          // OCHNA-D6: P50 run 24, the fade to black after ochna-replay missed 4 to 7 of 20 vblanks (the session's
          // apps exit at the same time), so the wall-clock ramp jumped up to 51 ms at a time. Capped per-frame
          // advance instead, with a floor of elapsed / close_deadline so the screen is black before the compositor
-@@ -211,7 +272,11 @@ fn overlay_alpha() -> Option<f32> {
+@@ -211,7 +278,11 @@ fn overlay_alpha() -> Option<f32> {
          let progress = capped.max(floor);
          anim.lock().unwrap().progress = progress;
          dlog_frame("close", progress, "");
@@ -322,7 +328,7 @@ index 610caea..659b799 100644
      }
      if !FROM_BLACK.load(Ordering::Relaxed) {
          return None;
-@@ -223,7 +288,22 @@ fn overlay_alpha() -> Option<f32> {
+@@ -223,7 +294,22 @@ fn overlay_alpha() -> Option<f32> {
          BACKDROP_LOADED.fetch_and(!HOLD_OPEN, Ordering::Relaxed);
          anim.lock().unwrap().last = Instant::now();
      }
@@ -346,7 +352,7 @@ index 610caea..659b799 100644
      if progress >= 1.0 {
          effect_done("open");
          return None;
-@@ -247,11 +327,34 @@ pub fn close_from_snapshot() -> bool {
+@@ -247,11 +333,34 @@ pub fn close_from_snapshot() -> bool {
      CLOSING.get().is_some()
  }
  
@@ -384,7 +390,7 @@ index 610caea..659b799 100644
      }
  }
  
-@@ -309,7 +412,7 @@ const DEFAULT_FADE_IN: Duration = Duration::from_millis(500);
+@@ -309,7 +418,7 @@ const DEFAULT_FADE_IN: Duration = Duration::from_millis(500);
  /// Greeter fade-out after a successful login, over the wallpaper (criterion 7).
  const DEFAULT_FADE_OUT: Duration = Duration::from_millis(450);
  /// Panel and dock slide-in at the start of the user's session (criterion 8).
@@ -393,7 +399,7 @@ index 610caea..659b799 100644
  /// Wait between the bars being drawn and their slide (slide_wait_ms); measured on the P50 in run 23.
  const DEFAULT_SLIDE_WAIT: Duration = Duration::from_millis(1000);
  /// Panel and dock surfaces first shown later than this after the compositor started are not animated.
-@@ -317,12 +420,19 @@ const SLIDE_WINDOW: Duration = Duration::from_secs(30);
+@@ -317,12 +426,19 @@ const SLIDE_WINDOW: Duration = Duration::from_secs(30);
  /// Largest slide distance in logical pixels, in case a container surface is much taller than its bar.
  const SLIDE_MAX: i32 = 120;
  /// Smallest slide distance in logical pixels: about the height of the top bar and of the dock.
@@ -417,7 +423,7 @@ index 610caea..659b799 100644
  /// Marks a Panel or Dock surface whose sizes were logged.
  struct SlideLogged;
  /// When a Panel or Dock surface's content was first ready (slide_wait_ms).
-@@ -347,7 +457,9 @@ struct Tunables {
+@@ -347,7 +463,9 @@ struct Tunables {
      blur_during_fade: bool,
      /// Constant of ease_out_back for slide_overshoot_pct (back_constant).
      slide_back: f32,
@@ -428,18 +434,35 @@ index 610caea..659b799 100644
  }
  
  impl Tunables {
-@@ -379,7 +491,9 @@ fn tun() -> &'static Tunables {
+@@ -363,6 +481,16 @@ impl Tunables {
+     }
+ }
+ 
++/// OCHNA-A016: present when the kernel console draws on the screen (drm_kms_helper.fbdev_emulation not 0).
++const CONSOLE_FRAMEBUFFER: &str = "/sys/class/graphics/fb0";
++
++/// OCHNA-A016: default of login_through_black: on only when no console framebuffer exists at `console`.
++/// WHY: with one, the console takes the screen back when the greeter exits, so a bright frame shows between the
++/// black ones and the desktop appears without its fade. A value in TUNABLES_FILE wins over this default.
++fn black_stays(console: &std::path::Path) -> bool {
++    !console.exists()
++}
++
+ /// The settings, loaded on the first call. Limits: greeter_fade_out_ms at most 550 (cosmic-greeter exits 600 ms
+ /// after login, 0002 patch of cosmic-greeter); close_fade_ms at most 900 (launch-pad sends SIGKILL 1 s after
+ /// SIGTERM); the other times 100 to 2000 ms, the distances 0 to SLIDE_MAX.
+@@ -379,7 +507,9 @@ fn tun() -> &'static Tunables {
              slide_wait: DEFAULT_SLIDE_WAIT,
              blur_during_fade: false,
              slide_back: back_constant(DEFAULT_SLIDE_OVERSHOOT_PCT),
 -            greeter_out_scale: DEFAULT_GREETER_OUT_SCALE,
-+            through_black: true,
++            through_black: black_stays(std::path::Path::new(CONSOLE_FRAMEBUFFER)),
 +            desktop_fade_in: DEFAULT_DESKTOP_FADE_IN,
 +            login_hold: DEFAULT_LOGIN_HOLD,
          };
          let text = std::fs::read_to_string(TUNABLES_FILE).unwrap_or_default();
          for line in text.lines() {
-@@ -404,18 +518,16 @@ fn tun() -> &'static Tunables {
+@@ -404,18 +534,16 @@ fn tun() -> &'static Tunables {
                          t.slide_back = back_constant(v.clamp(0.0, 30.0));
                      }
                  }
@@ -463,7 +486,7 @@ index 610caea..659b799 100644
          ));
          t
      })
-@@ -449,6 +561,8 @@ impl Anim {
+@@ -449,6 +577,8 @@ impl Anim {
  
  struct FadeIn(Mutex<Anim>);
  struct FadeOut(Mutex<Anim>);
@@ -472,7 +495,7 @@ index 610caea..659b799 100644
  struct Slide(Mutex<Anim>);
  
  /// Advance `anim` by the time since its previous frame, capped at MAX_STEP when `capped`, and return the new
-@@ -471,13 +585,8 @@ fn ease_in_out(t: f32) -> f32 {
+@@ -471,13 +601,8 @@ fn ease_in_out(t: f32) -> f32 {
      t * t * (3.0 - 2.0 * t)
  }
  
@@ -487,7 +510,7 @@ index 610caea..659b799 100644
  fn ease_out_back(t: f32, c: f32) -> f32 {
      let u = t - 1.0;
      1.0 + (c + 1.0) * u.powi(3) + c * u.powi(2)
-@@ -507,28 +616,27 @@ fn back_constant(pct: f32) -> f32 {
+@@ -507,28 +632,27 @@ fn back_constant(pct: f32) -> f32 {
      (lo + hi) / 2.0
  }
  
@@ -524,7 +547,7 @@ index 610caea..659b799 100644
      }
      // Wait slide_wait (default DEFAULT_SLIDE_WAIT) after the content is ready before sliding.
      // BUG: P50 run 22 started the slide as soon as the bars were drawn: on time in 8 of 17 vblanks, frames of 10 to
-@@ -543,7 +651,7 @@ pub fn layer_motion(layer: &LayerSurface) -> (f32, i32, f32) {
+@@ -543,7 +667,7 @@ pub fn layer_motion(layer: &LayerSurface) -> (f32, i32, f32) {
          });
          if waited.is_some_and(|w| w < tun().slide_wait) {
              *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + Duration::from_millis(100));
@@ -533,7 +556,7 @@ index 610caea..659b799 100644
          }
      }
      // Count the container's commits while it slides: applets still drawing are a cost of these frames.
-@@ -554,7 +662,7 @@ pub fn layer_motion(layer: &LayerSurface) -> (f32, i32, f32) {
+@@ -554,7 +678,7 @@ pub fn layer_motion(layer: &LayerSurface) -> (f32, i32, f32) {
              .insert_if_missing_threadsafe(|| Slide(Anim::new(if late { 1.0 } else { 0.0 })));
          states.data_map.get::<Slide>().map(|s| advance(&s.0, tun().slide, true))
      });
@@ -542,7 +565,7 @@ index 610caea..659b799 100644
      let finished = with_states(layer.wl_surface(), |states| {
          states.data_map.insert_if_missing_threadsafe(|| SlideCommits(Mutex::new((commit, 0, false))));
          let counts = states.data_map.get::<SlideCommits>()?;
-@@ -574,36 +682,37 @@ pub fn layer_motion(layer: &LayerSurface) -> (f32, i32, f32) {
+@@ -574,36 +698,37 @@ pub fn layer_motion(layer: &LayerSurface) -> (f32, i32, f32) {
          effect_done(&format!("slide {namespace}"));
      }
      if progress >= 1.0 {
@@ -603,7 +626,7 @@ index 610caea..659b799 100644
  }
  
  /// Greeter commits seen so far, to start the fade-in only once the greeter has drawn its content.
-@@ -687,12 +796,37 @@ fn content_ready(layer: &LayerSurface, label: &str, min_commits: u32) -> bool {
+@@ -687,12 +812,37 @@ fn content_ready(layer: &LayerSurface, label: &str, min_commits: u32) -> bool {
      ready
  }
  
@@ -644,7 +667,7 @@ index 610caea..659b799 100644
      }
      let (fade_in, fade_out) = with_states(layer.wl_surface(), |states| {
          states.data_map.insert_if_missing_threadsafe(|| FadeIn(Anim::new(0.0)));
-@@ -713,19 +847,19 @@ fn greeter_motion(layer: &LayerSurface) -> (f32, f32) {
+@@ -713,19 +863,19 @@ fn greeter_motion(layer: &LayerSurface) -> (f32, f32) {
          dlog_frame("greeter out", out, "");
          // Slow at both ends. P50 run 14 used ease_out over 350 ms: most of the change fell in the first 150 ms
          // and the fade read as a cut on the clip.
@@ -669,7 +692,7 @@ index 610caea..659b799 100644
  }
  
  /// Set once the greeter is fully shown; ends the boot phase below and switches the greeter compositor's
-@@ -750,7 +884,9 @@ pub fn fade_going() -> bool {
+@@ -750,7 +900,9 @@ pub fn fade_going() -> bool {
          && !GREETER_SHOWN.load(Ordering::Relaxed)
          && STARTED.get_or_init(Instant::now).elapsed() < BOOT_PHASE_MAX;
      let closing = CLOSING.get().is_some_and(|t| t.elapsed() < tun().close_stop());
@@ -680,7 +703,7 @@ index 610caea..659b799 100644
  }
  
  /// Name of the animation that logged a step most recently, to tag render times with.
-@@ -1087,6 +1223,13 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
+@@ -1087,6 +1239,13 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
      if !is_greeter_compositor() {
          return 0;
      }
