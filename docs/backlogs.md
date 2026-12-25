@@ -68,6 +68,8 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 ### OCHNA-A009: màn hình giật đen một cái khi thức
 
 - Loại: lỗi nhỏ. Trạng thái: chờ làm; không chặn tiêu chí 3 giai đoạn 7. Manh mối và phép thử ở `docs/test-runs/run41b-vt-flash.txt`: vòng đổi VT của `nvidia-sleep.sh` đủ gây cú giật; chưa chứng minh bỏ nó thì hết.
+- 2026-12-25, cause found on the P50 (journal 20:04:39 to 20:04:51, desktop run 50): `nvidia-sleep.sh` moves to console 63 before sleep and back after wake. At 20:04:40.099 the compositor loses the screen (`Page flip commit failed ... Permission denied`), 60 ms after `nvidia-suspend.service` starts and with the desktop at full brightness, so it is cut off. After the wake the console returns at 20:04:49.19 and the compositor sets the screen mode again at 20:04:51.03 (`Failed to destroy old mode property blob`). Run 41b had shown that the console move alone, without sleep, gives the same grey and black jump. Not known: which of the two steps gives which part of what the eye sees.
+- Proposal: SPEC `OCHNA-A022`, fade to black before the console move and fade in after the wake.
 
 ### OCHNA-A010: âm thanh ở lại loa trong dù tai nghe Bluetooth đã nối
 

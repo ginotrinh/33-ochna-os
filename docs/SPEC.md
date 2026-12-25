@@ -709,3 +709,23 @@ Progress 2026-12-25:
 - The effects belong to floating windows. Tiled windows keep the upstream motion, a stack of windows closes at once.
 - While a window closes its glass is not blurred, and the title and buttons of a server-side header are not drawn.
 - The VM draws with the CPU, about ten frames per second, so criterion 6 needs the P50.
+
+## OCHNA-A022: the screen fades out before sleep and fades in after the wake
+
+Status: draft, waits for the owner's approval.
+
+What: Suspend, or closing the lid, darkens the screen to black; after the wake the lock screen fades up from black.
+
+Why: today the desktop is cut off, and the wake shows grey and a black jump (owner, 2026-12-08 and 2026-12-25). The cause is the console move of the NVIDIA sleep script (backlog `OCHNA-A009`). The console move stays; it happens while the screen is black.
+
+Done when:
+- [ ] 1. The screen is black before the compositor loses it, at most 350 ms after the request to sleep (compositor log, P50).
+- [ ] 2. After the wake the first visible picture comes up from black, without a grey or bright frame (phone video, P50).
+- [ ] 3. The desktop is never visible after the wake before the lock screen.
+- [ ] 4. Sleep is never prevented or late: with a fade that hangs, the machine still sleeps within 2 s (VM, forced failure).
+- [ ] 5. The screen never stays black after the wake: the picture is fully there at most 3 s after the console returns, also when the fade fails (VM, forced failure).
+- [ ] 6. Ten sleeps in a row on the P50 without a hang.
+- [ ] 7. The effect follows the switch "Animate windows when they open and close" in Settings.
+
+Out of scope: hibernation, removing the console move of the NVIDIA script, the time the laptop panel itself needs to light up.
+
