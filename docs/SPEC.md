@@ -525,7 +525,7 @@ Design:
 - The opacity setting of a panel scales the alpha of the style.
 
 Done when:
-- [ ] 1. Each style is drawn on the bar (VM screenshots, over the wallpaper and over a dark window).
+- [x] 1. Each style is drawn on the bar (VM screenshots, over the wallpaper and over a dark window). — bằng chứng: VM 2026-12-25, `cosmic-panel` 1.11.0+ochna38, a black terminal moved behind the bar: Aero blue, Aero clear and White glass each show their tint, gloss band and light rim over both; no panel panic.
 - [x] 2. Choosing a style in Appearance changes the bar without logging out. — bằng chứng: VM 2026-12-14, clicking "Aero blue" in Settings redrew the panel and the dock in the running session.
 - [ ] 3. Text and icons are readable in every style, and the glow of running apps is visible.
 - [x] 4. A bad value of `style` gives the default look and no crash. — bằng chứng: VM 2026-12-14, `style` set to `"broken"` drew Aero blue and `cosmic-panel` kept running.
@@ -539,6 +539,8 @@ Duyệt: 2026-12-14, "B đi em, nhưng cho phép tùy chỉnh sang A và C ở m
 Progress 2026-12-16: desktop CI run 38 built `b84a61b`; `cosmic-panel` 1.11.0+ochna38 and `cosmic-settings` 1.11.0+ochna38 are in `tmp/deb-49835818499`, and `docs/test-runs/run58-taskbar-trial.txt` points at them. Waiting for the review, then the P50 trial.
 
 Progress 2026-12-17: P50 run 58 passed the style and crash-fix trial. Owner installed ochna38 (`dpkg` 00:16) and switched Aero blue, Aero clear, White glass, and Aero blue with a maximized Chrome window; the bar and dock stayed every time, 3 `cosmic-panel` and 13 `cosmic-applet` processes, and the journal has no panel panic. Criteria stay open where the run gives no evidence for them.
+
+Progress 2026-12-25, criterion 3 not met: contrast of the clock against the bar, measured on the VM screenshots (4.5:1 is the usual minimum for text). Over the wallpaper: Aero blue 2.5, Aero clear 13.7, White glass 17.1. Over a black window: Aero blue 6.8, Aero clear 2.5, White glass 1.9. The dark text of Aero clear and White glass disappears over a dark window, and the light text of Aero blue is weak over the bright wallpaper. The owner chooses the fix.
 
 ## OCHNA-A015: macOS-like cursor
 
