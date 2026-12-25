@@ -502,7 +502,12 @@ Duyệt: ba lớp và bắt buộc CI đạt mới merge, 2026-12-13.
 
 Duyệt: tiêu chí 6, trạng thái kernel sang nhánh riêng ("làm (a)"), 2026-12-14.
 
-<<<<<<< HEAD
+### Đối chiếu SPEC OCHNA-A012 (2026-12-25)
+
+- Done when: 6 of 6 met, evidence beside each criterion.
+- Plan: two trial pull requests (12 and 13) instead of one, because `checks` stops at the first failing step.
+- Decisions on the way: none that change the SPEC.
+
 ## OCHNA-A014: glass taskbar with three styles
 
 What: the COSMIC panel bars (the owner's single bottom bar, and the panel and dock of the image default) are drawn as Aero glass: a tinted translucent fill, a gloss band over the upper half and a light top rim, over the blur that the theme already enables. Three styles can be switched in Settings, Desktop, Appearance: Aero blue (default), Aero clear, white glass; a fourth entry keeps the upstream look. Mockup: `docs/mockups/taskbar.py`.
@@ -530,10 +535,4 @@ Duyệt: 2026-12-14, "B đi em, nhưng cho phép tùy chỉnh sang A và C ở m
 Progress 2026-12-16: desktop CI run 38 built `b84a61b`; `cosmic-panel` 1.11.0+ochna38 and `cosmic-settings` 1.11.0+ochna38 are in `tmp/deb-49835818499`, and `docs/test-runs/run58-taskbar-trial.txt` points at them. Waiting for the review, then the P50 trial.
 
 Progress 2026-12-17: P50 run 58 passed the style and crash-fix trial. Owner installed ochna38 (`dpkg` 00:16) and switched Aero blue, Aero clear, White glass, and Aero blue with a maximized Chrome window; the bar and dock stayed every time, 3 `cosmic-panel` and 13 `cosmic-applet` processes, and the journal has no panel panic. Criteria stay open where the run gives no evidence for them.
-=======
-### Đối chiếu SPEC OCHNA-A012 (2026-12-25)
 
-- Done when: 6 of 6 met, evidence beside each criterion.
-- Plan: two trial pull requests (12 and 13) instead of one, because `checks` stops at the first failing step.
-- Decisions on the way: none that change the SPEC.
->>>>>>> ochna-handoff-30
