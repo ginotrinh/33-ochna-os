@@ -571,7 +571,7 @@ Progress 2026-12-25: the selector is in `desktop/patches/cosmic-settings/0002-oc
 
 ## OCHNA-A017: glass menus, notifications and window frames
 
-Status: draft, waits for the owner to pick a look. No `Duyệt:` line yet.
+Status: approved, look B. Looks A and C stay in the mockup for reference.
 
 What: the menus that open from the taskbar, the menus of COSMIC apps, the notifications and the window frames get one glass look that matches the taskbar. Mockups: `docs/mockups/desktop-glass.py`.
 
@@ -590,3 +590,5 @@ Done when:
 - [ ] 6. The P50 receives it through `ochna-update` and the owner accepts it.
 
 Out of scope: menus that apps draw themselves (Chromium, Firefox, VS Code, GTK), icons, the login screen.
+
+Duyệt: OCHNA-A017, look B (light glass with the iPhone rim), 2026-12-25, owner: "mẫu 2 đi em".
