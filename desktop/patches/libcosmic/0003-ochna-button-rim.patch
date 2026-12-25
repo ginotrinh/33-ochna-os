@@ -1,0 +1,197 @@
+OCHNA-A018: a glass rim for filled buttons and the window buttons, drawn by the button widget
+
+diff --git a/src/theme/mod.rs b/src/theme/mod.rs
+index ea04c9e..2f6fc94 100644
+--- a/src/theme/mod.rs
++++ b/src/theme/mod.rs
+@@ -115,6 +115,12 @@ pub fn system_light() -> Theme {
+     Theme::system(Arc::new(t))
+ }
+ 
++/// OCHNA-A018: whether buttons get the glass rim: on the light frosted theme, like the rim of the windows.
++pub fn glass_rim(theme: &Theme) -> bool {
++    let theme = theme.cosmic();
++    theme.frosted_windows && !theme.is_dark && !theme.is_high_contrast
++}
++
+ /// OCHNA-A017: the light glass of menus and notifications, bright at the top like Aero gloss. None for a theme that is
+ /// dark or not frosted, which keeps its flat colour.
+ /// The owner chose the clearer glass; a lower alpha at the bottom drops text below 4.5:1 over a black window.
+diff --git a/src/theme/style/button.rs b/src/theme/style/button.rs
+index 9653e92..c5b1b03 100644
+--- a/src/theme/style/button.rs
++++ b/src/theme/style/button.rs
+@@ -71,6 +71,10 @@ pub fn appearance(
+ 
+             let (background, text, icon) = color(style_component);
+             appearance.background = Some(Background::Color(background));
++            // OCHNA-A018
++            appearance.rim = !disabled
++                && matches!(style, Button::Suggested | Button::Destructive)
++                && crate::theme::glass_rim(theme);
+             if !matches!(style, Button::Standard) {
+                 appearance.text_color = text;
+                 appearance.icon_color = icon;
+diff --git a/src/widget/button/style.rs b/src/widget/button/style.rs
+index f8df8c6..1d01b48 100644
+--- a/src/widget/button/style.rs
++++ b/src/widget/button/style.rs
+@@ -40,6 +40,9 @@ pub struct Style {
+ 
+     /// The text [`Color`] of the button.
+     pub text_color: Option<Color>,
++
++    /// OCHNA-A018: draw the glass rim: a thin line inside the edge, light at the top left and dark at the bottom right.
++    pub rim: bool,
+ }
+ 
+ impl Style {
+@@ -57,6 +60,7 @@ impl Style {
+             icon_color: None,
+             text_color: None,
+             overlay: None,
++            rim: false,
+         }
+     }
+ }
+diff --git a/src/widget/button/widget.rs b/src/widget/button/widget.rs
+index 91e8862..c002569 100644
+--- a/src/widget/button/widget.rs
++++ b/src/widget/button/widget.rs
+@@ -983,6 +983,11 @@ pub fn draw<Renderer: iced_core::Renderer, Theme>(
+             );
+         }
+ 
++        // OCHNA-A018
++        if styling.rim {
++            draw_rim(renderer, bounds, styling);
++        }
++
+         // Then draw the button contents onto the background.
+         draw_contents(renderer, styling);
+ 
+@@ -1080,3 +1085,75 @@ fn removal_bounds(bounds: Rectangle, offset: f32) -> Rectangle {
+         height: 24.0,
+     }
+ }
++
++/// OCHNA-A018: the glass rim of a button, drawn over its background and under its contents.
++///
++/// A solid fill gets a ring in a diagonal gradient, made by drawing the gradient and then the fill again one pixel
++/// smaller, and a gloss over its upper half. That would hide what lies behind a translucent fill, so such a button gets
++/// four thin lines along its straight edges instead, fading out towards the corners.
++fn draw_rim<Renderer: iced_core::Renderer>(renderer: &mut Renderer, bounds: Rectangle, styling: &Style) {
++    use iced_core::{Radians, gradient::Linear};
++    use std::f32::consts::{FRAC_PI_2, PI};
++
++    const LINE: f32 = 1.0;
++    let white = |alpha| Color::from_rgba(1.0, 1.0, 1.0, alpha);
++    let dark = |alpha| Color::from_rgba(0.03, 0.13, 0.28, alpha);
++    let mut fill = |bounds: Rectangle, radius: iced_core::border::Radius, background: Background| {
++        renderer.fill_quad(
++            renderer::Quad {
++                bounds,
++                border: Border { radius, ..Default::default() },
++                shadow: Shadow::default(),
++                snap: true,
++            },
++            background,
++        );
++    };
++    if bounds.width <= 2.0 * LINE || bounds.height <= 2.0 * LINE {
++        return;
++    }
++    let r = styling.border_radius;
++
++    if let Some(Background::Color(color)) = styling.background
++        && color.a > 0.99
++    {
++        let ring = Linear::new(Radians(0.75 * PI))
++            .add_stop(0.0, white(0.85))
++            .add_stop(0.48, white(0.30))
++            .add_stop(0.58, dark(0.14))
++            .add_stop(1.0, dark(0.42));
++        fill(bounds, r, Background::Gradient(ring.into()));
++        let less = |r: f32| (r - LINE).max(0.0);
++        let radius = iced_core::border::Radius {
++            top_left: less(r.top_left),
++            top_right: less(r.top_right),
++            bottom_right: less(r.bottom_right),
++            bottom_left: less(r.bottom_left),
++        };
++        let inner = bounds.shrink(LINE);
++        fill(inner, radius, Background::Color(color));
++        let gloss = Linear::new(Radians(PI)).add_stop(0.0, white(0.28)).add_stop(0.52, white(0.0));
++        fill(inner, radius, Background::Gradient(gloss.into()));
++        return;
++    }
++
++    let widest = r.top_left.max(r.top_right).max(r.bottom_right).max(r.bottom_left);
++    let inset = widest.min(bounds.width / 2.0).min(bounds.height / 2.0) * 0.6;
++    let (w, h) = (bounds.width - 2.0 * inset, bounds.height - 2.0 * inset);
++    let (left, top) = (bounds.x + inset, bounds.y + inset);
++    let (right, bottom) = (bounds.x + bounds.width - LINE, bounds.y + bounds.height - LINE);
++    for (x, y, w, h, angle, color) in [
++        (left, bounds.y, w, LINE, FRAC_PI_2, white(0.85)),
++        (bounds.x, top, LINE, h, PI, white(0.65)),
++        (left, bottom, w, LINE, FRAC_PI_2, dark(0.45)),
++        (right, top, LINE, h, PI, dark(0.35)),
++    ] {
++        let clear = Color { a: 0.0, ..color };
++        let line = Linear::new(Radians(angle))
++            .add_stop(0.0, clear)
++            .add_stop(0.2, color)
++            .add_stop(0.8, color)
++            .add_stop(1.0, clear);
++        fill(Rectangle { x, y, width: w, height: h }, 0.0.into(), Background::Gradient(line.into()));
++    }
++}
+diff --git a/src/widget/color_picker/mod.rs b/src/widget/color_picker/mod.rs
+index 4041c93..4a22786 100644
+--- a/src/widget/color_picker/mod.rs
++++ b/src/widget/color_picker/mod.rs
+@@ -857,6 +857,7 @@ pub fn color_button<'a, Message: Clone + 'static>(
+                 icon_color: None,
+                 text_color: None,
+                 overlay: None,
++                rim: false,
+             }
+         }),
+         disabled: Box::new(move |theme| {
+@@ -874,6 +875,7 @@ pub fn color_button<'a, Message: Clone + 'static>(
+                 icon_color: None,
+                 text_color: None,
+                 overlay: None,
++                rim: false,
+             }
+         }),
+         hovered: Box::new(move |focused, theme| {
+@@ -897,6 +899,7 @@ pub fn color_button<'a, Message: Clone + 'static>(
+                 icon_color: None,
+                 text_color: None,
+                 overlay: None,
++                rim: false,
+             }
+         }),
+         pressed: Box::new(move |focused, theme| {
+@@ -920,6 +923,7 @@ pub fn color_button<'a, Message: Clone + 'static>(
+                 icon_color: None,
+                 text_color: None,
+                 overlay: None,
++                rim: false,
+             }
+         }),
+     })
+diff --git a/src/widget/header_bar.rs b/src/widget/header_bar.rs
+index 967963a..2091a3d 100644
+--- a/src/widget/header_bar.rs
++++ b/src/widget/header_bar.rs
+@@ -460,6 +460,8 @@ impl<'a, Message: Clone + 'static> HeaderBar<'a, Message> {
+             let mut style = widget::button::Style::new();
+             style.background = Some(iced::Background::Color(iced::Color::from(fill)));
+             style.border_radius = iced::border::Radius::from(100.0);
++            // OCHNA-A018
++            style.rim = crate::theme::glass_rim(theme);
+             style.icon_color = Some(if lit {
+                 iced::Color::from(component.on)
+             } else {
