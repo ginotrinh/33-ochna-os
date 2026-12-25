@@ -24,7 +24,9 @@ scp "${OPTS[@]}" -P 2238 "$1" root@127.0.0.1:/root/ochna-update.deb
 scp "${OPTS[@]}" -P 2238 "$2" root@127.0.0.1:/root/local.deb
 # A flat repository with the same package one build higher, like the next published build would be.
 "${SSH[@]}" 'export DEBIAN_FRONTEND=noninteractive
-    apt-get update -qq && apt-get install -y -qq dpkg-dev /root/ochna-update.deb >/dev/null 2>&1
+    apt-get update -qq && apt-get install -y -qq --reinstall --allow-downgrades dpkg-dev /root/ochna-update.deb >/dev/null 2>&1
+    # the updates below must not swap the tool under test for the published one
+    apt-mark hold ochna-update >/dev/null
     mkdir -p /root/repo && dpkg-deb -R /root/local.deb /root/next && sed -i "s/^Version: .*/Version: 0.1+ochna99/" /root/next/DEBIAN/control
     dpkg-deb --root-owner-group -b /root/next /root/repo/next.deb >/dev/null && (cd /root/repo && dpkg-scanpackages . > Packages 2>/dev/null)
     echo "deb [trusted=yes] file:/root/repo ./" > /etc/apt/sources.list.d/next.list'
@@ -37,10 +39,17 @@ out=$("${SSH[@]}" 'ochna-update 2>&1'); rc=$?
 echo "$out" | grep -E "^ochna-update:|Inst cosmic-comp" | head -n 8
 check "update leaves the held build in place" "$([ "$(have)" = "$want" ] && echo 1)"
 check "update says the package is held and what the repository has" \
-    "$(echo "$out" | grep -qF "held cosmic-comp $want, repository has 0.1+ochna99" && echo 1)"
+    "$(grep -qF "held cosmic-comp $want, repository has 0.1+ochna99" <<<"$out" && echo 1)"  # no pipe: with pipefail an early grep -q exit fails it
 check "update exits 0 or 3 ($rc)" "$([ "$rc" = 0 ] || [ "$rc" = 3 ] && echo 1)"
-"${SSH[@]}" 'ochna-update --release cosmic-comp; ochna-update 2>&1 | grep -E "^ochna-update:|Inst cosmic-comp" | head -n 8'
-check "after --release the update takes the repository build" "$([ "$(have)" = 0.1+ochna99 ] && echo 1)"
+# OCHNA-U7: another process holds an apt lock for 10 s, as apt-daily does after a boot; the update must wait for it.
+# The whole output is printed on a failure: the earlier form filtered it and hid the reason.
+for lock in /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend /var/cache/apt/archives/lock; do
+    "${SSH[@]}" 'ochna-update --keep /root/local.deb >/dev/null 2>&1; ochna-update --release cosmic-comp >/dev/null'
+    out=$("${SSH[@]}" "systemd-run --quiet --collect python3 -c 'import fcntl,time;f=open(\"$lock\",\"w\");fcntl.lockf(f,fcntl.LOCK_EX);time.sleep(10)'; sleep 1; ochna-update 2>&1")
+    ok=$([ "$(have)" = 0.1+ochna99 ] && echo 1)
+    [ "$ok" = 1 ] || echo "$out" | tail -n 20
+    check "after --release the update takes the repository build, $lock held" "$ok"
+done
 # A local build made with the default number +ochna0 is below every published one: --keep must downgrade and keep it.
 "${SSH[@]}" 'dpkg-deb -R /root/local.deb /root/zero && sed -i "s/^Version: .*/Version: 0.1+ochna0/" /root/zero/DEBIAN/control &&
     dpkg-deb --root-owner-group -b /root/zero /root/zero.deb >/dev/null && ochna-update --keep /root/zero.deb >/dev/null 2>&1; ochna-update >/dev/null 2>&1'

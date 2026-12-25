@@ -258,7 +258,7 @@
 
 ### Mọi máy
 
-31. ⏳ **The test that holds back a package fails 1 of 4 runs in the VM (from item 22)** — it fails at the release step, cause unknown; on the P50 hold and release both worked (runs 47 and 53).
+31. ✅ **XONG 2026-12-25 (phiên gaos):** `ochna-update` gave up at once when another apt held a lock; it now waits up to 5 minutes; bằng chứng: logs/notes.2026.12.md, OCHNA-U7 of 2026-12-25 ~~**The test that holds back a package fails 1 of 4 runs in the VM (from item 22)**~~ — it fails at the release step, cause unknown; on the P50 hold and release both worked (runs 47 and 53).
 29. ✅ **XONG 2026-12-25 (phiên gaos):** 6 of 6 criteria met; bằng chứng: docs/SPEC.md, section OCHNA-A012 ~~**OCHNA-A012: `main` đã khoá bằng check `gate` (2026-12-14, áp cả cho chủ repo)**~~ — còn tiêu chí 1, 2 (PR thử đỏ) và 6 (lần chạy theo lịch).
     - Sau lần chạy lịch thứ Hai của `kernel.yml`: xem ngày `checked=` trên nhánh `kernel-status`.
 
