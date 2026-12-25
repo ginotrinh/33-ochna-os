@@ -1,0 +1,933 @@
+diff --git a/src/common.rs b/src/common.rs
+index e4eabf2..f62c78a 100644
+--- a/src/common.rs
++++ b/src/common.rs
+@@ -6,7 +6,7 @@ use cosmic::iced::keyboard::{Event as KeyEvent, Key, Modifiers};
+ use cosmic::iced::platform_specific::shell::commands::blur::blur;
+ use cosmic::iced::runtime::core::window::Id as SurfaceId;
+ use cosmic::iced::runtime::platform_specific::wayland::CornerRadius;
+-use cosmic::iced::{self, Rectangle, Size, Subscription};
++use cosmic::iced::{self, Rectangle, Subscription};
+ use cosmic::surface::corner_radius::rounded_rect_strips;
+ use cosmic::widget::rectangle_tracker::{RectangleUpdate, rectangle_tracker_subscription};
+ use cosmic::widget::{self, RectangleTracker};
+@@ -20,9 +20,88 @@ use wayland_client::{Connection, Proxy};
+ 
+ use crate::keyboard_layout_wayland;
+ 
+-pub const MAX_WIDTH: f32 = 866.;
+ pub const DEFAULT_MENU_ITEM_HEIGHT: f32 = 36.;
+ 
++// OCHNA-D: text colours over the ochna-aero wallpaper, which is darker blue at the top and near white below.
++// Explicit colours because the card is gone and the user's theme colour would land straight on the wallpaper.
++pub const CLOCK_COLOR: cosmic::iced::Color = cosmic::iced::Color::WHITE;
++pub const INK_COLOR: cosmic::iced::Color = cosmic::iced::Color::from_rgb(0.043, 0.165, 0.29);
++pub const ERROR_COLOR: cosmic::iced::Color = cosmic::iced::Color::from_rgb(0.66, 0.094, 0.094);
++pub const AVATAR_SIZE: f32 = 128.;
++
++/// OCHNA-D: a text line in the dark colour used on the pale lower half of the wallpaper.
++pub fn ink_text<'a, M: 'a>(
++    label: impl Into<std::borrow::Cow<'a, str>> + 'a,
++) -> cosmic::Element<'a, M> {
++    widget::text(label)
++        .class(cosmic::theme::Text::Color(INK_COLOR))
++        .into()
++}
++
++/// OCHNA-D: one power button, a round icon button with its name under it (macOS login layout).
++pub fn power_button<'a, M: Clone + 'static>(
++    icon: &'static str,
++    label: String,
++    message: M,
++) -> cosmic::Element<'a, M> {
++    cosmic::iced::widget::column![
++        widget::button::custom(widget::icon::from_name(icon).size(24))
++            .padding(14.0)
++            .on_press(message),
++        ink_text(label),
++    ]
++    .spacing(6.0)
++    .align_x(cosmic::iced::Alignment::Center)
++    .into()
++}
++
++/// OCHNA-D: the macOS-like column shared by the login and lock screens: status and helper buttons at the top
++/// right, date and time, the user in the middle, power buttons at the bottom. No card behind it.
++pub fn login_layout<'a, M: 'a>(
++    top_row: cosmic::Element<'a, M>,
++    date_time: cosmic::Element<'a, M>,
++    user: cosmic::Element<'a, M>,
++    power_row: cosmic::Element<'a, M>,
++) -> cosmic::Element<'a, M> {
++    let centred = |content: cosmic::Element<'a, M>| {
++        widget::container(content)
++            .width(cosmic::iced::Length::Fill)
++            .align_x(cosmic::iced::Alignment::Center)
++    };
++    widget::container(cosmic::iced::widget::column![
++        widget::container(top_row)
++            .width(cosmic::iced::Length::Fill)
++            .align_x(cosmic::iced::Alignment::End),
++        centred(date_time),
++        widget::space::vertical().height(cosmic::iced::Length::FillPortion(2)),
++        centred(user),
++        widget::space::vertical().height(cosmic::iced::Length::FillPortion(1)),
++        centred(power_row),
++    ])
++    .padding([0.0, 24.0, 32.0, 24.0])
++    .width(cosmic::iced::Length::Fill)
++    .height(cosmic::iced::Length::Fill)
++    .into()
++}
++
++/// OCHNA-A011: a top-row button with its tooltip below it. No tooltip while a dropdown is open: the buttons sit
++/// at the top of the screen, so tooltip and menu both open downward and the tooltip covered the first row.
++pub fn tip<'a, M: 'a>(
++    content: impl Into<cosmic::Element<'a, M>>,
++    label: String,
++    menu_open: bool,
++) -> cosmic::Element<'a, M> {
++    if menu_open {
++        return content.into();
++    }
++    widget::tooltip(
++        content,
++        widget::text(label),
++        widget::tooltip::Position::Bottom,
++    )
++    .into()
++}
++
+ #[derive(Debug, Clone, Eq, PartialEq)]
+ pub struct ActiveLayout {
+     pub layout: String,
+@@ -72,7 +151,6 @@ pub struct Common<M> {
+     pub surface_names: HashMap<SurfaceId, String>,
+     pub text_input_ids: HashMap<String, widget::Id>,
+     pub time: crate::time::Time,
+-    pub window_size: HashMap<SurfaceId, Size>,
+ }
+ 
+ #[derive(Clone, Debug)]
+@@ -126,7 +204,8 @@ impl<M: From<Message> + Send + 'static> Common<M> {
+             // splash, so the greeter fading in over the splash frame (cosmic-comp, render/ochna.rs) shows no
+             // jump; fall back to the bundled image elsewhere.
+             // WHY a fixed path: the wallpaper is rendered by the ochna-aero-theme package at that path.
+-            fallback_background: match std::fs::read("/usr/share/backgrounds/ochna/ochna-aero.png") {
++            fallback_background: match std::fs::read("/usr/share/backgrounds/ochna/ochna-aero.png")
++            {
+                 Ok(bytes) => widget::image::Handle::from_bytes(bytes),
+                 Err(_) => widget::image::Handle::from_bytes(
+                     include_bytes!("../res/background.jpg").as_slice(),
+@@ -145,7 +224,6 @@ impl<M: From<Message> + Send + 'static> Common<M> {
+             surface_names: HashMap::new(),
+             text_input_ids: HashMap::new(),
+             time: crate::time::Time::new(),
+-            window_size: HashMap::new(),
+             battery_percent: 0.0,
+             on_battery: false,
+             charging_limit: None,
+@@ -400,43 +478,30 @@ impl<M: From<Message> + Send + 'static> Common<M> {
+     }
+ 
+     pub fn blur_rects(&mut self, id: SurfaceId) -> Task<M> {
+-        if let Some(output) = self.subsurface_outputs.get(&id) {
+-            if let Some(rect) = self.subsurface_rects.get(output) {
+-                let x = rect.x;
+-                let y = rect.y;
+-                if let Some(rect) = self.rectangles.get(&(id, false)) {
+-                    let mut offset_rect = *rect;
+-                    offset_rect.x += x;
+-                    offset_rect.y += y;
+-                    let rad = CornerRadius {
+-                        top_left: 16,
+-                        top_right: 16,
+-                        bottom_left: 16,
+-                        bottom_right: 16,
+-                    };
+-                    let mut rects = rounded_rect_strips(offset_rect, rad);
+-                    if let Some(other_rect) = self.rectangles.get(&(id, true))
+-                        && self.include_menu
+-                    {
+-                        let mut other = *other_rect;
+-                        other.x += x;
+-                        other.y += y;
+-                        let rad = CornerRadius {
+-                            top_left: 8,
+-                            top_right: 8,
+-                            bottom_left: 8,
+-                            bottom_right: 8,
+-                        };
+-                        rects.append(&mut rounded_rect_strips(other, rad));
+-                    }
+-
+-                    return blur(id, Some(rects)).discard();
+-                } else {
+-                    tracing::error!("no rectangle for surface {id:?}");
+-                }
+-            }
++        // OCHNA-D: the menu card is gone, so only an open dropdown is blurred.
++        // BUG it prevents: upstream adds the dropdown only when the card rectangle (id, false) exists.
++        let Some(output) = self.subsurface_outputs.get(&id) else {
++            return Task::none();
++        };
++        let Some(origin) = self.subsurface_rects.get(output) else {
++            return Task::none();
++        };
++        let mut rects = Vec::new();
++        if let Some(menu) = self.rectangles.get(&(id, true))
++            && self.include_menu
++        {
++            let mut menu = *menu;
++            menu.x += origin.x;
++            menu.y += origin.y;
++            let rad = CornerRadius {
++                top_left: 8,
++                top_right: 8,
++                bottom_left: 8,
++                bottom_right: 8,
++            };
++            rects.append(&mut rounded_rect_strips(menu, rad));
+         }
+-        Task::none()
++        blur(id, (!rects.is_empty()).then_some(rects)).discard()
+     }
+ 
+     pub fn subscription(&self) -> Subscription<Message> {
+diff --git a/src/greeter.rs b/src/greeter.rs
+index 1111a76..ab32bd4 100644
+--- a/src/greeter.rs
++++ b/src/greeter.rs
+@@ -28,7 +28,7 @@ use cosmic::iced::{
+     self, Alignment, Background, Border, Length, Point, Rectangle, Size, Subscription, window,
+ };
+ use cosmic::surface::action::{LiveSettings, app_layer_shell};
+-use cosmic::widget::{id_container, text};
++use cosmic::widget::id_container;
+ use cosmic::{Element, executor, surface, theme, widget};
+ use cosmic_greeter_config::Config as CosmicGreeterConfig;
+ use cosmic_greeter_daemon::{UserData, UserFilter};
+@@ -53,7 +53,7 @@ use wayland_client::Proxy;
+ use wayland_client::protocol::wl_output::WlOutput;
+ use zbus::{Connection, proxy};
+ 
+-use crate::common::{self, Common, DEFAULT_MENU_ITEM_HEIGHT, MAX_WIDTH};
++use crate::common::{self, Common, DEFAULT_MENU_ITEM_HEIGHT};
+ use crate::fl;
+ 
+ static USERNAME_ID: LazyLock<iced::id::Id> = LazyLock::new(|| iced::id::Id::new("username-id"));
+@@ -496,18 +496,8 @@ impl App {
+     }
+ 
+     fn menu(&self, id: SurfaceId) -> Element<'_, Message> {
+-        let window_width = self
+-            .common
+-            .window_size
+-            .get(&id)
+-            .map(|s| s.width)
+-            .unwrap_or(MAX_WIDTH);
+-        let menu_width = if window_width > MAX_WIDTH {
+-            MAX_WIDTH
+-        } else {
+-            window_width
+-        };
+-        let left_element = {
++        // OCHNA-D: the old left card, split into the parts login_layout() places.
++        let (date_time_column, status_row, button_row, power_row) = {
+             let military_time = self
+                 .selected_username
+                 .data_idx
+@@ -529,7 +519,8 @@ impl App {
+                 status_row = status_row.push(
+                     iced::widget::row![
+                         power_icon.clone(),
+-                        widget::text(format!("{:.0}%", power_percent)),
++                        widget::text(format!("{:.0}%", power_percent))
++                            .class(theme::Text::Color(common::CLOCK_COLOR)),
+                     ]
+                     .align_y(Alignment::Center),
+                 );
+@@ -729,69 +720,53 @@ impl App {
+ 
+             let accessibility_button = accessibility_dropdown;
+ 
+-            let mut button_row = iced::widget::row![
+-                widget::tooltip(
++            let button_row = iced::widget::row![
++                common::tip(
+                     accessibility_button,
+-                    text(fl!("accessibility")),
+-                    widget::tooltip::Position::Top
++                    fl!("accessibility"),
++                    self.dropdown_opt.is_some()
+                 ),
+-                widget::tooltip(
++                common::tip(
+                     widget::button::custom(widget::icon::from_name("input-keyboard-symbolic"))
+                         .padding(12.0)
+                         .on_press(Message::Common(common::Message::OnScreenKeyboard)),
+-                    text(fl!("on-screen-keyboard")),
+-                    widget::tooltip::Position::Top,
++                    fl!("on-screen-keyboard"),
++                    self.dropdown_opt.is_some()
+                 ),
+-                widget::tooltip(
++                common::tip(
+                     input_button,
+-                    text(fl!("keyboard-layout")),
+-                    widget::tooltip::Position::Top
+-                ),
+-                widget::tooltip(
+-                    user_button,
+-                    text(fl!("user")),
+-                    widget::tooltip::Position::Top
+-                ),
+-                widget::tooltip(
+-                    session_button,
+-                    text(fl!("session")),
+-                    widget::tooltip::Position::Top
++                    fl!("keyboard-layout"),
++                    self.dropdown_opt.is_some()
+                 ),
++                common::tip(user_button, fl!("user"), self.dropdown_opt.is_some()),
++                common::tip(session_button, fl!("session"), self.dropdown_opt.is_some()),
+             ];
++            let mut power_row = iced::widget::row![].spacing(40.0);
+             if self.flags.logind_available {
+-                button_row = button_row
+-                    .push(widget::tooltip(
+-                        widget::button::custom(widget::icon::from_name("system-suspend-symbolic"))
+-                            .padding(12.0)
+-                            .on_press(Message::Suspend),
+-                        text(fl!("suspend")),
+-                        widget::tooltip::Position::Top,
++                power_row = power_row
++                    .push(common::power_button(
++                        "system-suspend-symbolic",
++                        fl!("suspend"),
++                        Message::Suspend,
+                     ))
+-                    .push(widget::tooltip(
+-                        widget::button::custom(widget::icon::from_name("system-reboot-symbolic"))
+-                            .padding(12.0)
+-                            .on_press(Message::Restart),
+-                        text(fl!("restart")),
+-                        widget::tooltip::Position::Top,
++                    .push(common::power_button(
++                        "system-reboot-symbolic",
++                        fl!("restart"),
++                        Message::Restart,
+                     ))
+-                    .push(widget::tooltip(
+-                        widget::button::custom(widget::icon::from_name("system-shutdown-symbolic"))
+-                            .padding(12.0)
+-                            .on_press(Message::Shutdown),
+-                        text(fl!("shutdown")),
+-                        widget::tooltip::Position::Top,
++                    .push(common::power_button(
++                        "system-shutdown-symbolic",
++                        fl!("shutdown"),
++                        Message::Shutdown,
+                     ));
+             }
+-            let button_row = button_row.padding([16.0, 0.0, 0.0, 0.0]).spacing(8.0);
+ 
+-            widget::container(iced::widget::column![
++            (
+                 date_time_column,
+-                widget::divider::horizontal::default().width(Length::Fixed(menu_width / 2. - 16.)),
+                 status_row,
+-                widget::divider::horizontal::default().width(Length::Fixed(menu_width / 2. - 16.)),
+-                button_row,
+-            ])
+-            .align_x(Alignment::Start)
++                button_row.spacing(8.0),
++                power_row,
++            )
+         };
+ 
+         let right_element = {
+@@ -799,21 +774,6 @@ impl App {
+                 .spacing(12.0)
+                 .max_width(280.0);
+ 
+-            let military_time = self
+-                .selected_username
+-                .data_idx
+-                .and_then(|i| self.flags.user_datas.get(i))
+-                .map(|user_data| user_data.time_applet_config.military_time)
+-                .unwrap_or_default();
+-            let space_height = match military_time {
+-                true => 63.0,
+-                false => 10.0,
+-            };
+-
+-            // Add top spacing for better visual appearance
+-            // Bottom of the password text input field should align with bottom of time widget
+-            column = column.push(widget::space::vertical().height(Length::Fixed(space_height)));
+-
+             match &self.socket_state {
+                 SocketState::Pending => {
+                     column = column.push(widget::text("Opening GREETD_SOCK"));
+@@ -832,31 +792,36 @@ impl App {
+                                 column = column.push(
+                                     widget::container(
+                                         widget::image(icon_handle)
+-                                            .width(Length::Fixed(78.0))
+-                                            .height(Length::Fixed(78.0))
+-                                            .content_fit(iced::ContentFit::Fill),
++                                            .width(Length::Fixed(common::AVATAR_SIZE))
++                                            .height(Length::Fixed(common::AVATAR_SIZE))
++                                            .content_fit(iced::ContentFit::Fill)
++                                            .border_radius(common::AVATAR_SIZE / 2.),
+                                     )
+                                     .padding(0.0)
+                                     .width(Length::Fill)
+-                                    .height(Length::Fixed(78.0))
++                                    .height(Length::Fixed(common::AVATAR_SIZE))
+                                     .align_x(Alignment::Center),
+                                 );
+                             } else {
+                                 // Empty transparent box for users without icons
+                                 column = column.push(
+                                     widget::container(
+-                                        widget::space::horizontal().width(Length::Fixed(78.0)),
++                                        widget::space::horizontal()
++                                            .width(Length::Fixed(common::AVATAR_SIZE)),
+                                     )
+                                     .padding(0.0)
+                                     .width(Length::Fill)
+-                                    .height(Length::Fixed(78.0))
++                                    .height(Length::Fixed(common::AVATAR_SIZE))
+                                     .align_x(Alignment::Center),
+                                 );
+                             }
+                             column = column.push(
+-                                widget::container(widget::text::title4(&user_data.full_name))
+-                                    .width(Length::Fill)
+-                                    .align_x(Alignment::Center),
++                                widget::container(
++                                    widget::text::title3(&user_data.full_name)
++                                        .class(theme::Text::Color(common::INK_COLOR)),
++                                )
++                                .width(Length::Fill)
++                                .align_x(Alignment::Center),
+                             );
+                         }
+                     }
+@@ -923,7 +888,7 @@ impl App {
+                                     column = column.push(text_input);
+ 
+                                     if self.common.caps_lock {
+-                                        column = column.push(widget::text(fl!("caps-lock")));
++                                        column = column.push(common::ink_text(fl!("caps-lock")));
+                                     } else if self.common.error_opt.is_none() {
+                                         column = column.push(widget::text(""));
+                                     }
+@@ -933,7 +898,7 @@ impl App {
+                                 // `value_opt == None` is used for non-interactive auth messages
+                                 // (e.g. PAM_TEXT_INFO via greetd). This is where fingerprint
+                                 // prompts typically come through, so show the message to the user.
+-                                column = column.push(widget::text(prompt));
++                                column = column.push(common::ink_text(prompt));
+                             }
+                         }
+                     }
+@@ -957,16 +922,14 @@ impl App {
+                             .spacing(8.0)
+                             .align_y(Alignment::Center)
+                             .push(widget::indeterminate_circular().size(16.0).bar_height(2.0))
+-                            .push(widget::text(fl!("authenticating"))),
++                            .push(common::ink_text(fl!("authenticating"))),
+                     )
+                     .width(Length::Fill)
+                     .align_x(Alignment::Center),
+                 );
+             } else if let Some(error) = &self.common.error_opt {
+-                column = column.push(
+-                    widget::text(error)
+-                        .class(theme::Text::Color(iced::Color::from_rgb(1.0, 0.0, 0.0))),
+-                );
++                column =
++                    column.push(widget::text(error).class(theme::Text::Color(common::ERROR_COLOR)));
+                 if !self.common.caps_lock {
+                     column = column.push(widget::text(""));
+                 }
+@@ -986,43 +949,16 @@ impl App {
+             )
+         };
+ 
+-        let menu = widget::layer_container(
+-            iced::widget::row![left_element, right_element].align_y(Alignment::Start),
+-        )
+-        .layer(cosmic::cosmic_theme::Layer::Background)
+-        .padding(16)
+-        .class(cosmic::theme::Container::Custom(Box::new(
+-            |theme: &cosmic::Theme| {
+-                // Use background appearance as the base
+-                let mut appearance =
+-                    widget::container::Catalog::style(theme, &cosmic::theme::Container::Background);
+-                appearance.background = Some(iced::Background::Color(
+-                    // TODO if we can use popups instead of subsurfaces for the greeter and the lockscreen
+-                    // then we can allow transparency
+-                    theme.cosmic().background(theme.transparent).base.into(),
+-                ));
+-                appearance.border = iced::Border::default().rounded(16);
+-                appearance
+-            },
+-        )))
+-        .width(Length::Fixed(MAX_WIDTH));
+-        let menu = if let Some(t) = self.common.rectangle_tracker.as_ref() {
+-            Element::from(t.container((id, false), menu))
+-        } else {
+-            menu.into()
+-        };
+-        let menu = widget::container(widget::column::with_children(vec![
+-            widget::space::vertical()
+-                .height(Length::FillPortion(1))
+-                .into(),
+-            menu,
+-            widget::space::vertical()
+-                .height(Length::FillPortion(4))
+-                .into(),
+-        ]))
+-        .width(Length::Fill)
+-        .height(Length::Fill)
+-        .align_x(Alignment::Center);
++        // OCHNA-D: one centred column over the wallpaper instead of the two-column card.
++        let top_row = iced::widget::row![status_row, button_row]
++            .spacing(8.0)
++            .align_y(Alignment::Center);
++        let menu = common::login_layout(
++            top_row.into(),
++            date_time_column,
++            widget::container(right_element).max_width(320.0).into(),
++            power_row.into(),
++        );
+ 
+         // TODO make these opaque?
+         let popover = widget::popover(menu).modal(true);
+@@ -1293,20 +1229,11 @@ impl cosmic::Application for App {
+                         let unwrapped_size = size
+                             .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
+                             .unwrap_or((1920, 1080));
+-                        let (loc, sub_size) = if unwrapped_size.0 as f32 > MAX_WIDTH {
+-                            (
+-                                Point::new((unwrapped_size.0 as f32 - MAX_WIDTH) / 2., 32.),
+-                                Size::new(MAX_WIDTH, unwrapped_size.1 as f32 - 32.),
+-                            )
+-                        } else {
+-                            (
+-                                Point::new(0., 32.),
+-                                Size::new(unwrapped_size.0 as f32, unwrapped_size.1 as f32 - 32.),
+-                            )
+-                        };
+-                        self.common.window_size.insert(
+-                            surface_id,
+-                            Size::new(unwrapped_size.0 as f32, unwrapped_size.1 as f32),
++                        // OCHNA-D: the menu subsurface spans the whole output (was a centred MAX_WIDTH strip),
++                        // so the status and helper buttons reach the top right corner.
++                        let (loc, sub_size) = (
++                            Point::new(0., 32.),
++                            Size::new(unwrapped_size.0 as f32, unwrapped_size.1 as f32 - 32.),
+                         );
+                         self.common
+                             .subsurface_rects
+@@ -1374,7 +1301,6 @@ impl cosmic::Application for App {
+                         match self.common.surface_ids.remove(&output) {
+                             Some(surface_id) => {
+                                 self.common.surface_images.remove(&surface_id);
+-                                self.common.window_size.remove(&surface_id);
+                                 if let Some(n) = self.common.surface_names.remove(&surface_id) {
+                                     self.common.text_input_ids.remove(&n);
+                                 }
+@@ -1712,7 +1638,9 @@ impl cosmic::Application for App {
+                     .common
+                     .surface_ids
+                     .values()
+-                    .map(|&surface_id| set_keyboard_interactivity(surface_id, KeyboardInteractivity::None))
++                    .map(|&surface_id| {
++                        set_keyboard_interactivity(surface_id, KeyboardInteractivity::None)
++                    })
+                     .collect();
+                 commands.push(cosmic::task::future(async {
+                     tokio::time::sleep(EXIT_DELAY).await;
+@@ -1926,7 +1854,7 @@ impl cosmic::Application for App {
+                     tracing::error!("Randr error: {err}");
+                 }
+             },
+-            Message::RepositionMenu(id, size) => {
++            Message::RepositionMenu(id, _) => {
+                 let Some(subsurface_id) = self
+                     .surface_id_pairs
+                     .iter()
+@@ -1935,11 +1863,7 @@ impl cosmic::Application for App {
+                     tracing::error!("Failed to find subsurface menu id");
+                     return Task::none();
+                 };
+-                let loc = if size.width > MAX_WIDTH {
+-                    Point::new((size.width - MAX_WIDTH) / 2., 32.)
+-                } else {
+-                    Point::new(0., 32.)
+-                };
++                let loc = Point::new(0., 32.);
+                 return reposition_subsurface(*subsurface_id, loc.x as i32, loc.y as i32);
+             }
+         }
+diff --git a/src/locker.rs b/src/locker.rs
+index ce1b3d1..330d47a 100644
+--- a/src/locker.rs
++++ b/src/locker.rs
+@@ -35,7 +35,7 @@ use tracing_subscriber::{EnvFilter, fmt};
+ use wayland_client::Proxy;
+ use wayland_client::protocol::wl_output::WlOutput;
+ 
+-use crate::common::{self, Common, DEFAULT_MENU_ITEM_HEIGHT, MAX_WIDTH};
++use crate::common::{self, Common, DEFAULT_MENU_ITEM_HEIGHT};
+ use crate::fl;
+ 
+ fn lockfile_opt() -> Option<PathBuf> {
+@@ -322,18 +322,8 @@ pub struct App {
+ 
+ impl App {
+     fn menu(&self, surface_id: SurfaceId) -> Element<'_, Message> {
+-        let window_width = self
+-            .common
+-            .window_size
+-            .get(&surface_id)
+-            .map(|s| s.width)
+-            .unwrap_or(MAX_WIDTH);
+-        let menu_width = if window_width > MAX_WIDTH {
+-            MAX_WIDTH
+-        } else {
+-            window_width
+-        };
+-        let left_element = {
++        // OCHNA-D: the old left card, split into the parts login_layout() places.
++        let (date_time_column, status_row, button_row, power_row) = {
+             let military_time = self.flags.user_data.time_applet_config.military_time;
+             let date_time_column = self.common.time.date_time_widget(military_time);
+ 
+@@ -347,7 +337,8 @@ impl App {
+                 status_row = status_row.push(
+                     iced::widget::row![
+                         power_icon.clone(),
+-                        widget::text(format!("{:.0}%", power_percent)),
++                        widget::text(format!("{:.0}%", power_percent))
++                            .class(theme::Text::Color(common::CLOCK_COLOR)),
+                     ]
+                     .align_y(Alignment::Center),
+                 );
+@@ -450,7 +441,7 @@ impl App {
+             }
+ 
+             //TODO: implement these buttons
+-            let mut button_row = iced::widget::row![
++            let button_row = iced::widget::row![
+                 /*TODO: greeter accessibility options
+                 widget::button::custom(widget::icon::from_name(
+                     "applications-accessibility-symbolic"
+@@ -458,38 +449,34 @@ impl App {
+                 .padding(12.0)
+                 .on_press(Message::None),
+                 */
+-                widget::tooltip(
++                common::tip(
+                     widget::button::custom(widget::icon::from_name("input-keyboard-symbolic"))
+                         .padding(12.0)
+                         .on_press(Message::Common(common::Message::OnScreenKeyboard)),
+-                    widget::text(fl!("on-screen-keyboard")),
+-                    widget::tooltip::Position::Top,
++                    fl!("on-screen-keyboard"),
++                    self.dropdown_opt.is_some()
+                 ),
+-                widget::tooltip(
++                common::tip(
+                     input_button,
+-                    widget::text(fl!("keyboard-layout")),
+-                    widget::tooltip::Position::Top
++                    fl!("keyboard-layout"),
++                    self.dropdown_opt.is_some()
+                 ),
+             ];
++            let mut power_row = iced::widget::row![].spacing(40.0);
+             if cfg!(feature = "logind") && self.flags.logind_available {
+-                button_row = button_row.push(widget::tooltip(
+-                    widget::button::custom(widget::icon::from_name("system-suspend-symbolic"))
+-                        .padding(12.0)
+-                        .on_press(Message::Suspend),
+-                    widget::text(fl!("suspend")),
+-                    widget::tooltip::Position::Top,
++                power_row = power_row.push(common::power_button(
++                    "system-suspend-symbolic",
++                    fl!("suspend"),
++                    Message::Suspend,
+                 ));
+             }
+-            let button_row = button_row.padding([16.0, 0.0, 0.0, 0.0]).spacing(8.0);
+ 
+-            widget::container(iced::widget::column![
++            (
+                 date_time_column,
+-                widget::divider::horizontal::default().width(Length::Fixed(menu_width / 2. - 16.)),
+                 status_row,
+-                widget::divider::horizontal::default().width(Length::Fixed(menu_width / 2. - 16.)),
+-                button_row,
+-            ])
+-            .align_x(Alignment::Start)
++                button_row.spacing(8.0),
++                power_row,
++            )
+         };
+ 
+         let right_element = {
+@@ -497,45 +484,41 @@ impl App {
+                 .spacing(12.0)
+                 .max_width(280.0);
+ 
+-            let military_time = self.flags.user_data.time_applet_config.military_time;
+-            let space_height = match military_time {
+-                true => 63.0,
+-                false => 10.0,
+-            };
+-
+-            // Add top spacing for better visual appearance
+-            // Bottom of the password text input field should align with bottom of time widget
+-            column = column.push(widget::space::vertical().height(Length::Fixed(space_height)));
+-
+             // Display user icon or empty transparent box
+             if let Some(icon_handle) = &self.flags.user_icon {
+                 column = column.push(
+                     widget::container(
+                         widget::image(icon_handle)
+-                            .width(Length::Fixed(78.0))
+-                            .height(Length::Fixed(78.0))
+-                            .content_fit(iced::ContentFit::Fill),
++                            .width(Length::Fixed(common::AVATAR_SIZE))
++                            .height(Length::Fixed(common::AVATAR_SIZE))
++                            .content_fit(iced::ContentFit::Fill)
++                            .border_radius(common::AVATAR_SIZE / 2.),
+                     )
+                     .padding(0.0)
+                     .width(Length::Fill)
+-                    .height(Length::Fixed(78.0))
++                    .height(Length::Fixed(common::AVATAR_SIZE))
+                     .align_x(Alignment::Center),
+                 );
+             } else {
+                 // Empty transparent box for users without icons
+                 column = column.push(
+-                    widget::container(widget::space::horizontal().width(Length::Fixed(78.0)))
+-                        .padding(0.0)
+-                        .width(Length::Fill)
+-                        .height(Length::Fixed(78.0))
+-                        .align_x(Alignment::Center),
++                    widget::container(
++                        widget::space::horizontal().width(Length::Fixed(common::AVATAR_SIZE)),
++                    )
++                    .padding(0.0)
++                    .width(Length::Fill)
++                    .height(Length::Fixed(common::AVATAR_SIZE))
++                    .align_x(Alignment::Center),
+                 );
+             }
+ 
+             column = column.push(
+-                widget::container(widget::text::title4(&self.flags.user_data.full_name))
+-                    .width(Length::Fill)
+-                    .align_x(Alignment::Center),
++                widget::container(
++                    widget::text::title3(&self.flags.user_data.full_name)
++                        .class(theme::Text::Color(common::INK_COLOR)),
++                )
++                .width(Length::Fill)
++                .align_x(Alignment::Center),
+             );
+ 
+             if let Some((prompt, secret, value_opt)) = &self.common.prompt_opt {
+@@ -581,13 +564,13 @@ impl App {
+                         column = column.push(text_input);
+ 
+                         if self.common.caps_lock && !self.authenticating {
+-                            column = column.push(widget::text(fl!("caps-lock")));
++                            column = column.push(common::ink_text(fl!("caps-lock")));
+                         } else if self.common.error_opt.is_none() {
+                             column = column.push(widget::text(""));
+                         }
+                     }
+                     None => {
+-                        column = column.push(widget::text(prompt));
++                        column = column.push(common::ink_text(prompt));
+                     }
+                 }
+             }
+@@ -600,16 +583,14 @@ impl App {
+                             .spacing(8.0)
+                             .align_y(Alignment::Center)
+                             .push(widget::indeterminate_circular().size(16.0).bar_height(2.0))
+-                            .push(widget::text(fl!("authenticating"))),
++                            .push(common::ink_text(fl!("authenticating"))),
+                     )
+                     .width(Length::Fill)
+                     .align_x(Alignment::Center),
+                 );
+             } else if let Some(error) = &self.common.error_opt {
+-                column = column.push(
+-                    widget::text(error)
+-                        .class(theme::Text::Color(iced::Color::from_rgb(1.0, 0.0, 0.0))),
+-                );
++                column =
++                    column.push(widget::text(error).class(theme::Text::Color(common::ERROR_COLOR)));
+                 if !self.common.caps_lock {
+                     column = column.push(widget::text(""));
+                 }
+@@ -621,43 +602,16 @@ impl App {
+                 .align_x(Alignment::Center)
+                 .width(Length::Fill)
+         };
+-        let menu = widget::layer_container(
+-            iced::widget::row![left_element, right_element].align_y(Alignment::Start),
++        // OCHNA-D: same column as the login screen.
++        let top_row = iced::widget::row![status_row, button_row]
++            .spacing(8.0)
++            .align_y(Alignment::Center);
++        common::login_layout(
++            top_row.into(),
++            date_time_column,
++            widget::container(right_element).max_width(320.0).into(),
++            power_row.into(),
+         )
+-        .layer(cosmic::cosmic_theme::Layer::Background)
+-        .padding(16)
+-        .class(cosmic::theme::Container::Custom(Box::new(
+-            |theme: &cosmic::Theme| {
+-                // Use background appearance as the base
+-                let mut appearance =
+-                    widget::container::Catalog::style(theme, &cosmic::theme::Container::Background);
+-                let c: iced::Color = theme.cosmic().background(theme.transparent).base.into();
+-                appearance.background = Some(iced::Background::Color(c));
+-                appearance.border = iced::Border::default().rounded(16.0);
+-                appearance
+-            },
+-        )))
+-        .width(Length::Fill)
+-        .height(Length::Shrink);
+-        let menu = if let Some(t) = self.common.rectangle_tracker.as_ref() {
+-            Element::from(t.container((surface_id, false), menu))
+-        } else {
+-            menu.into()
+-        };
+-        widget::container(widget::column::with_children(vec![
+-            widget::space::vertical()
+-                .height(Length::FillPortion(1))
+-                .into(),
+-            menu,
+-            widget::space::vertical()
+-                .height(Length::FillPortion(4))
+-                .into(),
+-        ]))
+-        .width(Length::Fill)
+-        .height(Length::Fill)
+-        .align_x(Alignment::Center)
+-        .class(cosmic::theme::Container::Transparent)
+-        .into()
+     }
+ }
+ 
+@@ -805,20 +759,11 @@ impl cosmic::Application for App {
+                         let unwrapped_size = size
+                             .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
+                             .unwrap_or((1920, 1080));
+-                        let (loc, sub_size) = if unwrapped_size.0 as f32 > MAX_WIDTH {
+-                            (
+-                                Point::new(unwrapped_size.0 as f32 / 2. - 400., 32.),
+-                                Size::new(MAX_WIDTH, unwrapped_size.1 as f32 - 32.),
+-                            )
+-                        } else {
+-                            (
+-                                Point::new(0., 32.),
+-                                Size::new(unwrapped_size.0 as f32, unwrapped_size.1 as f32 - 32.),
+-                            )
+-                        };
+-                        self.common.window_size.insert(
+-                            surface_id,
+-                            Size::new(unwrapped_size.0 as f32, unwrapped_size.1 as f32),
++                        // OCHNA-D: the menu subsurface spans the whole output (was a centred MAX_WIDTH strip),
++                        // so the status and helper buttons reach the top right corner.
++                        let (loc, sub_size) = (
++                            Point::new(0., 32.),
++                            Size::new(unwrapped_size.0 as f32, unwrapped_size.1 as f32 - 32.),
+                         );
+ 
+                         self.common
+@@ -864,7 +809,6 @@ impl cosmic::Application for App {
+                             Some(surface_id) => {
+                                 self.common.surface_images.remove(&surface_id);
+                                 self.common.surface_names.remove(&surface_id);
+-                                self.common.window_size.remove(&surface_id);
+                                 if let Some(n) = self.common.surface_names.remove(&surface_id) {
+                                     self.common.text_input_ids.remove(&n);
+                                 }
+@@ -886,14 +830,12 @@ impl cosmic::Application for App {
+                         let unwrapped_size = size
+                             .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
+                             .unwrap_or((1920, 1080));
+-                        let (loc, sub_size) = if unwrapped_size.0 as f32 > MAX_WIDTH {
+-                            (
+-                                Point::new(unwrapped_size.0 as f32 / 2. - 400., 32.),
+-                                Size::new(MAX_WIDTH, unwrapped_size.1 as f32 - 32.),
+-                            )
+-                        } else {
+-                            (Point::ORIGIN, Size::new(1920., 1080.))
+-                        };
++                        // OCHNA-D: the menu subsurface spans the whole output (was a centred MAX_WIDTH strip),
++                        // so the status and helper buttons reach the top right corner.
++                        let (loc, sub_size) = (
++                            Point::new(0., 32.),
++                            Size::new(unwrapped_size.0 as f32, unwrapped_size.1 as f32 - 32.),
++                        );
+                         self.common
+                             .subsurface_rects
+                             .insert(output.clone(), Rectangle::new(loc, sub_size));
+@@ -1055,7 +997,6 @@ impl cosmic::Application for App {
+                     let mut commands = Vec::new();
+                     for (_output, surface_id) in self.common.surface_ids.iter() {
+                         self.common.surface_names.remove(surface_id);
+-                        self.common.window_size.remove(surface_id);
+                         commands.push(destroy_lock_surface(*surface_id));
+                     }
+                     if cfg!(feature = "logind") && self.flags.logind_available {
+@@ -1187,7 +1128,6 @@ impl cosmic::Application for App {
+ 
+                         for (_output, surface_id) in self.common.surface_ids.iter() {
+                             self.common.surface_names.remove(surface_id);
+-                            self.common.window_size.remove(surface_id);
+                             commands.push(destroy_lock_surface(*surface_id));
+                         }
+ 
+diff --git a/src/time.rs b/src/time.rs
+index bc2c22d..3fc1da0 100644
+--- a/src/time.rs
++++ b/src/time.rs
+@@ -98,12 +98,17 @@ impl Time {
+         Element::from(
+             column::with_capacity(2)
+                 .padding(16.)
+-                .spacing(12.0)
+-                .push(text::title2(self.format_date()).class(style::Text::Accent))
++                .spacing(4.0)
++                // OCHNA-D: centred and white over the top of the wallpaper (was left, accent colour).
++                .align_x(cosmic::iced::Alignment::Center)
++                .push(
++                    text::title2(self.format_date())
++                        .class(style::Text::Color(crate::common::CLOCK_COLOR)),
++                )
+                 .push(
+                     text(self.format_time(military_time))
+-                        .size(if military_time { 112. } else { 75. })
+-                        .class(style::Text::Accent),
++                        .size(if military_time { 128. } else { 112. })
++                        .class(style::Text::Color(crate::common::CLOCK_COLOR)),
+                 ),
+         )
+     }

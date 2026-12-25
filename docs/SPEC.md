@@ -367,12 +367,16 @@ Cái gì: màn đăng nhập và màn khoá đổi sang một cột giữa kiể
 Vì sao: anh chọn mẫu A ngày 2026-12-13.
 
 Done when:
-- [ ] 1. Màn đăng nhập đúng bố cục trên, không có khung nền và không có dải mờ (ảnh máy ảo).
+- [x] 1. Màn đăng nhập đúng bố cục trên, không có khung nền và không có dải mờ (ảnh máy ảo). — bằng chứng: VM 2026-12-16, cosmic-greeter 1.11.0+ochna36: one centered column, date and time at the top, round avatar and user name, password box, three buttons at the bottom; no background frame and no blur band. Screenshot: `tmp/dock/a016/guardblack2/after-rollback.png` (the A016 guard had returned the old cosmic-comp, the greeter was the new one).
 - [x] 2. Màn khoá cùng bố cục (ảnh máy ảo). — bằng chứng: máy ảo 2026-12-13, khoá bằng `loginctl lock-sessions`: bố cục một cột, gõ sai hiện lỗi, gõ đúng mở khoá.
 - [ ] 3. Trên nền `ochna-aero`, mọi chữ đọc được: ngày giờ màu trắng, chữ ở nửa dưới màu xanh đậm, lỗi màu đỏ đậm (ảnh P50).
 - [ ] 4. Dùng được như cũ: chọn phiên, bố cục bàn phím, trợ năng, đổi người dùng và gõ tên, mạng và pin, báo Caps Lock, đang xác thực, sai mật khẩu, người dùng không có avatar.
 - [ ] 5. `desktop/login-test.sh` và `desktop/fallback-test.sh` PASS; `anim-log-summary.py --check` trên log P50 PASS.
 - [ ] 6. P50 nhận qua `ochna-update`; anh xem và chấp nhận.
+
+Progress, P50 run 57 (2026-12-15 and 2026-12-16, `cosmic-greeter` 1.11.0+ochna36 from the trial package): the owner logged in, saw the wrong-password message, called the fade smooth; on the lock screen (Super+Esc) the password field had focus without a click and the right password unlocked. These cover part of criterion 4 only; criteria 3 and 4 still need the P50 photos and the remaining items.
+
+Progress, criterion 5, 2026-12-16: `desktop/login-test.sh` and `desktop/fallback-test.sh` passed on the package on 2026-12-14 (notes: `logs/notes.2026.12.md`). The P50 log check still fails: on the run 59 log (`tmp/dock/run59/greeter.log`) `anim-log-summary.py --check` reports `open on time 93% of 15 flips, longest +4 (criterion 9: 85 %, +2)`. That `open` is the greeter's fade-in from black, not the new layout; a new P50 log after the fade-in is fixed is needed.
 
 Đường lùi: nếu bản không khung không vẽ được thì dùng khung kính mờ (mẫu B).
 
@@ -413,7 +417,7 @@ Done when:
 - [x] 4. Mỗi dịch vụ đang chạy trên Ubuntu có quyết định và chạy đúng quyết định: bản tin 07:00 `news-radar-nightly` mỗi ngày một lượt dù boot hệ nào; tin Reddit được lấy mỗi ngày trên OchnaOS (Chromium đã đăng nhập Reddit ở cổng 9222) và hiện trong trang Gino Radar of News của ngày đó; `gaos-portal` chạy được trên OchnaOS; `sni-split-proxy`, Tailscale tắt khi đang ở OchnaOS; SSH không tự bật lúc boot (anh được bật tay, khởi động lại là tắt). — bằng chứng 2026-12-11 trên P50, boot `17207dea`: timer chạy 07:00:11, đúng một `new_bulletin` từ 07:00 (`0-gaos/logs/states/news-radar-nightly.2026.12.log`); Reddit `ok`, thêm 55 tin, tổng 60, cả 60 tiêu đề có trong trang đẩy lên nhánh `radar-page` lúc 07:27 (`58019e89`); tác vụ cloud đăng Artifact "Gino Radar of News" 08:15 (Version 30, nhãn `Bản tin 2026-12-11 07:27`); `gaos-portal.service` chạy, `127.0.0.1:8765` trả HTTP 200; không có tiến trình `sni-split-proxy`, `tailscaled`, `sshd`. Giới hạn: mới quan sát một ngày, trên OchnaOS; chưa thử boot Ubuntu cùng ngày (bộ chặn "một lượt mỗi ngày" đọc log chung, đã thấy nó bỏ qua lượt 22:18 ngày 2026-12-10); chưa thử Chromium cổng 9222 tự mở sau khi đăng nhập lại.
 - [x] 5. Gói tự dựng hay tự chỉnh trên máy không bị `ochna-update` ghi đè (`HANDOFF.md` backlog 4), là điều kiện để chỉnh trên máy đang dùng. — bằng chứng: run 47 (`build/p50-run47-keep.txt`): đang giữ `ochna-desktop 0.1.0+ochna0` trong khi kho có `+ochna32`, `ochna-update` báo `held` và `nothing new`, bản trên máy còn nguyên; sau `--release` lượt kế nâng lên `+ochna32` và kết thúc `done`. Chưa thử: một lượt nâng cấp có gói khác thay đổi trong lúc đang giữ.
 - [x] 6. Gói mới thêm vào OchnaOS tới được máy đã cài qua `ochna-update` (metapackage `ochna-desktop`), gồm cả bộ gõ đang cấu hình tay. — bằng chứng: run 44 trên P50 2026-12-10, `sudo ochna-update` lúc 22:23 cài mới `ochna-desktop 0.1.0+ochna32` (`/var/log/apt/history.log` 22:25:19); gói `Depends` `fcitx5` và `fcitx5-unikey`, kèm autostart, profile và biến môi trường của fcitx5.
-- [ ] 7. Dùng OchnaOS 7 ngày liền, tính từ khi tiêu chí 3, 4, 5, 6, 8 đạt: không treo, không phải giữ nút nguồn, không boot Ubuntu để làm việc. Kiểm bằng `journalctl --list-boots` và log theo máy ở `0-gaos/logs/quota/`. Đạt rồi mới làm giai đoạn 8. Đồng hồ 7 ngày bắt đầu 2026-12-11; sớm nhất kiểm đạt ngày 2026-12-18.
+- [x] 7. Dùng OchnaOS 7 ngày liền, tính từ khi tiêu chí 3, 4, 5, 6, 8 đạt: không treo, không phải giữ nút nguồn, không boot Ubuntu để làm việc. Kiểm bằng `journalctl --list-boots` và log theo máy ở `0-gaos/logs/quota/`. Đạt rồi mới làm giai đoạn 8. Đồng hồ 7 ngày bắt đầu 2026-12-11; sớm nhất kiểm đạt ngày 2026-12-18. — bằng chứng: counted again on the NVMe install, as approved on 2026-12-11. P50, NVMe install, checked 2026-12-25: one boot since 2026-12-13 20:04 (`journalctl --list-boots`, boot `92c36fc8`), no restart in more than 11 days, kernel log without panic, lockup or hung task; Claude Code sessions on host `ochna-p50` on every day from 2026-12-13 to 2026-12-25 (`0-gaos/logs/quota/ochna-p50/`); the owner on 2026-12-25: it runs smoothly, no freeze, never had to hold the power button; slow at times under heavy load, because the CPU overheats and lowers its clock (measured, gaos item 524).
 - [x] 8. Lỗi hệ thống ở `HANDOFF.md` backlog 12 và `/etc/locale.conf` trên máy đã cài: đã sửa, hoặc anh quyết bỏ qua từng cái. — bằng chứng 2026-12-11: locale đã sửa (`/etc/default/locale` trỏ `../locale.conf`, journal boot `17207dea` không có `pam_env`); `xrdb` có trên P50 (`/usr/bin/xrdb`, anh cài `x11-xserver-utils`) và đã vào `ochna-desktop` (`e6f1fd1`, chưa phát hành); watcher `CosmicTk`/`CosmicTheme` của greeter và key thiếu của `cosmic-workspaces`: anh quyết bỏ qua.
 
 Ngoài phạm vi: chỉnh giao diện desktop (giai đoạn 6 vòng 4, làm sau khi chuyển), bộ gõ tự viết (`OCHNA-A003`).
@@ -450,13 +454,20 @@ Done when:
 - [x] 3. Cấu hình của OchnaOS trên ổ SATA cần mang sang (gói cài tay, thư mục nhà, khoá SSH, đăng nhập `gh` và Claude, Wi-Fi, ghép Bluetooth, driver NVIDIA, bộ gõ, mount dữ liệu) có danh sách, mỗi mục ghi cách đưa sang và cách kiểm. — bằng chứng: `docs/stage8-carry-over.md` (2026-12-12): đủ mọi nhóm trong tiêu chí, mỗi mục có "Đưa sang" và "Kiểm"; hai file `/usr/local/bin` rà xong (do `tools/ochna-splash/p50-login.sh` chép, không mang); ESP SSD SATA không có `ubuntu`. Giới hạn: danh sách chụp ngày 2026-12-11, run sheet phần 0 chụp lại trước đêm cài; đưa sang thật ngày 2026-12-13 bằng `~/carry-over.sh` trên P50 (mount `p4`, nhóm, 15 gói và snap, file hệ thống và tham số kernel, Bluetooth, thư mục nhà, unit gaos, Chromium Reddit, `gh` đăng nhập lại, VPN), rồi `sudo reboot`: `ochna-p50-nvidia-check` `all checks passed`, `/proc/cmdline` có `drm_kms_helper.fbdev_emulation=0`.
 - [x] 4. Trình cài, thử ở máy ảo có đĩa mô phỏng bố cục P50: nói rõ phân vùng nào sẽ bị xoá và hỏi xác nhận; từ chối và không ghi gì khi sai ổ, khi vị trí hoặc PARTUUID của phân vùng dữ liệu khác khai báo, khi có phân vùng lạ trong vùng sẽ xoá, hoặc khi có phân vùng của ổ đích đang mount. Sau khi cài: sector đầu, kích thước, PARTUUID, UUID và SHA-256 của toàn bộ phân vùng dữ liệu giống hệt trước khi cài; máy ảo boot được hệ mới. — bằng chứng: `base/install-replace-test.sh` toàn PASS, đối chứng `MODE=whole` FAIL (2026-12-11, image `out/` 2026-11-30, `logs/notes.2026.12.md`).
 - [x] 5. P50 sau khi cài: phân vùng dữ liệu vẫn có sector đầu `256110592`, `1697411072` sector, PARTUUID `2b8676b8-e54c-4f80-b7e0-22ce05909975`, UUID `ba1631bb-1e37-495a-ac93-a22499dff8f6`; `e2fsck -fn` trên nó cho cùng mã thoát và cùng loại lỗi như lượt chạy ngay trước khi cài; bảng phân vùng và ID của ổ SATA SSD và HDD không đổi. — bằng chứng: 2026-12-13 trên P50 sau khi cài: dòng `nvme0n1p4` của `sfdisk -d` giống hệt trước (`start=256110592, size=1697411072`, uuid `2B8676B8-E54C-4F80-B7E0-22CE05909975`); `lsblk` cho UUID ext4 `ba1631bb-1e37-495a-ac93-a22499dff8f6`; `e2fsck -fn` thoát 0 và `diff` với kết quả trước khi cài ra `SAME`; `sfdisk -d /dev/sda` so `sda-before.sfdisk` ra `SDA-SAME`; `blkid` của `sda1`, `sdb1`, `sdb2` so `blkid-before.txt` không khác (`SATA-SSD-AND-HDD-IDS-SAME`, 3 dòng mỗi bên). Giới hạn: SSD SATA không có bản chụp `sfdisk` từ trước, nên chỉ so được ID bằng `blkid`.
-- [ ] 6. P50 boot OchnaOS từ NVMe (`/` nằm trên `nvme0n1`) không cần chọn ở menu F12, thấy dữ liệu; tiêu chí 2, 3, 4, 5, 6, 8 của giai đoạn 7 kiểm lại và đạt (phần SSH, Tailscale, `sni-split-proxy` của tiêu chí 4 theo quyết định ở tiêu chí 2 và dòng Duyệt về SSH); tiêu chí 1 kiểm lại trừ vế "Ubuntu vẫn dùng được bản đó"; tiêu chí 7 (7 ngày dùng liền) đếm lại từ đầu trên bản NVMe; danh sách ở tiêu chí 3 đủ.
+- [x] 6. P50 boot OchnaOS từ NVMe (`/` nằm trên `nvme0n1`) không cần chọn ở menu F12, thấy dữ liệu; tiêu chí 2, 3, 4, 5, 6, 8 của giai đoạn 7 kiểm lại và đạt (phần SSH, Tailscale, `sni-split-proxy` của tiêu chí 4 theo quyết định ở tiêu chí 2 và dòng Duyệt về SSH); tiêu chí 1 kiểm lại trừ vế "Ubuntu vẫn dùng được bản đó"; tiêu chí 7 (7 ngày dùng liền) đếm lại từ đầu trên bản NVMe; danh sách ở tiêu chí 3 đủ. — bằng chứng: `/` is `/dev/nvme0n1p2` and `BootOrder` starts with `0019`; stage 7 criteria 1 to 6 and 8 checked again on the NVMe in runs 52 and 53 (2026-12-13, `HANDOFF.md` item 26); criterion 7: P50, NVMe install, checked 2026-12-25: one boot since 2026-12-13 20:04 (`journalctl --list-boots`, boot `92c36fc8`), no restart in more than 11 days, kernel log without panic, lockup or hung task; Claude Code sessions on host `ochna-p50` on every day from 2026-12-13 to 2026-12-25 (`0-gaos/logs/quota/ochna-p50/`); the owner on 2026-12-25: it runs smoothly, no freeze, never had to hold the power button; slow at times under heavy load, because the CPU overheats and lowers its clock (measured, gaos item 524). Carry-over list: nothing was reported missing in those days. Limit: the list was not walked through line by line a second time.
 - [x] 7. Bản OchnaOS trên ổ SATA vẫn boot được từ menu F12, đọc được root của bản NVMe ở chế độ chỉ đọc, và có hướng dẫn cứu hộ ngắn đã thử đúng theo từng dòng. — bằng chứng: 2026-12-13 trên P50: F12 chọn `ATA HDD3` (SAMSUNG MZNLN512HAJQ-000L7) vào OchnaOS ở SSD SATA, `efibootmgr` ghi `BootCurrent: 001C`, `findmnt /` là `/dev/sdb2`; root NVMe gắn `ro` ở `/mnt/nvme-root`, đọc được `etc/os-release` và nhật ký (`journalctl --directory=… --list-boots` thấy 3 lần boot), thử `touch` lên đó bị từ chối `Read-only file system`; `docs/rescue.md` chạy đủ năm bước (bước 3 sửa lại vì `p4` đã được `fstab` của hệ SATA gắn sẵn ở `/mnt/ubuntu-home`), `sudo umount /mnt/nvme-root` thoát 0.
 - [x] 8. Không còn mục trỏ tới Ubuntu: firmware không còn mục `Ubuntu` hay mục nào trỏ tới PARTUUID `42fb0255-a9bb-464c-95ef-9e6a966594a9`; menu `ochna-boot` trên cả hai bản OchnaOS không còn dòng Ubuntu. — bằng chứng: 2026-12-13 trên P50: `efibootmgr -v` có 27 mục và 0 mục khớp `ubuntu` hoặc `42fb0255` (mục `Boot0006 Ubuntu` đã xoá bằng `efibootmgr -b 0006 -B`, `BootOrder` bắt đầu `0019`); menu firmware F12 (ảnh) không có dòng Ubuntu; menu `ochna-boot` của bản SATA (ảnh, hệ vào qua `ATA HDD3`) chỉ có `OchnaOS 6.18.67-ochna (default)`, `Other kernels`, `UEFI firmware settings`, `Reboot`, `Power off`; menu `ochna-boot` của bản NVMe (ảnh, `BootCurrent: 0019`, root `nvme0n1p2`, một kernel) chỉ có `OchnaOS 6.18.67-ochna (default)`, `UEFI firmware settings`, `Reboot`, `Power off`.
 
 Ngoài phạm vi: di chuyển, co giãn hay format `p4`; format ổ HDD; dùng `/home` của Ubuntu làm thư mục nhà của OchnaOS; mã hoá đĩa; chỉnh giao diện desktop; tự động dọn dữ liệu (xoá gì là anh tự quyết và tự làm).
 
 Cổng riêng: xoá `p1` tới `p3` không lấy lại được, anh duyệt riêng ngay trước khi chạy, sau khi tiêu chí 1 tới 4 đạt.
+
+### Đối chiếu SPEC giai đoạn 8 (2026-12-25)
+
+- **Done when:** 1, 3, 4, 5, 6, 7 and 8 met, evidence at each line; 2 dropped by the owner on 2026-12-13.
+- **Plan:** the seven days were counted from the NVMe install, not from 2026-12-11 (owner, 2026-12-11).
+- **Decided on the way:** SSH stays off at boot and may be started by hand (owner, 2026-12-13); criterion 2 was dropped because the three Ubuntu partitions were already erased.
+- **Debt:** the encrypted copy on the external disk `GDATA` was not read a second time, because no machine sees the disk; the test that holds back a package failed 1 of 4 runs in the VM at the release step, cause unknown.
 
 ## OCHNA-A007: tên hệ OchnaOS
 
@@ -482,18 +493,52 @@ Cái gì: mỗi PR được kiểm lỗi cú pháp, bản vá vỡ và bảo m�
 Vì sao: làm lâu dài và theo dõi được.
 
 Done when:
-- [ ] 1. Cú pháp mọi script shell và Python; lỗi thì check `gate` đỏ (PR thử).
-- [ ] 2. Mọi bản vá `desktop/patches/` áp được lên commit đã ghim, gồm `libcosmic`; lỗi thì `gate` đỏ.
+- [x] 1. Cú pháp mọi script shell và Python; lỗi thì check `gate` đỏ (PR thử). — bằng chứng: PR 12 (one broken shell script, one broken Python script, 2026-12-25), run 51710569852: `checks` and `gate` failed, merge state `BLOCKED`; closed without a merge.
+- [x] 2. Mọi bản vá `desktop/patches/` áp được lên commit đã ghim, gồm `libcosmic`; lỗi thì `gate` đỏ. — bằng chứng: PR 13 (one `cosmic-applets` patch with a wrong context line, 2026-12-25), run 51710574656: `checks` and `gate` failed, merge state `BLOCKED`; closed without a merge. The unchanged patches pass in PR 11.
 - [x] 3. Thành phần có bản vá đổi được build; thành phần không đổi thì bỏ qua. — bằng chứng: PR 1 build `cosmic-greeter` đạt (run 49139645346, 11 phút); PR 2 và 3 job `build` bị bỏ qua.
 - [x] 4. `shellcheck` và `cargo audit` chạy và không chặn merge. — bằng chứng: PR 2 và 3 job `report` đỏ, `gate` xanh, merge được.
 - [x] 5. Quét bí mật của GitHub (secret scanning, push protection) bật. — bằng chứng: `gh api repos/ginotrinh/33-ochna-os` ghi cả hai `enabled`.
-- [ ] 6. `main` chỉ nhận thay đổi qua PR có `gate` đạt, kể cả của chủ repo; tác vụ kernel theo lịch ghi `status` lên nhánh `kernel-status`.
+- [x] 6. `main` chỉ nhận thay đổi qua PR có `gate` đạt, kể cả của chủ repo; tác vụ kernel theo lịch ghi `status` lên nhánh `kernel-status`. — bằng chứng: branch protection has `gate` required and `enforce_admins` true; scheduled run 50764937463 (2026-12-21) passed and the bot committed `1af2eb2` on `kernel-status` (`built=6.18.70`, `checked=2026-12-21`).
 
 Ngoài phạm vi: chạy máy ảo trong CI; tự cài lên P50.
 
 Duyệt: ba lớp và bắt buộc CI đạt mới merge, 2026-12-13.
 
 Duyệt: tiêu chí 6, trạng thái kernel sang nhánh riêng ("làm (a)"), 2026-12-14.
+
+### Đối chiếu SPEC OCHNA-A012 (2026-12-25)
+
+- Done when: 6 of 6 met, evidence beside each criterion.
+- Plan: two trial pull requests (12 and 13) instead of one, because `checks` stops at the first failing step.
+- Decisions on the way: none that change the SPEC.
+
+## OCHNA-A014: glass taskbar with three styles
+
+What: the COSMIC panel bars (the owner's single bottom bar, and the panel and dock of the image default) are drawn as Aero glass: a tinted translucent fill, a gloss band over the upper half and a light top rim, over the blur that the theme already enables. Three styles can be switched in Settings, Desktop, Appearance: Aero blue (default), Aero clear, white glass; a fourth entry keeps the upstream look. Mockup: `docs/mockups/taskbar.py`.
+
+Why: the owner asked for a taskbar like Windows 7 Aero and picked mockup B, keeping A and C as choices.
+
+Design:
+- The choice is one cosmic-config key, `io.ochna.Taskbar` v1 `style`: `aero-blue`, `aero-clear`, `white-glass`, `off`. A missing or unknown value means `aero-blue`. No field is added to the panel configuration.
+- Patches: `cosmic-panel` draws the style, `cosmic-settings` adds the selector.
+- Aero blue uses light text and icons in the applets.
+- The opacity setting of a panel scales the alpha of the style.
+
+Done when:
+- [ ] 1. Each style is drawn on the bar (VM screenshots, over the wallpaper and over a dark window).
+- [x] 2. Choosing a style in Appearance changes the bar without logging out. — bằng chứng: VM 2026-12-14, clicking "Aero blue" in Settings redrew the panel and the dock in the running session.
+- [ ] 3. Text and icons are readable in every style, and the glow of running apps is visible.
+- [x] 4. A bad value of `style` gives the default look and no crash. — bằng chứng: VM 2026-12-14, `style` set to `"broken"` drew Aero blue and `cosmic-panel` kept running.
+- [ ] 5. Blur is visible on the P50 and `anim-log-summary.py --check` on a P50 log passes.
+- [ ] 6. The P50 receives it through `ochna-update` and the owner accepts it.
+
+Out of scope: edge refraction, the round Start button of the mockup, the tray layout, window title bars.
+
+Duyệt: 2026-12-14, "B đi em, nhưng cho phép tùy chỉnh sang A và C ở menu appearance trong system settings để anh tùy chỉnh qua lại nhé. ngoài ra làm luôn đi, ko cần chờ đâu, vì anh đang dùng luôn rồi".
+
+Progress 2026-12-16: desktop CI run 38 built `b84a61b`; `cosmic-panel` 1.11.0+ochna38 and `cosmic-settings` 1.11.0+ochna38 are in `tmp/deb-49835818499`, and `docs/test-runs/run58-taskbar-trial.txt` points at them. Waiting for the review, then the P50 trial.
+
+Progress 2026-12-17: P50 run 58 passed the style and crash-fix trial. Owner installed ochna38 (`dpkg` 00:16) and switched Aero blue, Aero clear, White glass, and Aero blue with a maximized Chrome window; the bar and dock stayed every time, 3 `cosmic-panel` and 13 `cosmic-applet` processes, and the journal has no panel panic. Criteria stay open where the run gives no evidence for them.
 
 ## OCHNA-A015: macOS-like cursor
 
@@ -517,3 +562,4 @@ Out of scope: animated or per-app cursor themes.
 Duyệt: 2026-12-14, "giữ thứ tự em đề xuất, em làm nhé".
 
 Progress 2026-12-25: the selector of criterion 3 is not written yet; it changes the same Appearance page as OCHNA-A014, so it starts after pull request 8 is merged.
+

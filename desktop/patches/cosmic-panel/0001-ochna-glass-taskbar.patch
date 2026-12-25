@@ -1,0 +1,402 @@
+diff --git a/cosmic-panel-bin/src/config_watching.rs b/cosmic-panel-bin/src/config_watching.rs
+index 71bec40..41e6c9d 100644
+--- a/cosmic-panel-bin/src/config_watching.rs
++++ b/cosmic-panel-bin/src/config_watching.rs
+@@ -97,6 +97,38 @@ pub fn watch_cosmic_theme(
+     Ok(vec![theme_watcher_dark, theme_watcher_light, theme_watcher_mode])
+ }
+ 
++/// OCHNA-A014: read the taskbar style, then rebuild every bar when Settings changes it. The bars are rebuilt,
++/// not just redrawn, because the applets take their light or dark theme from the environment they start with.
++pub fn watch_taskbar_style(
++    handle: LoopHandle<GlobalState>,
++) -> Result<Option<RecommendedWatcher>, Box<dyn std::error::Error>> {
++    let Some(config) = crate::taskbar::config() else {
++        return Ok(None);
++    };
++    crate::taskbar::reload(&config);
++    let (tx, rx) = channel::sync_channel::<()>(4);
++    handle.insert_source(rx, |event, _, state| {
++        if let channel::Event::Msg(()) = event {
++            state.space.rebuild_all(
++                &state.client_state.compositor_state,
++                state.client_state.fractional_scaling_manager.as_ref(),
++                state.client_state.viewporter_state.as_ref(),
++                &mut state.client_state.layer_state,
++                &state.client_state.queue_handle,
++                state.client_state.overlap_notify.clone(),
++            );
++        }
++    })?;
++    let watcher = config
++        .watch(move |config, _keys| {
++            if crate::taskbar::reload(config) {
++                tx.send(()).expect("Failed to send taskbar style change");
++            }
++        })
++        .map_err(|e| anyhow!(format!("{:?}", e)))?;
++    Ok(Some(watcher))
++}
++
+ pub fn watch_config(
+     config: &CosmicPanelContainerConfig,
+     handle: LoopHandle<GlobalState>,
+diff --git a/cosmic-panel-bin/src/iced/elements/background.rs b/cosmic-panel-bin/src/iced/elements/background.rs
+index 683a900..2ef2ab2 100644
+--- a/cosmic-panel-bin/src/iced/elements/background.rs
++++ b/cosmic-panel-bin/src/iced/elements/background.rs
+@@ -49,6 +49,7 @@ pub fn background_element(
+             scale,
+             border,
+             border_width,
++            style: crate::taskbar::current(),
+         },
+         (logical_width, logical_height),
+         loop_handle,
+@@ -68,6 +69,8 @@ pub struct Background {
+     pub scale: f64,
+     pub border: PanelBorder,
+     pub border_width: f32,
++    // OCHNA-A014: glass style the element was built with
++    pub style: crate::taskbar::TaskbarStyle,
+ }
+ 
+ impl Program for Background {
+@@ -110,6 +113,13 @@ impl Program for Background {
+             Element::from(space::horizontal().width(Length::Fixed(width)))
+         };
+ 
++        // OCHNA-A014: Aero glass: tint gradient, gloss over the upper half, light rim on the top edge.
++        if let Some(glass) = self.style.glass()
++            && color[3] >= 0.01
++        {
++            return glass_view(&glass, color[3], width, height, radius_arr);
++        }
++
+         let mut bg = container(content)
+             .width(Length::Fixed(width))
+             .height(Length::Fixed(height))
+@@ -139,3 +149,74 @@ impl Program for Background {
+         Element::from(bg)
+     }
+ }
++
++/// OCHNA-A014: the glass fill. `alpha` is the bottom edge alpha after the panel's opacity setting; the
++/// other alphas of the style are scaled by the same factor.
++fn glass_view<'a>(
++    glass: &crate::taskbar::Glass,
++    alpha: f32,
++    width: f32,
++    height: f32,
++    radius: [f32; 4],
++) -> Element<'a, ()> {
++    use cosmic::iced::widget::column;
++    use cosmic::iced::{Background as Fill, Border, Gradient, Radians, gradient};
++
++    let factor = alpha / glass.bottom[3];
++    let [top_left, top_right, bottom_right, bottom_left] = radius;
++    let vertical = |from: Color, to: Color| {
++        Fill::Gradient(Gradient::Linear(
++            gradient::Linear::new(Radians(std::f32::consts::PI)).add_stop(0., from).add_stop(1., to),
++        ))
++    };
++    // OCHNA-A014: the scaled alphas come from Glass::tints, which keeps them at 1 or below.
++    let (top, bottom) = glass.tints(alpha);
++    let tint = |c: [f32; 4]| Color::from_rgba(c[0], c[1], c[2], c[3]);
++    let white = |a: f32| Color::from_rgba(1., 1., 1., a * factor.min(1.));
++    let strip = |h: f32, fill: Fill, r: [f32; 4]| {
++        container(space::horizontal().width(Length::Fixed(width)))
++            .width(Length::Fixed(width))
++            .height(Length::Fixed(h))
++            .class(theme::Container::custom(move |_| container::Style {
++                background: Some(fill),
++                border: Border { radius: r.into(), ..Default::default() },
++                ..Default::default()
++            }))
++    };
++
++    let gloss_height = (height * 0.46).floor();
++    // the rim stops where the rounded corner starts, or it sticks out past a pill-shaped dock
++    let inset = top_left.max(top_right).min(width / 2.).min(height / 2.);
++    let rim_fill = Fill::Color(white(0.85));
++    let rim = container(
++        container(space::horizontal().width(Length::Fixed(width - 2. * inset)))
++            .width(Length::Fixed(width - 2. * inset))
++            .height(Length::Fixed(1.))
++            .class(theme::Container::custom(move |_| container::Style {
++                background: Some(rim_fill),
++                ..Default::default()
++            })),
++    )
++    .padding([0., inset]);
++    let gloss = column![
++        rim,
++        strip(gloss_height, vertical(white(glass.gloss), white(0.06)), [top_left, top_right, 0., 0.]),
++    ];
++    let fill = vertical(tint(top), tint(bottom));
++    let fill_radius = [top_left, top_right, bottom_right, bottom_left];
++    container(gloss)
++        .width(Length::Fixed(width))
++        .height(Length::Fixed(height))
++        .class(theme::Container::custom(move |theme| {
++            let cosmic = theme.cosmic();
++            container::Style {
++                text_color: Some(cosmic.background(theme.transparent).on.into()),
++                icon_color: Some(cosmic.background(theme.transparent).on.into()),
++                background: Some(fill),
++                border: Border { radius: fill_radius.into(), ..Default::default() },
++                shadow: Shadow::default(),
++                snap: true,
++            }
++        }))
++        .into()
++}
+diff --git a/cosmic-panel-bin/src/main.rs b/cosmic-panel-bin/src/main.rs
+index 8b0923d..8639721 100644
+--- a/cosmic-panel-bin/src/main.rs
++++ b/cosmic-panel-bin/src/main.rs
+@@ -4,6 +4,7 @@ mod minimize;
+ mod notifications;
+ mod space;
+ mod space_container;
++mod taskbar;
+ mod workspaces_dbus;
+ mod xdg_shell_wrapper;
+ 
+@@ -16,7 +17,7 @@ use anyhow::Result;
+ use calloop::channel::Sender;
+ use cctk::wayland_client::protocol::wl_output::WlOutput;
+ use cctk::wayland_protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_handle_v1;
+-use config_watching::{watch_config, watch_cosmic_theme};
++use config_watching::{watch_config, watch_cosmic_theme, watch_taskbar_style};
+ use cosmic_panel_config::CosmicPanelConfig;
+ use launch_pad::{ProcessKey, ProcessManager};
+ use minimize::MinimizeApplet;
+@@ -125,6 +126,12 @@ fn main() -> Result<()> {
+         event_loop.handle(),
+     );
+ 
++    // OCHNA-A014: the style must be known before the first bar and its applets are created.
++    match watch_taskbar_style(event_loop.handle()) {
++        Ok(watcher) => mem::forget(watcher),
++        Err(e) => warn!("Failed to watch the taskbar style: {:?}", e),
++    };
++
+     let handle = event_loop.handle();
+     match watch_config(&space.config, handle) {
+         Ok(watchers) => {
+diff --git a/cosmic-panel-bin/src/space/layout.rs b/cosmic-panel-bin/src/space/layout.rs
+index 6affcc9..8ee5a80 100644
+--- a/cosmic-panel-bin/src/space/layout.rs
++++ b/cosmic-panel-bin/src/space/layout.rs
+@@ -846,6 +846,7 @@ impl PanelSpace {
+                     && self.bg_color() == p.color
+                     && p.scale == self.scale
+                     && p.border == border
++                    && p.style == crate::taskbar::current()
+             })
+         }) || self.animate_state.as_ref().is_some()
+             || self.transitioning
+diff --git a/cosmic-panel-bin/src/space/panel_space.rs b/cosmic-panel-bin/src/space/panel_space.rs
+index 17ea5fd..51c5c97 100644
+--- a/cosmic-panel-bin/src/space/panel_space.rs
++++ b/cosmic-panel-bin/src/space/panel_space.rs
+@@ -267,6 +267,19 @@ impl PanelColors {
+             alpha = 1.;
+         }
+ 
++        // OCHNA-A014: a glass style replaces the theme colour; the panel's opacity setting scales it.
++        if let Some(glass) = crate::taskbar::current().glass()
++            && !opaque
++        {
++            let [r, g, b, a] = glass.bottom;
++            let scale = if self.theme.cosmic().frosted_panel && self.blur_enabled {
++                alpha / self.theme.cosmic().alpha_map.blurred_alpha(self.theme.cosmic().frosted)
++            } else {
++                alpha
++            };
++            return [r, g, b, a * scale.clamp(0., 1.)];
++        }
++
+         self.color_override.unwrap_or_else(|| {
+             let c = self.theme.cosmic().bg_color();
+             [c.red, c.green, c.blue, alpha]
+diff --git a/cosmic-panel-bin/src/space/wrapper_space.rs b/cosmic-panel-bin/src/space/wrapper_space.rs
+index 6ffc4d2..d98fb4a 100644
+--- a/cosmic-panel-bin/src/space/wrapper_space.rs
++++ b/cosmic-panel-bin/src/space/wrapper_space.rs
+@@ -438,7 +438,13 @@ impl WrapperSpace for PanelSpace {
+                 self.output.as_ref().and_then(|o| o.2.name.clone()).unwrap_or_default();
+ 
+             let config_anchor = ron::ser::to_string(&self.config.anchor).unwrap_or_default();
+-            let config_bg = ron::ser::to_string(&self.config.background).unwrap_or_default();
++            // OCHNA-A014: applets on the dark blue glass use the dark theme for readable text and icons.
++            let applet_background = if crate::taskbar::current().wants_light_text() {
++                cosmic_panel_config::CosmicPanelBackground::Dark
++            } else {
++                self.config.background.clone()
++            };
++            let config_bg = ron::ser::to_string(&applet_background).unwrap_or_default();
+             let config_spacing = ron::ser::to_string(&self.config.spacing).unwrap_or_default();
+             let config_padding_overlap =
+                 ron::ser::to_string(&self.config.padding_overlap()).unwrap_or_default();
+diff --git a/cosmic-panel-bin/src/space_container/space_container.rs b/cosmic-panel-bin/src/space_container/space_container.rs
+index db2616f..76b36fa 100644
+--- a/cosmic-panel-bin/src/space_container/space_container.rs
++++ b/cosmic-panel-bin/src/space_container/space_container.rs
+@@ -237,6 +237,33 @@ impl SpaceContainer {
+         }
+     }
+ 
++    /// OCHNA-A014: drop every bar and create it again from the same entries, so applets restart with the
++    /// theme of the new taskbar style. The entries and their config watchers stay.
++    pub fn rebuild_all(
++        &mut self,
++        compositor_state: &sctk::compositor::CompositorState,
++        fractional_scale_manager: Option<&FractionalScalingManager>,
++        viewport: Option<&ViewporterState>,
++        layer_state: &mut LayerShell,
++        qh: &QueueHandle<GlobalState>,
++        overlap_notify: Option<OverlapNotifyV1>,
++    ) {
++        let entries = self.config.config_list.clone();
++        self.space_list.clear();
++        for entry in entries {
++            self.update_space(
++                entry,
++                compositor_state,
++                fractional_scale_manager,
++                viewport,
++                layer_state,
++                qh,
++                None,
++                overlap_notify.clone(),
++            );
++        }
++    }
++
+     /// apply a removed entry to the space list
+     pub fn remove_space(&mut self, name: String) {
+         self.space_list.retain(|s| s.config.name != name);
+diff --git a/cosmic-panel-bin/src/taskbar.rs b/cosmic-panel-bin/src/taskbar.rs
+new file mode 100644
+index 0000000..42bc610
+--- /dev/null
++++ b/cosmic-panel-bin/src/taskbar.rs
+@@ -0,0 +1,116 @@
++// OCHNA-A014: glass taskbar styles, chosen in COSMIC Settings and kept in the cosmic-config namespace
++// io.ochna.Taskbar (key `style`). A separate namespace, so CosmicPanelConfig, which Settings vendors at
++// another commit, does not change.
++
++use std::sync::atomic::{AtomicU8, Ordering};
++
++use cosmic::cosmic_config::{Config, ConfigGet};
++
++pub const CONFIG_ID: &str = "io.ochna.Taskbar";
++pub const CONFIG_VERSION: u64 = 1;
++pub const STYLE_KEY: &str = "style";
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
++pub enum TaskbarStyle {
++    #[default]
++    AeroBlue,
++    AeroClear,
++    WhiteGlass,
++    Off,
++}
++
++/// Fill of one style: tint at the top and bottom edge (rgba) and the strength of the gloss band.
++pub struct Glass {
++    pub top: [f32; 4],
++    pub bottom: [f32; 4],
++    pub gloss: f32,
++}
++
++impl Glass {
++    /// Top and bottom tint when the bottom edge has `alpha`; the top edge is scaled by the same factor.
++    // OCHNA-A014: cap the scaled alphas at 1.
++    // BUG: under a maximized window the bar turns opaque (alpha 1), and aero clear (0.42 / 0.34) and white glass
++    // (0.38 / 0.22) then asked for a top alpha above 1; tiny-skia rejects that colour and the panel panicked.
++    // FIX: clamp both stops.
++    // WHY: the styles keep their look at every other opacity, and aero blue (top below bottom) is unchanged.
++    pub fn tints(&self, alpha: f32) -> ([f32; 4], [f32; 4]) {
++        let factor = alpha / self.bottom[3];
++        let at = |c: [f32; 4]| [c[0], c[1], c[2], (c[3] * factor).clamp(0., 1.)];
++        (at(self.top), at(self.bottom))
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::TaskbarStyle;
++
++    #[test]
++    fn every_tint_alpha_stays_a_valid_colour_at_any_opacity() {
++        for style in [TaskbarStyle::AeroBlue, TaskbarStyle::AeroClear, TaskbarStyle::WhiteGlass] {
++            let glass = style.glass().unwrap();
++            for step in 1..=100 {
++                let (top, bottom) = glass.tints(step as f32 / 100.);
++                assert!(top[3] <= 1. && bottom[3] <= 1., "{style:?} at {step}%: {} {}", top[3], bottom[3]);
++            }
++        }
++    }
++}
++
++impl TaskbarStyle {
++    /// A missing or unknown value gives the default style, never an error.
++    pub fn from_value(value: Option<&str>) -> Self {
++        match value {
++            Some("aero-clear") => Self::AeroClear,
++            Some("white-glass") => Self::WhiteGlass,
++            Some("off") => Self::Off,
++            _ => Self::AeroBlue,
++        }
++    }
++
++    pub fn glass(self) -> Option<Glass> {
++        let rgba = |r: u8, g: u8, b: u8, a: f32| {
++            [f32::from(r) / 255., f32::from(g) / 255., f32::from(b) / 255., a]
++        };
++        match self {
++            Self::AeroBlue => Some(Glass { top: rgba(62, 103, 150, 0.62), bottom: rgba(18, 44, 78, 0.72), gloss: 0.34 }),
++            Self::AeroClear => Some(Glass { top: rgba(190, 220, 250, 0.42), bottom: rgba(120, 170, 225, 0.34), gloss: 0.55 }),
++            Self::WhiteGlass => Some(Glass { top: rgba(255, 255, 255, 0.38), bottom: rgba(255, 255, 255, 0.22), gloss: 0.30 }),
++            Self::Off => None,
++        }
++    }
++
++    /// Aero blue is dark, so the applets on it must use light text and icons.
++    pub fn wants_light_text(self) -> bool {
++        self == Self::AeroBlue
++    }
++}
++
++static CURRENT: AtomicU8 = AtomicU8::new(0);
++
++pub fn current() -> TaskbarStyle {
++    match CURRENT.load(Ordering::Relaxed) {
++        1 => TaskbarStyle::AeroClear,
++        2 => TaskbarStyle::WhiteGlass,
++        3 => TaskbarStyle::Off,
++        _ => TaskbarStyle::AeroBlue,
++    }
++}
++
++pub fn config() -> Option<Config> {
++    Config::new(CONFIG_ID, CONFIG_VERSION)
++        .map_err(|err| tracing::error!("taskbar: cannot open {CONFIG_ID}: {err:?}"))
++        .ok()
++}
++
++/// Read the stored style. Returns true when it differs from the one in use.
++pub fn reload(config: &Config) -> bool {
++    let value = config.get::<String>(STYLE_KEY).ok();
++    let style = TaskbarStyle::from_value(value.as_deref());
++    let code = match style {
++        TaskbarStyle::AeroBlue => 0,
++        TaskbarStyle::AeroClear => 1,
++        TaskbarStyle::WhiteGlass => 2,
++        TaskbarStyle::Off => 3,
++    };
++    CURRENT.swap(code, Ordering::Relaxed) != code
++}
