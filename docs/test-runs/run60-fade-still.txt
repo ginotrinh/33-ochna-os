@@ -1,4 +1,4 @@
-Run 60: trial of the desktop fade-in over a still image on the P50 (OCHNA-A016), cosmic-comp 0.1+ochna35.3.
+Run 60: trial of the desktop fade-in over a still image on the P50 (OCHNA-A016), cosmic-comp 0.1+ochna35.4.
 
 The package was built in a VM with cargo build --release (the release profile, LTO as released) and repackaged
 from the released +ochna35; it is not a CI build. The timing is unchanged: login_hold_ms 500 and
@@ -9,9 +9,9 @@ Before you start: switch the input method to English. Save your work, step 3 log
 
 1. Install:
 
-sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/deb-a016/cosmic-comp_0.1+ochna35.3_amd64.deb
+sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/deb-a016/cosmic-comp_0.1+ochna35.4_amd64.deb
 
-2. Check the version, it must say 0.1+ochna35.3:
+2. Check the version, it must say 0.1+ochna35.4:
 
 dpkg-query -W -f='${Version}\n' cosmic-comp
 
@@ -23,5 +23,12 @@ dpkg-query -W -f='${Version}\n' cosmic-comp
 4. To go back to the old version at any time, then log out and in:
 
 sudo dpkg -i /var/cache/apt/archives/cosmic-comp_0.1+ochna35_amd64.deb
+
+5. If the screen stays black for more than 10 seconds after the login: press Ctrl+Alt+F3, log in as text, run the
+   command of step 4, then:
+
+sudo systemctl restart cosmic-greeter
+
+6. After a good login, tell the gaos session "run 60 xong". It reads ~/ochna-comp.log for criterion 7.
 
 Report: whether the fade-in is smooth, whether the black time feels right, and anything that looks wrong.

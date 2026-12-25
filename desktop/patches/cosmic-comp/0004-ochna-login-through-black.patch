@@ -1,8 +1,8 @@
 diff --git a/src/backend/kms/surface/mod.rs b/src/backend/kms/surface/mod.rs
-index 4ae27b7..4efff0e 100644
+index 4ae27b7..fda9d01 100644
 --- a/src/backend/kms/surface/mod.rs
 +++ b/src/backend/kms/surface/mod.rs
-@@ -1067,20 +1067,30 @@ impl SurfaceThreadState {
+@@ -1067,21 +1067,42 @@ impl SurfaceThreadState {
              vrr = has_active_fullscreen;
          }
  
@@ -27,7 +27,7 @@ index 4ae27b7..4efff0e 100644
 +        if !opening_snapshot {
 +            crate::backend::render::clear_open_snapshot(&self.output);
 +        }
-+        let elements = if closing_snapshot || opening_snapshot {
++        let still = (closing_snapshot || opening_snapshot).then(|| {
 +            crate::backend::render::still_snapshot_elements(
                  Some(&render_node),
                  &mut renderer,
@@ -36,8 +36,20 @@ index 4ae27b7..4efff0e 100644
                  &self.output,
 +                opening_snapshot,
              )
++        });
++        // OCHNA-A016: a failed picture of the fade-in falls back to the live scene in the same frame.
++        let still = match still {
++            Some(Err(err)) if opening_snapshot => {
++                crate::backend::render::ochna::open_snapshot_failed(&err);
++                None
++            }
++            still => still,
++        };
++        let elements = if let Some(still) = still {
++            still
          } else {
              output_elements(
+                 Some(&render_node),
 diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
 index 2383ad8..e5907b6 100644
 --- a/src/backend/render/mod.rs
@@ -184,7 +196,7 @@ index 2383ad8..e5907b6 100644
  pub fn render_output<'d, R>(
      gpu: Option<&DrmNode>,
 diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
-index 610caea..22cee3d 100644
+index 610caea..659b799 100644
 --- a/src/backend/render/ochna.rs
 +++ b/src/backend/render/ochna.rs
 @@ -44,7 +44,7 @@ use smithay::{
@@ -334,17 +346,28 @@ index 610caea..22cee3d 100644
      if progress >= 1.0 {
          effect_done("open");
          return None;
-@@ -247,11 +327,23 @@ pub fn close_from_snapshot() -> bool {
+@@ -247,11 +327,34 @@ pub fn close_from_snapshot() -> bool {
      CLOSING.get().is_some()
  }
  
 -/// Mark the start and end of the snapshot render (close_from_snapshot), and log how long it took.
 -pub fn snapshotting(on: bool, took: Option<Duration>) {
++/// OCHNA-A016: set when the still picture of the desktop fade-in could not be rendered (open_snapshot_failed).
++static OPEN_SNAPSHOT_FAILED: AtomicBool = AtomicBool::new(false);
++
++/// OCHNA-A016: the still picture of the desktop fade-in failed: draw the live scene under the fade from now on.
++/// Retrying every frame would keep the screen black for good, because the fade only starts with a drawn overlay.
++pub fn open_snapshot_failed(err: &dyn std::fmt::Debug) {
++    OPEN_SNAPSHOT_FAILED.store(true, Ordering::Relaxed);
++    tracing::warn!(?err, "OCHNA-A016: no still picture for the desktop fade-in, fading over the live scene");
++    dlog(&format!("open: still picture failed, live scene instead: {err:?}"));
++}
++
 +/// OCHNA-A016: whether the desktop fade-in from black in the user's compositor should run over a still picture of
 +/// the first desktop frame, like the fade to black (close_from_snapshot). It covers the black hold too, so no
 +/// slow frame lands in the fade; the greeter's fade-in keeps drawing its scene each frame.
 +pub fn open_from_snapshot() -> bool {
-+    if is_greeter_compositor() || !FROM_BLACK.load(Ordering::Relaxed) {
++    if is_greeter_compositor() || !FROM_BLACK.load(Ordering::Relaxed) || OPEN_SNAPSHOT_FAILED.load(Ordering::Relaxed) {
 +        return false;
 +    }
 +    OPENING.get().is_none_or(|anim| anim.lock().unwrap().progress < 1.0)
@@ -361,7 +384,7 @@ index 610caea..22cee3d 100644
      }
  }
  
-@@ -309,7 +401,7 @@ const DEFAULT_FADE_IN: Duration = Duration::from_millis(500);
+@@ -309,7 +412,7 @@ const DEFAULT_FADE_IN: Duration = Duration::from_millis(500);
  /// Greeter fade-out after a successful login, over the wallpaper (criterion 7).
  const DEFAULT_FADE_OUT: Duration = Duration::from_millis(450);
  /// Panel and dock slide-in at the start of the user's session (criterion 8).
@@ -370,7 +393,7 @@ index 610caea..22cee3d 100644
  /// Wait between the bars being drawn and their slide (slide_wait_ms); measured on the P50 in run 23.
  const DEFAULT_SLIDE_WAIT: Duration = Duration::from_millis(1000);
  /// Panel and dock surfaces first shown later than this after the compositor started are not animated.
-@@ -317,12 +409,19 @@ const SLIDE_WINDOW: Duration = Duration::from_secs(30);
+@@ -317,12 +420,19 @@ const SLIDE_WINDOW: Duration = Duration::from_secs(30);
  /// Largest slide distance in logical pixels, in case a container surface is much taller than its bar.
  const SLIDE_MAX: i32 = 120;
  /// Smallest slide distance in logical pixels: about the height of the top bar and of the dock.
@@ -394,7 +417,7 @@ index 610caea..22cee3d 100644
  /// Marks a Panel or Dock surface whose sizes were logged.
  struct SlideLogged;
  /// When a Panel or Dock surface's content was first ready (slide_wait_ms).
-@@ -347,7 +446,9 @@ struct Tunables {
+@@ -347,7 +457,9 @@ struct Tunables {
      blur_during_fade: bool,
      /// Constant of ease_out_back for slide_overshoot_pct (back_constant).
      slide_back: f32,
@@ -405,7 +428,7 @@ index 610caea..22cee3d 100644
  }
  
  impl Tunables {
-@@ -379,7 +480,9 @@ fn tun() -> &'static Tunables {
+@@ -379,7 +491,9 @@ fn tun() -> &'static Tunables {
              slide_wait: DEFAULT_SLIDE_WAIT,
              blur_during_fade: false,
              slide_back: back_constant(DEFAULT_SLIDE_OVERSHOOT_PCT),
@@ -416,7 +439,7 @@ index 610caea..22cee3d 100644
          };
          let text = std::fs::read_to_string(TUNABLES_FILE).unwrap_or_default();
          for line in text.lines() {
-@@ -404,18 +507,16 @@ fn tun() -> &'static Tunables {
+@@ -404,18 +518,16 @@ fn tun() -> &'static Tunables {
                          t.slide_back = back_constant(v.clamp(0.0, 30.0));
                      }
                  }
@@ -440,7 +463,7 @@ index 610caea..22cee3d 100644
          ));
          t
      })
-@@ -449,6 +550,8 @@ impl Anim {
+@@ -449,6 +561,8 @@ impl Anim {
  
  struct FadeIn(Mutex<Anim>);
  struct FadeOut(Mutex<Anim>);
@@ -449,7 +472,7 @@ index 610caea..22cee3d 100644
  struct Slide(Mutex<Anim>);
  
  /// Advance `anim` by the time since its previous frame, capped at MAX_STEP when `capped`, and return the new
-@@ -471,13 +574,8 @@ fn ease_in_out(t: f32) -> f32 {
+@@ -471,13 +585,8 @@ fn ease_in_out(t: f32) -> f32 {
      t * t * (3.0 - 2.0 * t)
  }
  
@@ -464,7 +487,7 @@ index 610caea..22cee3d 100644
  fn ease_out_back(t: f32, c: f32) -> f32 {
      let u = t - 1.0;
      1.0 + (c + 1.0) * u.powi(3) + c * u.powi(2)
-@@ -507,28 +605,27 @@ fn back_constant(pct: f32) -> f32 {
+@@ -507,28 +616,27 @@ fn back_constant(pct: f32) -> f32 {
      (lo + hi) / 2.0
  }
  
@@ -501,7 +524,7 @@ index 610caea..22cee3d 100644
      }
      // Wait slide_wait (default DEFAULT_SLIDE_WAIT) after the content is ready before sliding.
      // BUG: P50 run 22 started the slide as soon as the bars were drawn: on time in 8 of 17 vblanks, frames of 10 to
-@@ -543,7 +640,7 @@ pub fn layer_motion(layer: &LayerSurface) -> (f32, i32, f32) {
+@@ -543,7 +651,7 @@ pub fn layer_motion(layer: &LayerSurface) -> (f32, i32, f32) {
          });
          if waited.is_some_and(|w| w < tun().slide_wait) {
              *ACTIVE_UNTIL.lock().unwrap() = Some(Instant::now() + Duration::from_millis(100));
@@ -510,7 +533,7 @@ index 610caea..22cee3d 100644
          }
      }
      // Count the container's commits while it slides: applets still drawing are a cost of these frames.
-@@ -554,7 +651,7 @@ pub fn layer_motion(layer: &LayerSurface) -> (f32, i32, f32) {
+@@ -554,7 +662,7 @@ pub fn layer_motion(layer: &LayerSurface) -> (f32, i32, f32) {
              .insert_if_missing_threadsafe(|| Slide(Anim::new(if late { 1.0 } else { 0.0 })));
          states.data_map.get::<Slide>().map(|s| advance(&s.0, tun().slide, true))
      });
@@ -519,7 +542,7 @@ index 610caea..22cee3d 100644
      let finished = with_states(layer.wl_surface(), |states| {
          states.data_map.insert_if_missing_threadsafe(|| SlideCommits(Mutex::new((commit, 0, false))));
          let counts = states.data_map.get::<SlideCommits>()?;
-@@ -574,36 +671,37 @@ pub fn layer_motion(layer: &LayerSurface) -> (f32, i32, f32) {
+@@ -574,36 +682,37 @@ pub fn layer_motion(layer: &LayerSurface) -> (f32, i32, f32) {
          effect_done(&format!("slide {namespace}"));
      }
      if progress >= 1.0 {
@@ -580,7 +603,7 @@ index 610caea..22cee3d 100644
  }
  
  /// Greeter commits seen so far, to start the fade-in only once the greeter has drawn its content.
-@@ -687,12 +785,37 @@ fn content_ready(layer: &LayerSurface, label: &str, min_commits: u32) -> bool {
+@@ -687,12 +796,37 @@ fn content_ready(layer: &LayerSurface, label: &str, min_commits: u32) -> bool {
      ready
  }
  
@@ -621,7 +644,7 @@ index 610caea..22cee3d 100644
      }
      let (fade_in, fade_out) = with_states(layer.wl_surface(), |states| {
          states.data_map.insert_if_missing_threadsafe(|| FadeIn(Anim::new(0.0)));
-@@ -713,19 +836,19 @@ fn greeter_motion(layer: &LayerSurface) -> (f32, f32) {
+@@ -713,19 +847,19 @@ fn greeter_motion(layer: &LayerSurface) -> (f32, f32) {
          dlog_frame("greeter out", out, "");
          // Slow at both ends. P50 run 14 used ease_out over 350 ms: most of the change fell in the first 150 ms
          // and the fade read as a cut on the clip.
@@ -646,7 +669,7 @@ index 610caea..22cee3d 100644
  }
  
  /// Set once the greeter is fully shown; ends the boot phase below and switches the greeter compositor's
-@@ -750,7 +873,9 @@ pub fn fade_going() -> bool {
+@@ -750,7 +884,9 @@ pub fn fade_going() -> bool {
          && !GREETER_SHOWN.load(Ordering::Relaxed)
          && STARTED.get_or_init(Instant::now).elapsed() < BOOT_PHASE_MAX;
      let closing = CLOSING.get().is_some_and(|t| t.elapsed() < tun().close_stop());
@@ -657,7 +680,7 @@ index 610caea..22cee3d 100644
  }
  
  /// Name of the animation that logged a step most recently, to tag render times with.
-@@ -1087,6 +1212,13 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
+@@ -1087,6 +1223,13 @@ pub fn keep_scanout_on_exit<D: smithay::reexports::drm::control::Device + std::o
      if !is_greeter_compositor() {
          return 0;
      }
