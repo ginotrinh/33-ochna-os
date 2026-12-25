@@ -665,7 +665,7 @@ Why: the owner chose the iPhone rim for buttons, dock, frames and folders on 202
 Done when:
 - [x] 1. The close, minimize and maximize buttons and the filled buttons have the rim in the light theme (VM screenshots). — bằng chứng: VM 2026-12-25, desktop run 48 (id 51767491359), Files, Terminal and Settings (`tmp/a018/shots/term.png`); the "Save" button of the new folder dialog with the package of run 46, same patch for solid buttons (`noise.png`).
 - [x] 2. The tiles of running apps have the rim in every glass taskbar style (VM screenshots). — bằng chứng: VM 2026-12-25, desktop run 48 (id 51767491359), `tmp/a018/shots/bar-{aero-blue,aero-clear,white-glass}.png`.
-- [ ] 3. The folder icons have the rim at the sizes used in Files and in the dock, and stay sharp (VM screenshots). Rendered in a browser at 150, 64 and 32 px (`tmp/a018/icons.png`), in Files (list view, about 44 px) the folders have the rim and are sharp (`tmp/a018/shots/folders.png`). Not looked at: a folder in the dock.
+- [x] 3. The folder icons have the rim at the sizes used in Files and in the dock, and stay sharp (VM screenshots). Rendered in a browser at 150, 64 and 32 px (`tmp/a018/icons.png`), in Files (list view, about 44 px) the folders have the rim and are sharp (`tmp/a018/shots/folders.png`). In the dock a test entry with the icon `folder` has the rim and is sharp (`dock-folder-x3.png`); Files itself has its own icon there. — bằng chứng: VM 2026-12-25, desktop run 48.
 - [x] 4. Dark mode and high contrast keep the upstream look, and button text keeps at least 4.5:1 (measured). — bằng chứng: VM 2026-12-25, desktop run 48 (id 51767491359), dark mode in `tmp/a018/shots/dark.png`: no rim on the window buttons, upstream frame; the taskbar tiles keep the rim on the blue bar in both modes. "Save" text 6.2:1. High contrast (`is_high_contrast` set to `true` in the light theme, palette unchanged): no rim on the window buttons and the window (`hc-window2.png`).
 - [ ] 5. The P50 receives it through `ochna-update` and the owner accepts it.
 
@@ -690,10 +690,10 @@ Why: `cosmic-comp` animates minimizing and workspace switching, but a window app
 
 Done when:
 - [ ] 1. Opening takes at most 280 ms, closing 200 ms, minimizing and restoring 300 ms, a workspace switch 460 ms (compositor log).
-- [ ] 2. A window that opens takes keyboard input at once; the effect never delays typing (VM). By design: the window is in the layout and has the focus from the start, only its picture is late; typing during the effect is not measured.
+- [x] 2. A window that opens takes keyboard input at once; the effect never delays typing (VM). By design: the window is in the layout and has the focus from the start, only its picture is late. — bằng chứng: VM 2026-12-25, `tmp/a018/typing.py 5`, cosmic-term, a key about every 40 ms: the keyboard focus comes 5.5 to 9.6 ms after the first picture with the effect and 5.4 to 6.3 ms without it, the first key 9.6 to 28.9 ms and 11.8 to 30.4 ms.
 - [x] 3. A closed window fades out although its app is gone, also when the app crashes, and leaves nothing on the screen (VM). — bằng chứng: VM 2026-12-25, test build of the same code ten times slower, closed with the button (`tmp/a018/cc.png`) and with SIGKILL at the real speed (`kill2.png`).
 - [ ] 4. No effect for menus, notifications and the login; full screen and the lock screen work as before (VM).
-- [x] 5. One setting turns the new effects off, without a restart. — bằng chứng: VM 2026-12-25, `false` in `~/.config/cosmic/io.ochna.Motion/v1/windows`: the window appears in one frame (`tmp/a018/motion-vm.sh off`).
+- [x] 5. One setting turns the new effects off, without a restart. — bằng chứng: VM 2026-12-25, `false` in `~/.config/cosmic/io.ochna.Motion/v1/windows`: the window appears in one frame (`tmp/a018/motion-vm.sh off`). The switch "Animate windows when they open and close" in Settings, Window management, writes that file (package of desktop run 49, id 51780232547, clicked off and on in the VM).
 - [ ] 6. At least 85% of frames on the next vblank and no gap over 2 vblanks on the P50 at 4K (`anim-log-summary.py --check`).
 - [ ] 7. The P50 receives it through `ochna-update` and the owner accepts it.
 
@@ -705,4 +705,4 @@ Progress 2026-12-25:
 - VM, test build with the effects ten times slower, frames recorded: a new window grows from 92% to its size without a jump; closing with the button and killing the app with SIGKILL both shrink and fade the last picture and leave nothing behind; the same for xterm with its server-side header; the text `false` in `~/.config/cosmic/io.ochna.Motion/v1/windows` turns the effects off at once.
 - The effects belong to floating windows. Tiled windows keep the upstream motion, a stack of windows closes at once.
 - While a window closes its glass is not blurred, and the title and buttons of a server-side header are not drawn.
-- The VM draws with the CPU, about ten frames per second, so criterion 6 needs the P50. The switch has no button in Settings yet.
+- The VM draws with the CPU, about ten frames per second, so criterion 6 needs the P50.
