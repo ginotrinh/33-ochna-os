@@ -635,7 +635,7 @@ Why: on Aero blue the menus open as black boxes with a cyan accent, the unthemed
 Done when:
 - [x] 1. With Aero blue, the sound, power and network menus open in the chosen look, no black box (VM screenshots). — bằng chứng: VM 2026-12-25, trial build, screenshots `tmp/a017/shots/v1-{sound,power,network}.png`; the bar keeps its light text.
 - [ ] 2. The menus of a COSMIC app and a notification use the same look (VM screenshots).
-- [x] 3. Text in menus and notifications has a contrast of at least 4.5:1 over the wallpaper and over a black window (measured). — bằng chứng: VM 2026-12-25, `tmp/a017/contrast.py`: lowest 15.5:1 over the wallpaper, 9.3:1 over a black window (sound menu title).
+- [ ] 3. Text in menus and notifications has a contrast of at least 4.5:1 over the wallpaper and over a black window (measured). — bằng chứng: VM 2026-12-25, `tmp/a017/contrast.py`: first trial fill 9.3:1 over a black window; the clearer fill still has to be measured.
 - [x] 4. Every window has the chosen frame, COSMIC, GTK and XWayland apps alike; a maximized window has none (VM screenshots). — bằng chứng: VM 2026-12-25, cosmic-files, zenity and xterm have the rim, maximized cosmic-files has none (`tmp/a017/win1.png`, `apps-max.png`).
 - [ ] 5. Opening a menu and dragging a window stay smooth on the P50 (`anim-log-summary.py --check` and the owner).
 - [ ] 6. The P50 receives it through `ochna-update` and the owner accepts it.
@@ -647,6 +647,6 @@ Duyệt: OCHNA-A017, look B (light glass with the iPhone rim), 2026-12-25, owner
 Progress 2026-12-25:
 - The rim is drawn by `cosmic-comp` (patch 0006), the glass fill by `libcosmic` (patch 0002). `cosmic-panel` tells its applets with `OCHNA_POPUP_THEME` that only the bar needs light text (patch 0003).
 - The 3 px accent frame around the active window is off by default in the light theme (`active_hint` 0): it covered the rim. Focus shows in the coloured window buttons and the stronger shadow.
-- The fill is less transparent than the mockup, 0.86 to 0.68 instead of 0.66 to 0.52.
+- The fill is 0.80 at the top, 0.61 at 42% and 0.54 at the bottom, close to the mockup with its gloss. Owner, 2026-12-25, asked to choose between the first trial (0.86 to 0.68) and a clearer glass: "2 đi em".
 - Ways back, checked in the VM: dark mode keeps the upstream menus and frame; the taskbar styles white glass and off show the same light menus; no panel, applet or compositor crash while switching.
 - Criterion 2 is half done: notifications are checked, the menus of a COSMIC app need the packages of the full `desktop` run (id 51752782583).

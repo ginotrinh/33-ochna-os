@@ -98,7 +98,7 @@ index 555ec83..2bf9090 100644
                              radius: corners.radius_m.into(),
                              width: 1.0,
 diff --git a/src/theme/mod.rs b/src/theme/mod.rs
-index 65ea931..acb3022 100644
+index 65ea931..ea04c9e 100644
 --- a/src/theme/mod.rs
 +++ b/src/theme/mod.rs
 @@ -115,6 +115,23 @@ pub fn system_light() -> Theme {
@@ -107,7 +107,7 @@ index 65ea931..acb3022 100644
  
 +/// OCHNA-A017: the light glass of menus and notifications, bright at the top like Aero gloss. None for a theme that is
 +/// dark or not frosted, which keeps its flat colour.
-+/// The alphas keep text at 4.5:1 or more over a black window; the mockup's 0.52 at the bottom does not.
++/// The owner chose the clearer glass; a lower alpha at the bottom drops text below 4.5:1 over a black window.
 +pub fn glass(theme: &Theme) -> Option<iced_core::Background> {
 +    if !theme.transparent || theme.cosmic().is_dark || theme.cosmic().is_high_contrast {
 +        return None;
@@ -115,9 +115,9 @@ index 65ea931..acb3022 100644
 +    let white = |alpha| iced_core::Color::from_rgba(1.0, 1.0, 1.0, alpha);
 +    Some(iced_core::Background::Gradient(
 +        iced_core::gradient::Linear::new(iced_core::Radians(std::f32::consts::PI))
-+            .add_stop(0.0, white(0.86))
-+            .add_stop(0.42, white(0.72))
-+            .add_stop(1.0, iced_core::Color::from_rgba(0.886, 0.941, 0.992, 0.68))
++            .add_stop(0.0, white(0.80))
++            .add_stop(0.42, white(0.61))
++            .add_stop(1.0, iced_core::Color::from_rgba(0.886, 0.941, 0.992, 0.54))
 +            .into(),
 +    ))
 +}
