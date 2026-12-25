@@ -1,0 +1,48 @@
+RUN 61: the new desktop on the P50
+==================================
+33 packages of desktop run 50. Replaces run 60.
+Install and undo were both tested in the VM.
+
+Before you start:
+- save your work, step 2 logs you out and
+  ends the Claude session
+- keep the input method on English
+
+STEP 1 (install, about 1 minute)
+--------------------------------
+sudo bash ~/Desktop/projects/33-ochna-os/tmp/run61/install.sh
+
+Wanted: RUN 61: installed. cosmic-comp 0.1+ochna50
+Anything else: do not log out, tell Claude.
+
+STEP 2 (log out, log in)
+------------------------
+Wanted: the login screen darkens, black for a
+moment, the desktop fades up, no bright flash.
+The mouse pointer now looks like macOS.
+
+STEP 3 (look, 2 minutes)
+------------------------
+- open and close Files and Terminal a few times:
+  smooth?
+- open the sound and network menus: easy to read?
+- look at the rim of buttons and windows
+Effects off: Settings, Desktop, Window management,
+"Animate windows when they open and close"
+
+STEP 4 (sleep once)
+-------------------
+Power menu, Suspend. Wait 10 seconds, wake it.
+Wanted: the picture comes back.
+
+STEP 5 (tell Claude)
+--------------------
+"run 61 xong", and what did not look right.
+
+IF SOMETHING IS WRONG
+---------------------
+Black for more than 10 seconds: press
+Ctrl+Alt+F3, log in as text, then:
+
+sudo bash ~/Desktop/projects/33-ochna-os/tmp/run61/undo.sh
+sudo systemctl restart cosmic-greeter

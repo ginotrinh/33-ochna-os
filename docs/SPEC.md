@@ -482,7 +482,7 @@ Done when:
 - [x] 4. Each bar appears gently from the edge it is anchored to: a bottom bar rises, a top bar comes down, a side bar only fades; 12 px over 600 ms, no bounce. — bằng chứng: VM 2026-12-15 with `cosmic-comp` 0.1+ochna35.2 (release profile). One bar at the bottom: `slide Panel p=0.000 y=12`, 62 steps to y=0, never above its place, and the bottom strip darkens over about 0.45 s; 35.1 on the same layout fails the same check (`y=-40`). Default two bars: Panel `y=-12` to 0, Dock `y=12` to 0. Unit test `a_bar_comes_from_the_edge_it_is_anchored_to` passed; a side bar has this unit test only.
 - [ ] 5. With `login_through_black = off` the login box fades over the wallpaper and no black frame appears.
 - [ ] 6. The screen never stays black: the desktop is fully visible at most hold + 2 x fade after the first frame even with slow frames, and the login overlay is dropped if its compositor is still running 5 s later. A configuration file with wrong values still logs in.
-- [ ] 7. Stage 6 round 3 criterion 9 (at least 85% of frames on the next vblank, no gap over 2 vblanks) holds for both new effects on the P50.
+- [x] 7. Stage 6 round 3 criterion 9 (at least 85% of frames on the next vblank, no gap over 2 vblanks) holds for both new effects on the P50. — bằng chứng: P50 run 63 (2026-12-25, desktop run 53, `tmp/a018/p50-run63.log`): desktop fade-in 29 of 29 flips on time, bar slide 34 of 35, `anim-log-summary.py --check` PASS; the darkening of the login screen had 24 of 25 in run 59.
   - Owner decision 2026-12-17: fade the desktop in over a still image, as the darkening at log out does, keeping the timing ("criterion 7: làm 2"); the longer wait was not chosen.
 - [x] 8. The P50 trial has an automatic rollback of `cosmic-comp`, shown to fire in a VM with a build that stays black. — bằng chứng: VM 2026-12-16, trial of `cosmic-comp` 0.1+ochna35.2 with `WAIT=60`; the session binary was replaced by a stub that starts the greeter and then sleeps, so after login the screen capture stayed black from 0.94 s to the end of 6 s (`tmp/dock/a016/guardblack2/brightness.tsv`). The guard log has `guard: not confirmed, going back to the old package` and `dpkg: warning: downgrading cosmic-comp (0.1+ochna35.2) to (0.1+ochna35)`, then `Setting up cosmic-comp (0.1+ochna35)`; `ochna-comp-trial.service` is gone, `/var/lib/ochna-comp-trial/rolled-back` = `2026-12-16 16:11:27`, and the login screen returned (`tmp/dock/a016/guardblack2/after-rollback.png`).
 
@@ -650,29 +650,36 @@ Progress 2026-12-25:
 - The fill is 0.80 at the top, 0.61 at 42% and 0.54 at the bottom, close to the mockup with its gloss. Owner, 2026-12-25, asked to choose between the first trial (0.86 to 0.68) and a clearer glass: "2 đi em".
 - Ways back, checked in the VM: dark mode keeps the upstream menus and frame; the taskbar styles white glass and off show the same light menus; no panel, applet or compositor crash while switching.
 - Desktop run 45 (id 51753296333, commit of the clearer fill): all 25 artifacts, 33 packages installed in the VM without an error. `login-test.sh` PASS with the fade through black on (`drm_kms_helper.fbdev_emulation=0`, as on the P50).
+- Desktop run 48 (id 51767491359), with OCHNA-A018 and OCHNA-A019, replaces run 45 as the release candidate: 33 of its 34 packages installed in the VM, dpkg exit 0. `login-test.sh` PASS with `login through black true` (2026-12-25, `tmp/a018/login48f`). A first run had passed with the fade off, because `esp-sync` had rewritten the VM boot entry; the P50 keeps the setting in `/etc/kernel/cmdline.d/ochna-splash.conf`.
 - After suspend and wake the VM screen stays black, with run 45 and with run 42 alike. Cause: the virtual graphics card, not OchnaOS. The kernel driver `virtio_gpu` has no suspend or resume functions (6.18.65 source, `virtgpu_drv.c`), so the card forgets its buffers; the kernel accepted all 28 drawing calls of the traced run without an error, and a compositor started after the wake stays black too. The VM cannot test sleep of the display; the P50 has to.
 
 
 ## OCHNA-A018: glass rim on buttons, taskbar tiles and folders
 
-Status: draft, waits for the owner's look at the mockup `docs/mockups/desktop-motion.html` (button "Viền kính").
+Status: approved. Mockup: `docs/mockups/desktop-motion.html` (button "Viền kính").
 
 What: the rim of OCHNA-A017 on small things: the window buttons, the filled buttons of COSMIC apps, the tiles of running apps on the taskbar, and the folder icons.
 
 Why: the owner chose the iPhone rim for buttons, dock, frames and folders on 2026-12-01 (`HANDOFF.md` item 17); frames, menus and notifications have it since OCHNA-A017.
 
 Done when:
-- [ ] 1. The close, minimize and maximize buttons and the filled buttons have the rim in the light theme (VM screenshots).
-- [ ] 2. The tiles of running apps have the rim in every glass taskbar style (VM screenshots).
-- [ ] 3. The folder icons have the rim at the sizes used in Files and in the dock, and stay sharp (VM screenshots).
-- [ ] 4. Dark mode and high contrast keep the upstream look, and button text keeps at least 4.5:1 (measured).
+- [x] 1. The close, minimize and maximize buttons and the filled buttons have the rim in the light theme (VM screenshots). — bằng chứng: VM 2026-12-25, desktop run 48 (id 51767491359), Files, Terminal and Settings (`tmp/a018/shots/term.png`); the "Save" button of the new folder dialog with the package of run 46, same patch for solid buttons (`noise.png`).
+- [x] 2. The tiles of running apps have the rim in every glass taskbar style (VM screenshots). — bằng chứng: VM 2026-12-25, desktop run 48 (id 51767491359), `tmp/a018/shots/bar-{aero-blue,aero-clear,white-glass}.png`.
+- [x] 3. The folder icons have the rim at the sizes used in Files and in the dock, and stay sharp (VM screenshots). Rendered in a browser at 150, 64 and 32 px (`tmp/a018/icons.png`), in Files (list view, about 44 px) the folders have the rim and are sharp (`tmp/a018/shots/folders.png`). In the dock a test entry with the icon `folder` has the rim and is sharp (`dock-folder-x3.png`); Files itself has its own icon there. — bằng chứng: VM 2026-12-25, desktop run 48.
+- [x] 4. Dark mode and high contrast keep the upstream look, and button text keeps at least 4.5:1 (measured). — bằng chứng: VM 2026-12-25, desktop run 48 (id 51767491359), dark mode in `tmp/a018/shots/dark.png`: no rim on the window buttons, upstream frame; the taskbar tiles keep the rim on the blue bar in both modes. "Save" text 6.2:1. High contrast (`is_high_contrast` set to `true` in the light theme, palette unchanged): no rim on the window buttons and the window (`hc-window2.png`).
 - [ ] 5. The P50 receives it through `ochna-update` and the owner accepts it.
 
 Out of scope: app icons other than folders (own icon set, backlog 2), apps that draw their own buttons (Chromium, Firefox, VS Code).
 
+Duyệt: OCHNA-A018, 2026-12-25, owner: "duyệt viền kính".
+
+Progress 2026-12-25:
+- Packages of desktop run 46 (applets, files) in the VM: window buttons, a filled "Save" button and the folder icon file have the rim. Eight "folder-open" icons have another drawing and stay as they are.
+- The first rim of the taskbar tiles was four straight lines and stuck out of the round tile; it is now the outline of the tile in eight bands from light to dark.
+
 ## OCHNA-A019: motion of windows and workspaces
 
-Status: draft, waits for the owner's choice of style 1 or 2 in the mockup `docs/mockups/desktop-motion.html`. It is criterion 2 of stage 6 round 4.
+Status: approved, style 1. Style 2 stays in the mockup `docs/mockups/desktop-motion.html` for reference. It is criterion 2 of stage 6 round 4.
 
 What: opening, closing, minimizing and restoring a window and switching workspaces each have one short effect.
 
@@ -683,11 +690,22 @@ Why: `cosmic-comp` animates minimizing and workspace switching, but a window app
 
 Done when:
 - [ ] 1. Opening takes at most 280 ms, closing 200 ms, minimizing and restoring 300 ms, a workspace switch 460 ms (compositor log).
-- [ ] 2. A window that opens takes keyboard input at once; the effect never delays typing (VM).
-- [ ] 3. A closed window fades out although its app is gone, also when the app crashes, and leaves nothing on the screen (VM).
+- [x] 2. A window that opens takes keyboard input at once; the effect never delays typing (VM). By design: the window is in the layout and has the focus from the start, only its picture is late. — bằng chứng: VM 2026-12-25, `tmp/a018/typing.py 5`, cosmic-term, a key about every 40 ms: the keyboard focus comes 5.5 to 9.6 ms after the first picture with the effect and 5.4 to 6.3 ms without it, the first key 9.6 to 28.9 ms and 11.8 to 30.4 ms.
+- [x] 3. A closed window fades out although its app is gone, also when the app crashes, and leaves nothing on the screen (VM). — bằng chứng: VM 2026-12-25, test build of the same code ten times slower, closed with the button (`tmp/a018/cc.png`) and with SIGKILL at the real speed (`kill2.png`).
 - [ ] 4. No effect for menus, notifications and the login; full screen and the lock screen work as before (VM).
-- [ ] 5. One setting turns the new effects off, without a restart.
+- [x] 5. One setting turns the new effects off, without a restart. — bằng chứng: VM 2026-12-25, `false` in `~/.config/cosmic/io.ochna.Motion/v1/windows`: the window appears in one frame (`tmp/a018/motion-vm.sh off`). The switch "Animate windows when they open and close" in Settings, Window management, writes that file (package of desktop run 49, id 51780232547, clicked off and on in the VM).
 - [ ] 6. At least 85% of frames on the next vblank and no gap over 2 vblanks on the P50 at 4K (`anim-log-summary.py --check`).
 - [ ] 7. The P50 receives it through `ochna-update` and the owner accepts it.
 
 Out of scope: the genie shape of macOS minimizing, wobbly windows, the workspace overview.
+
+Duyệt: OCHNA-A019, style 1 (light, like macOS), 2026-12-25, owner: "chuyển động 1".
+
+Progress 2026-12-25:
+- VM, test build with the effects ten times slower, frames recorded: a new window grows from 92% to its size without a jump; closing with the button and killing the app with SIGKILL both shrink and fade the last picture and leave nothing behind; the same for xterm with its server-side header; the text `false` in `~/.config/cosmic/io.ochna.Motion/v1/windows` turns the effects off at once.
+- P50, run 61 (owner, desktop run 50): login smooth, closing smooth, opening Files and Terminal a little jerky; sleep and wake work, with a quick flash (backlog `OCHNA-A009`). The opening effect lacked two things the login fades needed on this GPU: rendering right after the vblank, and no blur while the picture changes. Patch `cosmic-comp/0008` adds the first for both window effects, one trace line per effect in `~/ochna-comp.log`, and the key `open_blur` (`true`, `false`, `alternate`) to compare the second. In the VM a frame takes 52 ms with blur and 27 ms without (13 and 3 trace lines); the P50 decides (run 62).
+- P50, run 62 (desktop run 51, 4K, Files and Terminal, 8 windows opened): with blur three of four openings drew 6 to 8 steps, without blur 9 to 14; flips on time 56% and 73%, closing 89%. A late frame also made the effect jump, up to 50% of the way in one step, because it followed the wall clock. Now the glass is not blurred while a window opens, and each drawn frame moves the effect by at most 20 ms, so a late frame makes it longer instead of making it jump. Log: `tmp/a018/p50-run62.log`, reader `tmp/a018/effects.py`.
+- P50, run 63 (desktop run 53): owner "hiện tại mọi thứ mượt mà rồi". 13 windows opened in 12 to 18 steps each, largest step 25% (run 62: 6 to 14 steps, up to 50%); closing 88% of flips on time. Criterion 6 is not met by its number: opening has 69% of flips on time while the apps start, longest gap 6 vblanks (this count includes flips after the effect). Criterion 1: a late frame makes opening longer than 280 ms, 266 to 403 ms in this run.
+- The effects belong to floating windows. Tiled windows keep the upstream motion, a stack of windows closes at once.
+- While a window closes its glass is not blurred, and the title and buttons of a server-side header are not drawn.
+- The VM draws with the CPU, about ten frames per second, so criterion 6 needs the P50.

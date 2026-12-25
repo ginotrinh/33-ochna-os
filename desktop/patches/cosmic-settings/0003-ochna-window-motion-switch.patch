@@ -1,0 +1,88 @@
+diff --git a/cosmic-settings/src/pages/desktop/window_management.rs b/cosmic-settings/src/pages/desktop/window_management.rs
+index 82aaddb..86a2116 100644
+--- a/cosmic-settings/src/pages/desktop/window_management.rs
++++ b/cosmic-settings/src/pages/desktop/window_management.rs
+@@ -23,6 +23,7 @@ pub enum Message {
+     ShowActiveWindowHint(bool),
+     ShowMaximizeButton(bool),
+     ShowMinimizeButton(bool),
++    WindowMotion(bool),
+     SetEdgeSnapThreshold(u32),
+     Surface(surface::Action<crate::app::Message>),
+ }
+@@ -37,6 +38,20 @@ pub struct Page {
+     cursor_follows_focus: bool,
+     show_active_hint: bool,
+     edge_snap_threshold: u32,
++    // OCHNA-A019: windows open and close with a short effect
++    window_motion: bool,
++}
++
++// OCHNA-A019: cosmic-config key shared with cosmic-comp, which reads it at each new window
++const MOTION_CONFIG_ID: &str = "io.ochna.Motion";
++const MOTION_WINDOWS_KEY: &str = "windows";
++
++/// The stored choice; a missing or unreadable value means on, as in the compositor.
++fn read_window_motion() -> bool {
++    cosmic_config::Config::new(MOTION_CONFIG_ID, 1)
++        .ok()
++        .and_then(|config| config.get(MOTION_WINDOWS_KEY).ok())
++        .unwrap_or(true)
+ }
+ 
+ impl Default for Page {
+@@ -101,6 +116,7 @@ impl Default for Page {
+             cursor_follows_focus,
+             show_active_hint,
+             edge_snap_threshold,
++            window_motion: read_window_motion(),
+         }
+     }
+ }
+@@ -173,6 +189,15 @@ impl Page {
+                         .set_show_minimize(&config, value);
+                 }
+             }
++            // OCHNA-A019: the switch moves only when the choice is stored, so it never shows a state the desktop lacks.
++            Message::WindowMotion(value) => {
++                match cosmic_config::Config::new(MOTION_CONFIG_ID, 1)
++                    .and_then(|config| config.set(MOTION_WINDOWS_KEY, value))
++                {
++                    Ok(()) => self.window_motion = value,
++                    Err(err) => error!(?err, value, "Failed to store the window motion"),
++                }
++            }
+             Message::ShowActiveWindowHint(value) => {
+                 self.show_active_hint = value;
+                 if let Err(err) = self.comp_config.set("active_hint", value) {
+@@ -270,6 +295,7 @@ pub fn window_controls() -> Section<crate::pages::Message> {
+         maximize = fl!("window-controls", "maximize");
+         minimize = fl!("window-controls", "minimize");
+         active_window_hint = fl!("window-controls", "active-window-hint");
++        window_motion = fl!("window-controls", "window-motion");
+     });
+ 
+     Section::default()
+@@ -292,6 +318,10 @@ pub fn window_controls() -> Section<crate::pages::Message> {
+                     settings::item::builder(&descriptions[minimize])
+                         .toggler(cosmic::config::show_minimize(), Message::ShowMinimizeButton),
+                 )
++                .add(
++                    settings::item::builder(&descriptions[window_motion])
++                        .toggler(page.window_motion, Message::WindowMotion),
++                )
+                 .apply(Element::from)
+                 .map(crate::pages::Message::WindowManagement)
+         })
+diff --git a/i18n/en/cosmic_settings.ftl b/i18n/en/cosmic_settings.ftl
+index e77347d..eff152c 100644
+--- a/i18n/en/cosmic_settings.ftl
++++ b/i18n/en/cosmic_settings.ftl
+@@ -532,6 +532,7 @@ window-controls = Window controls
+     .maximize = Show maximize button
+     .minimize = Show minimize button
+     .active-window-hint = Show active window hint
++    .window-motion = Animate windows when they open and close
+ 
+ focus-navigation = Focus navigation
+     .focus-follows-cursor = Focus follows cursor

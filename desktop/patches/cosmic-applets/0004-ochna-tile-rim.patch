@@ -1,0 +1,20 @@
+diff --git a/cosmic-app-list/src/app.rs b/cosmic-app-list/src/app.rs
+index 8846b3c..172da3b 100755
+--- a/cosmic-app-list/src/app.rs
++++ b/cosmic-app-list/src/app.rs
+@@ -639,13 +639,8 @@ fn app_list_icon_style(selected: bool, running: bool) -> cosmic::theme::Button {
+                 } else {
+                     a.background
+                 },
+-                // OCHNA-D11: bright rim, the edge of the glass bubble
+-                border_width: if running { 1.0 } else { a.border_width },
+-                border_color: if running {
+-                    glow_color(theme, if selected { 0.85 } else { 0.55 })
+-                } else {
+-                    a.border_color
+-                },
++                // OCHNA-A018: the glass rim, the edge of the bubble
++                rim: running,
+                 ..a
+             }
+         }),

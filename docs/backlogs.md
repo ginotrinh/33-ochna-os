@@ -121,8 +121,19 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 ### OCHNA-A018: glass rim on buttons, taskbar tiles and folders
 
-- Type: idea. Status: SPEC draft 2026-12-25, mockup `docs/mockups/desktop-motion.html`.
+- Type: idea. Status: in progress, approved 2026-12-25. Mockup: `docs/mockups/desktop-motion.html`.
 
 ### OCHNA-A019: motion of windows and workspaces
 
-- Type: idea. Status: SPEC draft 2026-12-25, two styles in the mockup `docs/mockups/desktop-motion.html`.
+- Type: idea. Status: in progress, style 1 approved 2026-12-25. Mockup: `docs/mockups/desktop-motion.html`.
+
+### OCHNA-A020: coloured noise beside the dock right after it appears
+
+- Type: small fault. Status: idea, seen in the VM only (2026-12-25). In 3 of 3 tries the strip beside the dock shows vertical coloured lines about 3 s after the dock is switched on, with `cosmic-comp` and `cosmic-panel` of run 42 and of run 45 alike. Not known: whether it goes away by itself, whether a real graphics card shows it, and which program leaves the memory uncleared. A layout with one bar and no dock does not show it.
+- To repeat: write `["Panel"]` and then `["Panel","Dock"]` to `~/.config/cosmic/com.system76.CosmicPanel/v1/entries`.
+
+### OCHNA-A021: the power menu has words, and says why suspend is refused
+
+- Type: usability. Status: built, waits for the owner on the P50 (seen by him in run 61, 2026-12-25: he did not find Suspend, then pressed it 12 times without any answer).
+- Cause of the silence: a program held a block lock on sleep (`systemd-inhibit`, "keep P50 running"), logind answered `BlockedByInhibitorLock`, and the menu wrote that only to the journal.
+- Change: `desktop/patches/cosmic-applets/0005-ochna-power-menu-words.patch`: Suspend, Restart and Shutdown under the icons; a refused suspend shows "Cannot suspend, blocked by <who>: <why>" in the menu. Seen in the VM with a real block lock. The words and icons use the text colour of the menu: the accent blue had 2.5:1 on the glass over a dark window (owner's screenshot, 2026-12-25), the menu text has 9.0:1 there.
