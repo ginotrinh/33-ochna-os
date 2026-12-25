@@ -507,11 +507,13 @@ Design:
 - Per user: the selector writes `~/.icons/default/index.theme` and the GTK `cursor-theme` key; no root. It applies at the next login.
 
 Done when:
-- [ ] 1. The cursor shows on the login screen and the desktop.
-- [ ] 2. The same cursor shows over a COSMIC app, a GTK app and an XWayland or snap app.
+- [x] 1. The cursor shows on the login screen and the desktop. — bằng chứng: VM 2026-12-25 with `ochna-cursors-whitesur` 0.0~gite190baf6+ochna0: login screen and desktop screenshots show the black WhiteSur arrow; `/usr/share/icons/default/index.theme` resolves to WhiteSur-cursors.
+- [x] 2. The same cursor shows over a COSMIC app, a GTK app and an XWayland or snap app. — bằng chứng: VM 2026-12-25, screenshots over `cosmic-term`, `zenity` (GTK) and `xterm` (XWayland) show the same text cursor with a white edge.
 - [ ] 3. The selector returns to the standard cursor and back, after logging in again.
 - [ ] 4. The P50 receives it through `ochna-update` and the owner accepts it.
 
 Out of scope: animated or per-app cursor themes.
 
 Duyệt: 2026-12-14, "giữ thứ tự em đề xuất, em làm nhé".
+
+Progress 2026-12-25: the selector of criterion 3 is not written yet; it changes the same Appearance page as OCHNA-A014, so it starts after pull request 8 is merged.
