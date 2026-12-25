@@ -1,0 +1,160 @@
+diff --git a/cosmic-applet-power/i18n/en/cosmic_applet_power.ftl b/cosmic-applet-power/i18n/en/cosmic_applet_power.ftl
+index 13b01fc..9516a1e 100644
+--- a/cosmic-applet-power/i18n/en/cosmic_applet_power.ftl
++++ b/cosmic-applet-power/i18n/en/cosmic_applet_power.ftl
+@@ -7,6 +7,7 @@ log-out-shortcut = Super + Shift + Escape
+ suspend = Suspend
+ restart = Restart
+ shutdown = Shutdown
++suspend-blocked = Cannot suspend, blocked by { $holders }
+ confirm = Confirm
+ cancel = Cancel
+ confirm-button = {
+diff --git a/cosmic-applet-power/src/lib.rs b/cosmic-applet-power/src/lib.rs
+index c75d3e0..f113458 100644
+--- a/cosmic-applet-power/src/lib.rs
++++ b/cosmic-applet-power/src/lib.rs
+@@ -21,7 +21,7 @@ use cosmic::{
+ use std::sync::LazyLock;
+ 
+ use logind_zbus::{
+-    manager::ManagerProxy,
++    manager::{ManagerProxy, Mode},
+     session::{SessionClass, SessionProxy, SessionType},
+     user::UserProxy,
+ };
+@@ -48,6 +48,8 @@ struct Power {
+     core: cosmic::app::Core,
+     icon_name: String,
+     popup: Option<window::Id>,
++    // OCHNA-A021: why the last suspend was refused, shown until the menu is opened again
++    notice: Option<String>,
+     token_tx: Option<calloop::channel::Sender<TokenRequest>>,
+     subsurface_id: window::Id,
+ }
+@@ -67,7 +69,9 @@ impl PowerAction {
+         match self {
+             PowerAction::Lock => iced::Task::perform(lock(), msg),
+             PowerAction::LogOut => iced::Task::perform(log_out(), msg),
+-            PowerAction::Suspend => iced::Task::perform(suspend(), msg),
++            PowerAction::Suspend => {
++                iced::Task::perform(suspend_or_reason(), |r| cosmic::action::app(Message::Suspended(r)))
++            }
+             PowerAction::Restart => iced::Task::perform(restart(), msg),
+             PowerAction::Shutdown => iced::Task::perform(shutdown(), msg),
+         }
+@@ -80,6 +84,7 @@ enum Message {
+     TogglePopup,
+     OpenSettings,
+     Zbus(Result<(), zbus::Error>),
++    Suspended(Result<(), String>),
+     Closed(window::Id),
+     Token(TokenUpdate),
+     Surface(surface::Action<Message>),
+@@ -107,6 +112,7 @@ impl cosmic::Application for Power {
+                 subsurface_id: window::Id::unique(),
+                 token_tx: None,
+                 popup: Option::default(),
++                notice: None,
+             },
+             Task::none(),
+         )
+@@ -119,6 +125,7 @@ impl cosmic::Application for Power {
+     fn update(&mut self, message: Self::Message) -> app::Task<Self::Message> {
+         match message {
+             Message::TogglePopup => {
++                self.notice = None;
+                 if let Some(p) = self.popup.take() {
+                     return cosmic::surface::surface_task(cosmic::surface::action::destroy_popup(
+                         p,
+@@ -180,6 +187,7 @@ impl cosmic::Application for Power {
+                     eprintln!("cosmic-applet-power ERROR: '{e}'");
+                 }
+             }
++            Message::Suspended(result) => self.notice = result.err(),
+             Message::Closed(id) => {
+                 if self.popup == Some(id) {
+                     self.popup = None;
+@@ -255,21 +263,24 @@ impl cosmic::Application for Power {
+             let power = row![
+                 power_buttons(
+                     "system-suspend-symbolic",
++                    fl!("suspend"),
+                     Message::Action(PowerAction::Suspend)
+                 ),
+                 power_buttons(
+                     "system-reboot-symbolic",
++                    fl!("restart"),
+                     Message::Action(PowerAction::Restart)
+                 ),
+                 power_buttons(
+                     "system-shutdown-symbolic",
++                    fl!("shutdown"),
+                     Message::Action(PowerAction::Shutdown)
+                 )
+             ]
+             .spacing(space_m)
+             .padding([0, space_m]);
+ 
+-            let content = column![
++            let mut content = column![
+                 settings,
+                 padded_control(divider::horizontal::default()).padding([space_xxs, space_s]),
+                 session,
+@@ -279,6 +290,10 @@ impl cosmic::Application for Power {
+             .align_x(Alignment::Start)
+             .padding([8, 0]);
+ 
++            if let Some(notice) = &self.notice {
++                content = content.push(padded_control(text::caption(notice.as_str()).width(Length::Fill)));
++            }
++
+             self.core.applet.popup_container(content).into()
+         } else {
+             //panic!("no view for window {}", id.0)
+@@ -295,9 +310,10 @@ impl cosmic::Application for Power {
+     }
+ }
+ 
+-fn power_buttons(name: &str, on_press: Message) -> button::Button<'_, Message> {
++// OCHNA-A021: upstream shows the icon alone, and nobody reads a circle with a line as suspend
++fn power_buttons(name: &str, label: String, on_press: Message) -> button::Button<'_, Message> {
+     button::custom(
+-        widget::container(text_icon(name, 40))
++        widget::container(column![text_icon(name, 32), text::caption(label)].align_x(Alignment::Center).spacing(4))
+             .width(Length::Fill)
+             .center(Length::Fill),
+     )
+@@ -331,6 +347,32 @@ async fn suspend() -> zbus::Result<()> {
+     manager_proxy.suspend(true).await
+ }
+ 
++/// OCHNA-A021: suspend, or the text to show when it is refused.
++/// BUG: a program that holds a block lock on sleep makes logind refuse, and the menu only wrote that to the journal, so
++/// the button looked dead (P50, 2026-12-25).
++/// FIX: name the programs that hold such a lock; any other error is shown as it is.
++async fn suspend_or_reason() -> Result<(), String> {
++    let Err(err) = suspend().await else { return Ok(()) };
++    eprintln!("cosmic-applet-power ERROR: '{err}'");
++    let holders = sleep_blockers().await.unwrap_or_default();
++    Err(if holders.is_empty() {
++        err.to_string()
++    } else {
++        fl!("suspend-blocked", holders = holders.join(", "))
++    })
++}
++
++/// The programs that hold a block lock on sleep, as "who: why".
++async fn sleep_blockers() -> zbus::Result<Vec<String>> {
++    let connection = Connection::system().await?;
++    let locks = ManagerProxy::new(&connection).await?.list_inhibitors().await?;
++    Ok(locks
++        .iter()
++        .filter(|lock| lock.mode() == Mode::Block && String::from(lock.what()).split(':').any(|what| what == "sleep"))
++        .map(|lock| format!("{}: {}", lock.who(), lock.why()))
++        .collect())
++}
++
+ async fn lock() -> zbus::Result<()> {
+     let connection = Connection::system().await?;
+     let manager_proxy = ManagerProxy::new(&connection).await?;

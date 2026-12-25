@@ -131,3 +131,9 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 - Type: small fault. Status: idea, seen in the VM only (2026-12-25). In 3 of 3 tries the strip beside the dock shows vertical coloured lines about 3 s after the dock is switched on, with `cosmic-comp` and `cosmic-panel` of run 42 and of run 45 alike. Not known: whether it goes away by itself, whether a real graphics card shows it, and which program leaves the memory uncleared. A layout with one bar and no dock does not show it.
 - To repeat: write `["Panel"]` and then `["Panel","Dock"]` to `~/.config/cosmic/com.system76.CosmicPanel/v1/entries`.
+
+### OCHNA-A021: the power menu has words, and says why suspend is refused
+
+- Type: usability. Status: built, waits for the owner on the P50 (seen by him in run 61, 2026-12-25: he did not find Suspend, then pressed it 12 times without any answer).
+- Cause of the silence: a program held a block lock on sleep (`systemd-inhibit`, "keep P50 running"), logind answered `BlockedByInhibitorLock`, and the menu wrote that only to the journal.
+- Change: `desktop/patches/cosmic-applets/0005-ochna-power-menu-words.patch`: Suspend, Restart and Shutdown under the icons; a refused suspend shows "Cannot suspend, blocked by <who>: <why>" in the menu. Seen in the VM with a real block lock.

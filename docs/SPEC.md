@@ -703,6 +703,7 @@ Duyệt: OCHNA-A019, style 1 (light, like macOS), 2026-12-25, owner: "chuyển �
 
 Progress 2026-12-25:
 - VM, test build with the effects ten times slower, frames recorded: a new window grows from 92% to its size without a jump; closing with the button and killing the app with SIGKILL both shrink and fade the last picture and leave nothing behind; the same for xterm with its server-side header; the text `false` in `~/.config/cosmic/io.ochna.Motion/v1/windows` turns the effects off at once.
+- P50, run 61 (owner, desktop run 50): login smooth, closing smooth, opening Files and Terminal a little jerky; sleep and wake work, with a quick flash (backlog `OCHNA-A009`). The opening effect lacked two things the login fades needed on this GPU: rendering right after the vblank, and no blur while the picture changes. Patch `cosmic-comp/0008` adds the first for both window effects, one trace line per effect in `~/ochna-comp.log`, and the key `open_blur` (`true`, `false`, `alternate`) to compare the second. In the VM a frame takes 52 ms with blur and 27 ms without (13 and 3 trace lines); the P50 decides (run 62).
 - The effects belong to floating windows. Tiled windows keep the upstream motion, a stack of windows closes at once.
 - While a window closes its glass is not blurred, and the title and buttons of a server-side header are not drawn.
 - The VM draws with the CPU, about ten frames per second, so criterion 6 needs the P50.

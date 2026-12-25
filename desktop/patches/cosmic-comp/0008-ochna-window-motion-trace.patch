@@ -1,0 +1,257 @@
+diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
+index 9598738..59c2564 100644
+--- a/src/backend/render/ochna.rs
++++ b/src/backend/render/ochna.rs
+@@ -942,6 +942,9 @@ static EFFECT_STARTED: AtomicBool = AtomicBool::new(false);
+ /// lines. Measures the frame itself, not the gap between two frames, to tell a slow frame from a late one.
+ /// ponytail: debug aid for the P50 runs, like dlog(); upgrade path: remove once the transitions are settled.
+ pub fn log_render_time(took: Duration) {
++    if window_effect_going() && let Some(effect) = WINDOW_EFFECT.lock().unwrap().as_mut() {
++        effect.renders.push(took.as_secs_f32() * 1000.0);
++    }
+     let animating = ACTIVE_UNTIL
+         .lock()
+         .unwrap()
+@@ -968,6 +971,7 @@ static FLIP_LINES: AtomicUsize = AtomicUsize::new(0);
+ /// frame on time at 60 Hz, "+2" a missed vblank. At most 300 lines. `sequence` is the DRM vblank counter.
+ pub fn log_flip(sequence: u32) {
+     let previous = LAST_FLIP_SEQ.swap(sequence as usize, Ordering::Relaxed);
++    window_effect_flip((sequence as usize).wrapping_sub(previous));
+     let animating = ACTIVE_UNTIL
+         .lock()
+         .unwrap()
+@@ -997,7 +1001,98 @@ pub fn log_flip(sequence: u32) {
+ /// WHY only during animations: rendering early adds up to one frame of input latency, which only matters
+ /// outside of these short transitions.
+ pub fn render_early() -> bool {
+-    fade_going()
++    fade_going() || window_effect_going()
++}
++
++/// OCHNA-A019: one opening or closing effect of a window, collected frame by frame and written to the trace as one line.
++struct WindowEffect {
++    name: &'static str,
++    started: Instant,
++    last: Instant,
++    /// Progress of the effect at each drawn frame, 0 to 100
++    steps: Vec<u32>,
++    /// Vblanks between two page flips; 1 is on time
++    flips: Vec<usize>,
++    /// CPU time of each frame in ms
++    renders: Vec<f32>,
++}
++
++static WINDOW_EFFECT: Mutex<Option<WindowEffect>> = Mutex::new(None);
++/// An effect draws every frame, so this long without a step means it is over.
++const WINDOW_EFFECT_IDLE: Duration = Duration::from_millis(150);
++static WINDOW_EFFECT_LINES: AtomicUsize = AtomicUsize::new(0);
++
++impl WindowEffect {
++    fn write(&self) {
++        if WINDOW_EFFECT_LINES.fetch_add(1, Ordering::Relaxed) >= 400 {
++            return;
++        }
++        let late = self.flips.iter().skip(1).filter(|vblanks| **vblanks > 1).count();
++        let renders = self.renders.iter().map(|ms| format!("{ms:.1}")).collect::<Vec<_>>().join(" ");
++        dlog_uncapped(&format!(
++            "effect {}: {} ms, {} steps {:?}, late flips {late} of {} {:?}, render ms {renders}",
++            self.name,
++            (self.last - self.started).as_millis(),
++            self.steps.len(),
++            self.steps,
++            self.flips.len(),
++            self.flips,
++        ));
++    }
++}
++
++/// OCHNA-A019: a frame of the window effect `name` is being drawn at `progress` (0 to 1). Starts early rendering (see
++/// render_early) and the trace line of the effect.
++/// ponytail: one effect at a time and one output; two at once end up in one line or cut each other. Enough to find slow
++/// frames on the P50; upgrade path: a map by output and window.
++pub fn window_effect_step(name: &'static str, progress: f32) {
++    let now = Instant::now();
++    let mut effect = WINDOW_EFFECT.lock().unwrap();
++    if effect.as_ref().is_none_or(|e| e.name != name || e.last.elapsed() > WINDOW_EFFECT_IDLE) {
++        if let Some(old) = effect.take() {
++            old.write();
++        }
++        *effect = Some(WindowEffect { name, started: now, last: now, steps: vec![], flips: vec![], renders: vec![] });
++    }
++    if let Some(effect) = effect.as_mut() {
++        effect.last = now;
++        effect.steps.push((progress * 100.0).round() as u32);
++    }
++}
++
++fn window_effect_going() -> bool {
++    WINDOW_EFFECT.lock().unwrap().as_ref().is_some_and(|e| e.last.elapsed() <= WINDOW_EFFECT_IDLE)
++}
++
++/// Add a page flip to the running window effect, or write the line of one that is over.
++fn window_effect_flip(vblanks: usize) {
++    let mut effect = WINDOW_EFFECT.lock().unwrap();
++    if effect.as_ref().is_some_and(|e| e.last.elapsed() > WINDOW_EFFECT_IDLE) {
++        if let Some(old) = effect.take() {
++            old.write();
++        }
++    } else if let Some(effect) = effect.as_mut() {
++        effect.flips.push(vblanks);
++    }
++}
++
++thread_local! {
++    static PLAIN_GLASS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++}
++
++/// OCHNA-A019: draw windows without blur on this thread while `draw` runs, for a window that opens (its size changes
++/// every frame, so the blur would be computed anew each time).
++/// WHY a thread local and not a parameter: the blur strength is chosen inside the window and stack elements, five calls
++/// below the layout that knows about the effect.
++pub fn with_plain_glass<T>(plain: bool, draw: impl FnOnce() -> T) -> T {
++    PLAIN_GLASS.set(plain);
++    let result = draw();
++    PLAIN_GLASS.set(false);
++    result
++}
++
++pub fn plain_glass() -> bool {
++    PLAIN_GLASS.get()
+ }
+ 
+ /// Blur strength for a layer surface: 0 (no blur) for the greeter until its fade-in is done and again while it
+diff --git a/src/shell/element/window.rs b/src/shell/element/window.rs
+index 5c0e8be..c7d0997 100644
+--- a/src/shell/element/window.rs
++++ b/src/shell/element/window.rs
+@@ -571,7 +571,8 @@ impl CosmicWindow {
+                 radii[1] = 0;
+             }
+             let theme = p.theme.lock().unwrap();
+-            let frosted = if theme.cosmic().frosted_windows {
++            // OCHNA-A019: no blur while the window opens, when the opening effect asks for it
++            let frosted = if theme.cosmic().frosted_windows && !crate::backend::render::ochna::plain_glass() {
+                 (theme.cosmic().frosted as u8 + 1) as usize
+             } else {
+                 0
+diff --git a/src/shell/layout/floating/closing.rs b/src/shell/layout/floating/closing.rs
+index c3c97a9..b86be84 100644
+--- a/src/shell/layout/floating/closing.rs
++++ b/src/shell/layout/floating/closing.rs
+@@ -157,6 +157,11 @@ impl Closing {
+         })
+     }
+ 
++    /// How far the effect is, 0 to 1.
++    pub fn progress(&self) -> f32 {
++        progress(self.start) as f32
++    }
++
+     pub fn is_over(&self) -> bool {
+         self.start.elapsed() >= CLOSE_ANIMATION_DURATION
+     }
+diff --git a/src/shell/layout/floating/mod.rs b/src/shell/layout/floating/mod.rs
+index 70fcf00..15572e3 100644
+--- a/src/shell/layout/floating/mod.rs
++++ b/src/shell/layout/floating/mod.rs
+@@ -29,7 +29,7 @@ use smithay::{
+ };
+ 
+ use crate::{
+-    backend::render::{IndicatorShader, Key, Usage, element::AsGlowRenderer},
++    backend::render::{IndicatorShader, Key, Usage, element::AsGlowRenderer, ochna},
+     shell::{
+         CosmicSurface, Direction, ManagedLayer, MoveResult, ResizeMode,
+         element::{
+@@ -105,6 +105,8 @@ enum Animation {
+         mapped_at: Instant,
+         start: Instant,
+         geometry: Rectangle<i32, Local>,
++        /// Whether its glass is blurred during the effect, see open_blur()
++        blur: bool,
+     },
+ }
+ 
+@@ -136,12 +138,27 @@ fn open_geometry_at(geometry: Rectangle<i32, Local>, scale: f64) -> Rectangle<i3
+ /// ~/.config/cosmic/io.ochna.Motion/v1/windows. Read at each new window, so a change needs no restart; a missing or
+ /// unreadable file means on.
+ fn motion_enabled() -> bool {
++    motion_config("windows").is_none_or(|value| value.trim() != "false")
++}
++
++/// OCHNA-A019: the text of one key of io.ochna.Motion, None when it is missing or unreadable.
++fn motion_config(key: &str) -> Option<String> {
+     let config = std::env::var_os("XDG_CONFIG_HOME")
+         .map(std::path::PathBuf::from)
+         .or_else(|| std::env::var_os("HOME").map(|home| std::path::Path::new(&home).join(".config")));
+-    config
+-        .and_then(|dir| std::fs::read_to_string(dir.join("cosmic/io.ochna.Motion/v1/windows")).ok())
+-        .is_none_or(|value| value.trim() != "false")
++    std::fs::read_to_string(config?.join("cosmic/io.ochna.Motion/v1").join(key)).ok()
++}
++
++/// OCHNA-A019: whether the glass of the next window is blurred while it opens: `true` or `false` in
++/// ~/.config/cosmic/io.ochna.Motion/v1/open_blur, or `alternate` to switch with every window and compare both in the trace.
++/// A missing or unreadable file means true.
++fn open_blur() -> bool {
++    static ODD: AtomicBool = AtomicBool::new(false);
++    match motion_config("open_blur").as_deref().map(str::trim) {
++        Some("false") => false,
++        Some("alternate") => ODD.fetch_xor(true, Ordering::SeqCst),
++        _ => true,
++    }
+ }
+ 
+ impl Animation {
+@@ -1518,7 +1535,7 @@ impl FloatingLayout {
+         let was_empty = self.animations.is_empty() && self.closing.is_empty();
+         self.closing.retain(|window| !window.is_over());
+         for (mapped, animation) in self.animations.iter_mut() {
+-            if let Animation::Open { mapped_at, start, geometry } = animation {
++            if let Animation::Open { mapped_at, start, geometry, .. } = animation {
+                 if let Some(current) = self.space.element_geometry(mapped) {
+                     *geometry = current.as_local();
+                 }
+@@ -1571,7 +1588,7 @@ impl FloatingLayout {
+         }
+         if let Some(geometry) = self.element_geometry(mapped) {
+             let now = Instant::now();
+-            self.animations.insert(mapped.clone(), Animation::Open { mapped_at: now, start: now, geometry });
++            self.animations.insert(mapped.clone(), Animation::Open { mapped_at: now, start: now, geometry, blur: open_blur() });
+             self.dirty.store(true, Ordering::SeqCst);
+         }
+     }
+@@ -1679,6 +1696,7 @@ impl FloatingLayout {
+ 
+         // OCHNA-A019: a window that closes was mostly the active one, so it stays above the others while it fades
+         for window in self.closing.iter().rev() {
++            ochna::window_effect_step("close", window.progress());
+             window.render(renderer, output_scale, alpha, &self.theme, push);
+         }
+ 
+@@ -1812,7 +1830,15 @@ impl FloatingLayout {
+                 }
+             };
+ 
+-            elem.push_render_elements(
++            // OCHNA-A019: trace the opening effect, and leave the blur out of it when open_blur() says so
++            let plain = match self.animations.get(elem) {
++                Some(Animation::Open { start, blur, .. }) => {
++                    ochna::window_effect_step(if *blur { "open blur" } else { "open plain" }, open_progress(*start) as f32);
++                    !blur
++                }
++                _ => false,
++            };
++            ochna::with_plain_glass(plain, || elem.push_render_elements(
+                 renderer,
+                 render_location
+                     .as_logical()
+@@ -1824,7 +1850,7 @@ impl FloatingLayout {
+                 scanout_node,
+                 &mut |elem| push(map_anim(elem)),
+                 &mut |elem| lower_elements.push(map_anim(elem)),
+-            );
++            ));
+             // OCHNA-A019: the closing effect needs the last picture of the window
+             if elem.is_window() {
+                 closing::remember(renderer, &elem.active_window());
