@@ -1,0 +1,15 @@
+diff --git a/cosmic-panel-bin/src/space/wrapper_space.rs b/cosmic-panel-bin/src/space/wrapper_space.rs
+index d98fb4a..5f7b233 100644
+--- a/cosmic-panel-bin/src/space/wrapper_space.rs
++++ b/cosmic-panel-bin/src/space/wrapper_space.rs
+@@ -449,7 +449,10 @@ impl WrapperSpace for PanelSpace {
+             let config_padding_overlap =
+                 ron::ser::to_string(&self.config.padding_overlap()).unwrap_or_default();
+             let config_name = self.config.name.clone();
++            // OCHNA-A017: only the bar needs light text; the popups of the applets keep the system theme.
++            let popup_theme = if crate::taskbar::current().wants_light_text() { "system" } else { "" };
+             let env_vars = vec![
++                ("OCHNA_POPUP_THEME".to_string(), popup_theme.to_string()),
+                 ("COSMIC_PANEL_NAME".to_string(), config_name),
+                 ("COSMIC_PANEL_OUTPUT".to_string(), active_output.clone()),
+                 ("COSMIC_PANEL_SPACING".to_string(), config_spacing),

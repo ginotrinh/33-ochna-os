@@ -84,6 +84,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     builder.frosted_applets = spec.frosted;
     builder.frosted_system_interface = spec.frosted;
     builder.frosted_windows = spec.frosted;
+    // OCHNA-A017: no 3 px accent frame around the active window, the glass rim of cosmic-comp is the frame.
+    // Settings, Appearance, can turn it on again.
+    builder.active_hint = 0;
     let theme: Theme = builder.clone().build();
 
     builder.write_entry(&config(out, LIGHT_THEME_BUILDER_ID, ThemeBuilder::VERSION)?)?;
