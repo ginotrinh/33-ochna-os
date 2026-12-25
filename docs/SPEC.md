@@ -650,6 +650,7 @@ Progress 2026-12-25:
 - The fill is 0.80 at the top, 0.61 at 42% and 0.54 at the bottom, close to the mockup with its gloss. Owner, 2026-12-25, asked to choose between the first trial (0.86 to 0.68) and a clearer glass: "2 đi em".
 - Ways back, checked in the VM: dark mode keeps the upstream menus and frame; the taskbar styles white glass and off show the same light menus; no panel, applet or compositor crash while switching.
 - Desktop run 45 (id 51753296333, commit of the clearer fill): all 25 artifacts, 33 packages installed in the VM without an error. `login-test.sh` PASS with the fade through black on (`drm_kms_helper.fbdev_emulation=0`, as on the P50).
+- Desktop run 48 (id 51767491359), with OCHNA-A018 and OCHNA-A019, replaces run 45 as the release candidate: 33 of its 34 packages installed in the VM, dpkg exit 0. `login-test.sh` PASS with `login through black true` (2026-12-25, `tmp/a018/login48f`). A first run had passed with the fade off, because `esp-sync` had rewritten the VM boot entry; the P50 keeps the setting in `/etc/kernel/cmdline.d/ochna-splash.conf`.
 - After suspend and wake the VM screen stays black, with run 45 and with run 42 alike. Cause: the virtual graphics card, not OchnaOS. The kernel driver `virtio_gpu` has no suspend or resume functions (6.18.65 source, `virtgpu_drv.c`), so the card forgets its buffers; the kernel accepted all 28 drawing calls of the traced run without an error, and a compositor started after the wake stays black too. The VM cannot test sleep of the display; the P50 has to.
 
 
@@ -662,10 +663,10 @@ What: the rim of OCHNA-A017 on small things: the window buttons, the filled butt
 Why: the owner chose the iPhone rim for buttons, dock, frames and folders on 2026-12-01 (`HANDOFF.md` item 17); frames, menus and notifications have it since OCHNA-A017.
 
 Done when:
-- [ ] 1. The close, minimize and maximize buttons and the filled buttons have the rim in the light theme (VM screenshots).
-- [ ] 2. The tiles of running apps have the rim in every glass taskbar style (VM screenshots).
-- [ ] 3. The folder icons have the rim at the sizes used in Files and in the dock, and stay sharp (VM screenshots).
-- [ ] 4. Dark mode and high contrast keep the upstream look, and button text keeps at least 4.5:1 (measured).
+- [x] 1. The close, minimize and maximize buttons and the filled buttons have the rim in the light theme (VM screenshots). — bằng chứng: VM 2026-12-25, desktop run 48 (id 51767491359), Files, Terminal and Settings (`tmp/a018/shots/term.png`); the "Save" button of the new folder dialog with the package of run 46, same patch for solid buttons (`noise.png`).
+- [x] 2. The tiles of running apps have the rim in every glass taskbar style (VM screenshots). — bằng chứng: VM 2026-12-25, desktop run 48 (id 51767491359), `tmp/a018/shots/bar-{aero-blue,aero-clear,white-glass}.png`.
+- [ ] 3. The folder icons have the rim at the sizes used in Files and in the dock, and stay sharp (VM screenshots). Rendered in a browser at 150, 64 and 32 px (`tmp/a018/icons.png`), in Files (list view, about 44 px) the folders have the rim and are sharp (`tmp/a018/shots/folders.png`). Not looked at: a folder in the dock.
+- [x] 4. Dark mode and high contrast keep the upstream look, and button text keeps at least 4.5:1 (measured). — bằng chứng: VM 2026-12-25, desktop run 48 (id 51767491359), dark mode in `tmp/a018/shots/dark.png`: no rim on the window buttons, upstream frame; the taskbar tiles keep the rim on the blue bar in both modes. "Save" text 6.2:1. High contrast (`is_high_contrast` set to `true` in the light theme, palette unchanged): no rim on the window buttons and the window (`hc-window2.png`).
 - [ ] 5. The P50 receives it through `ochna-update` and the owner accepts it.
 
 Out of scope: app icons other than folders (own icon set, backlog 2), apps that draw their own buttons (Chromium, Firefox, VS Code).
@@ -674,7 +675,7 @@ Duyệt: OCHNA-A018, 2026-12-25, owner: "duyệt viền kính".
 
 Progress 2026-12-25:
 - Packages of desktop run 46 (applets, files) in the VM: window buttons, a filled "Save" button and the folder icon file have the rim. Eight "folder-open" icons have another drawing and stay as they are.
-- The first rim of the taskbar tiles was four straight lines and stuck out of the round tile; it is now the outline of the tile in eight bands from light to dark, not seen on the screen yet.
+- The first rim of the taskbar tiles was four straight lines and stuck out of the round tile; it is now the outline of the tile in eight bands from light to dark.
 
 ## OCHNA-A019: motion of windows and workspaces
 
@@ -689,10 +690,10 @@ Why: `cosmic-comp` animates minimizing and workspace switching, but a window app
 
 Done when:
 - [ ] 1. Opening takes at most 280 ms, closing 200 ms, minimizing and restoring 300 ms, a workspace switch 460 ms (compositor log).
-- [ ] 2. A window that opens takes keyboard input at once; the effect never delays typing (VM).
-- [ ] 3. A closed window fades out although its app is gone, also when the app crashes, and leaves nothing on the screen (VM).
+- [ ] 2. A window that opens takes keyboard input at once; the effect never delays typing (VM). By design: the window is in the layout and has the focus from the start, only its picture is late; typing during the effect is not measured.
+- [x] 3. A closed window fades out although its app is gone, also when the app crashes, and leaves nothing on the screen (VM). — bằng chứng: VM 2026-12-25, test build of the same code ten times slower, closed with the button (`tmp/a018/cc.png`) and with SIGKILL at the real speed (`kill2.png`).
 - [ ] 4. No effect for menus, notifications and the login; full screen and the lock screen work as before (VM).
-- [ ] 5. One setting turns the new effects off, without a restart.
+- [x] 5. One setting turns the new effects off, without a restart. — bằng chứng: VM 2026-12-25, `false` in `~/.config/cosmic/io.ochna.Motion/v1/windows`: the window appears in one frame (`tmp/a018/motion-vm.sh off`).
 - [ ] 6. At least 85% of frames on the next vblank and no gap over 2 vblanks on the P50 at 4K (`anim-log-summary.py --check`).
 - [ ] 7. The P50 receives it through `ochna-update` and the owner accepts it.
 
