@@ -540,7 +540,11 @@ Progress 2026-12-16: desktop CI run 38 built `b84a61b`; `cosmic-panel` 1.11.0+oc
 
 Progress 2026-12-17: P50 run 58 passed the style and crash-fix trial. Owner installed ochna38 (`dpkg` 00:16) and switched Aero blue, Aero clear, White glass, and Aero blue with a maximized Chrome window; the bar and dock stayed every time, 3 `cosmic-panel` and 13 `cosmic-applet` processes, and the journal has no panel panic. Criteria stay open where the run gives no evidence for them.
 
-Progress 2026-12-25, criterion 3 not met: contrast of the clock against the bar, measured on the VM screenshots (4.5:1 is the usual minimum for text). Over the wallpaper: Aero blue 2.5, Aero clear 13.7, White glass 17.1. Over a black window: Aero blue 6.8, Aero clear 2.5, White glass 1.9. The dark text of Aero clear and White glass disappears over a dark window, and the light text of Aero blue is weak over the bright wallpaper. The owner chooses the fix.
+Progress 2026-12-25, criterion 3 not met: contrast of the clock against the bar, measured on the VM screenshots (4.5:1 is the usual minimum for text). Over the wallpaper: Aero blue 2.5, Aero clear 13.7, White glass 17.1. Over a black window: Aero blue 6.8, Aero clear 2.5, White glass 1.9. The dark text of Aero clear and White glass disappears over a dark window, and the light text of Aero blue is weak over the bright wallpaper. The owner chose a halo around the text ("taskbar: làm 2").
+
+Progress 2026-12-25, halo: `cosmic-panel` draws a soft halo around the text and icons of every applet, white in Aero clear and White glass, dark blue in Aero blue, none in the upstream look (`desktop/patches/cosmic-panel/0002-ochna-taskbar-halo.patch`). VM screenshots, contrast of the clock against the pixels that touch it, before and after: Aero blue over the wallpaper 3.1 and 7.3, over a black window 10.2 and 11.3; Aero clear 14.3 and 16.7, 2.7 and 12.6; White glass 17.0 and 17.6, 2.8 and 12.5. (The figures of the paragraph above compare the clock with the average of the bar, so they are lower.) Criterion 3 stays open for the glow of running apps, which is weak on White glass, and for the P50.
+
+Duyệt: OCHNA-A014 criterion 3, halo around the text, 2026-12-25, owner: "taskbar: làm 2".
 
 ## OCHNA-A015: macOS-like cursor
 
