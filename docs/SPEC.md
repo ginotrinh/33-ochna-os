@@ -556,12 +556,12 @@ Design:
 Done when:
 - [x] 1. The cursor shows on the login screen and the desktop. — bằng chứng: VM 2026-12-25 with `ochna-cursors-whitesur` 0.0~gite190baf6+ochna0: login screen and desktop screenshots show the black WhiteSur arrow; `/usr/share/icons/default/index.theme` resolves to WhiteSur-cursors.
 - [x] 2. The same cursor shows over a COSMIC app, a GTK app and an XWayland or snap app. — bằng chứng: VM 2026-12-25, screenshots over `cosmic-term`, `zenity` (GTK) and `xterm` (XWayland) show the same text cursor with a white edge.
-- [ ] 3. The selector returns to the standard cursor and back, after logging in again.
+- [x] 3. The selector returns to the standard cursor and back, after logging in again. — bằng chứng: VM 2026-12-25, `cosmic-settings` 1.11.0+ochna40 and `cosmic-comp` 0.1+ochna41 (desktop runs 40 and 41): after "Standard" and a new login the pointer differs from WhiteSur in 168 pixels of the crop, after "macOS-like" and a new login in 0; `~/.icons/default/index.theme` and the GTK key follow each choice.
 - [ ] 4. The P50 receives it through `ochna-update` and the owner accepts it.
 
 Out of scope: animated or per-app cursor themes.
 
 Duyệt: 2026-12-14, "giữ thứ tự em đề xuất, em làm nhé".
 
-Progress 2026-12-25: the selector of criterion 3 is not written yet; it changes the same Appearance page as OCHNA-A014, so it starts after pull request 8 is merged.
+Progress 2026-12-25: the selector is in `desktop/patches/cosmic-settings/0002-ochna-cursor-theme.patch`. The first trial stayed on WhiteSur after "Standard", an upstream fault of `cosmic-comp` fixed in `desktop/patches/cosmic-comp/0005-ochna-cursor-chosen-theme.patch`. "Standard" is Adwaita, the system default of Ubuntu before this package.
 
