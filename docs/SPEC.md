@@ -712,7 +712,7 @@ Progress 2026-12-25:
 
 ## OCHNA-A022: the screen fades out before sleep and fades in after the wake
 
-Status: draft, waits for the owner's approval.
+Status: approved.
 
 What: Suspend, or closing the lid, darkens the screen to black; after the wake the lock screen fades up from black.
 
@@ -722,10 +722,17 @@ Done when:
 - [ ] 1. The screen is black before the compositor loses it, at most 350 ms after the request to sleep (compositor log, P50).
 - [ ] 2. After the wake the first visible picture comes up from black, without a grey or bright frame (phone video, P50).
 - [ ] 3. The desktop is never visible after the wake before the lock screen.
-- [ ] 4. Sleep is never prevented or late: with a fade that hangs, the machine still sleeps within 2 s (VM, forced failure).
-- [ ] 5. The screen never stays black after the wake: the picture is fully there at most 3 s after the console returns, also when the fade fails (VM, forced failure).
+- [x] 4. Sleep is never prevented or late: with a fade that hangs, the machine still sleeps within 2 s (VM, forced failure). — bằng chứng: VM 2026-12-26, build with a forced 3 s hang while drawing: request 23.714 s, kernel suspend entry 24.122 s, so 0.41 s.
+- [x] 5. The screen never stays black after the wake: the picture is fully there at most 3 s after the console returns, also when the fade fails (VM, forced failure). — bằng chứng: VM 2026-12-26: without any lock screen the picture is complete 1.25 s after the wake; with a forced 3 s hang in the middle of the reveal it still comes back, 3.6 s after the wake.
 - [ ] 6. Ten sleeps in a row on the P50 without a hang.
-- [ ] 7. The effect follows the switch "Animate windows when they open and close" in Settings.
+- [x] 7. The effect follows the switch "Animate windows when they open and close" in Settings. — bằng chứng: VM 2026-12-26: with the switch off the screen cuts as before (`tmp/a022/cases.sh off`), with it on it fades.
 
 Out of scope: hibernation, removing the console move of the NVIDIA script, the time the laptop panel itself needs to light up.
 
+Duyệt: OCHNA-A022, 2026-12-26, owner: "cách 1" (fade; not the removal of the console move).
+
+Progress 2026-12-26:
+- `cosmic-comp` 0009 (`backend/render/sleep_fade.rs`): the compositor holds its logind delay lock for 340 ms and darkens to black by 280 ms; after the console is back it holds black until the lock screen is drawn, at most 500 ms, then fades it in within 350 ms.
+- Test: `tmp/a022/sleep-vm.sh`, a sleep that stops before the hardware (`pm_test` freezer), with two units that move the console like `nvidia-sleep.sh`. Released 0.1+ochna53: brightness 208 cut to 0, after the wake 0, 208, 0, 207 within 0.2 s, which is the flash the owner sees. New build: 206 down to 0 in about 0.2 s, black during both console moves, then up from 0 to 206 in 0.35 s without a jump.
+- Ten sleeps in a row in the VM: ten complete fades, no crash. Criterion 6 still needs the P50.
+- After the wake the P50 needed about 1.8 s to draw its first frame (2026-12-25, `OCHNA-A009`); the screen is black during that time.
