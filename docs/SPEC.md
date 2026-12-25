@@ -541,15 +541,50 @@ Cái gì: mỗi PR được kiểm lỗi cú pháp, bản vá vỡ và bảo m�
 Vì sao: làm lâu dài và theo dõi được.
 
 Done when:
-- [ ] 1. Cú pháp mọi script shell và Python; lỗi thì check `gate` đỏ (PR thử).
-- [ ] 2. Mọi bản vá `desktop/patches/` áp được lên commit đã ghim, gồm `libcosmic`; lỗi thì `gate` đỏ.
+- [x] 1. Cú pháp mọi script shell và Python; lỗi thì check `gate` đỏ (PR thử). — bằng chứng: PR 12 (one broken shell script, one broken Python script, 2026-12-25), run 51710569852: `checks` and `gate` failed, merge state `BLOCKED`; closed without a merge.
+- [x] 2. Mọi bản vá `desktop/patches/` áp được lên commit đã ghim, gồm `libcosmic`; lỗi thì `gate` đỏ. — bằng chứng: PR 13 (one `cosmic-applets` patch with a wrong context line, 2026-12-25), run 51710574656: `checks` and `gate` failed, merge state `BLOCKED`; closed without a merge. The unchanged patches pass in PR 11.
 - [x] 3. Thành phần có bản vá đổi được build; thành phần không đổi thì bỏ qua. — bằng chứng: PR 1 build `cosmic-greeter` đạt (run 49139645346, 11 phút); PR 2 và 3 job `build` bị bỏ qua.
 - [x] 4. `shellcheck` và `cargo audit` chạy và không chặn merge. — bằng chứng: PR 2 và 3 job `report` đỏ, `gate` xanh, merge được.
 - [x] 5. Quét bí mật của GitHub (secret scanning, push protection) bật. — bằng chứng: `gh api repos/ginotrinh/33-ochna-os` ghi cả hai `enabled`.
-- [ ] 6. `main` chỉ nhận thay đổi qua PR có `gate` đạt, kể cả của chủ repo; tác vụ kernel theo lịch ghi `status` lên nhánh `kernel-status`.
+- [x] 6. `main` chỉ nhận thay đổi qua PR có `gate` đạt, kể cả của chủ repo; tác vụ kernel theo lịch ghi `status` lên nhánh `kernel-status`. — bằng chứng: branch protection has `gate` required and `enforce_admins` true; scheduled run 50764937463 (2026-12-21) passed and the bot committed `1af2eb2` on `kernel-status` (`built=6.18.70`, `checked=2026-12-21`).
 
 Ngoài phạm vi: chạy máy ảo trong CI; tự cài lên P50.
 
 Duyệt: ba lớp và bắt buộc CI đạt mới merge, 2026-12-13.
 
 Duyệt: tiêu chí 6, trạng thái kernel sang nhánh riêng ("làm (a)"), 2026-12-14.
+
+### Đối chiếu SPEC OCHNA-A012 (2026-12-25)
+
+- Done when: 6 of 6 met, evidence beside each criterion.
+- Plan: two trial pull requests (12 and 13) instead of one, because `checks` stops at the first failing step.
+- Decisions on the way: none that change the SPEC.
+
+## OCHNA-A014: glass taskbar with three styles
+
+What: the COSMIC panel bars (the owner's single bottom bar, and the panel and dock of the image default) are drawn as Aero glass: a tinted translucent fill, a gloss band over the upper half and a light top rim, over the blur that the theme already enables. Three styles can be switched in Settings, Desktop, Appearance: Aero blue (default), Aero clear, white glass; a fourth entry keeps the upstream look. Mockup: `docs/mockups/taskbar.py`.
+
+Why: the owner asked for a taskbar like Windows 7 Aero and picked mockup B, keeping A and C as choices.
+
+Design:
+- The choice is one cosmic-config key, `io.ochna.Taskbar` v1 `style`: `aero-blue`, `aero-clear`, `white-glass`, `off`. A missing or unknown value means `aero-blue`. No field is added to the panel configuration.
+- Patches: `cosmic-panel` draws the style, `cosmic-settings` adds the selector.
+- Aero blue uses light text and icons in the applets.
+- The opacity setting of a panel scales the alpha of the style.
+
+Done when:
+- [ ] 1. Each style is drawn on the bar (VM screenshots, over the wallpaper and over a dark window).
+- [x] 2. Choosing a style in Appearance changes the bar without logging out. — bằng chứng: VM 2026-12-14, clicking "Aero blue" in Settings redrew the panel and the dock in the running session.
+- [ ] 3. Text and icons are readable in every style, and the glow of running apps is visible.
+- [x] 4. A bad value of `style` gives the default look and no crash. — bằng chứng: VM 2026-12-14, `style` set to `"broken"` drew Aero blue and `cosmic-panel` kept running.
+- [ ] 5. Blur is visible on the P50 and `anim-log-summary.py --check` on a P50 log passes.
+- [ ] 6. The P50 receives it through `ochna-update` and the owner accepts it.
+
+Out of scope: edge refraction, the round Start button of the mockup, the tray layout, window title bars.
+
+Duyệt: 2026-12-14, "B đi em, nhưng cho phép tùy chỉnh sang A và C ở menu appearance trong system settings để anh tùy chỉnh qua lại nhé. ngoài ra làm luôn đi, ko cần chờ đâu, vì anh đang dùng luôn rồi".
+
+Progress 2026-12-16: desktop CI run 38 built `b84a61b`; `cosmic-panel` 1.11.0+ochna38 and `cosmic-settings` 1.11.0+ochna38 are in `tmp/deb-49835818499`, and `docs/test-runs/run58-taskbar-trial.txt` points at them. Waiting for the review, then the P50 trial.
+
+Progress 2026-12-17: P50 run 58 passed the style and crash-fix trial. Owner installed ochna38 (`dpkg` 00:16) and switched Aero blue, Aero clear, White glass, and Aero blue with a maximized Chrome window; the bar and dock stayed every time, 3 `cosmic-panel` and 13 `cosmic-applet` processes, and the journal has no panel panic. Criteria stay open where the run gives no evidence for them.
+

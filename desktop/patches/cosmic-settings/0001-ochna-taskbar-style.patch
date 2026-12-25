@@ -1,0 +1,133 @@
+diff --git a/cosmic-settings/src/pages/desktop/appearance/mod.rs b/cosmic-settings/src/pages/desktop/appearance/mod.rs
+index 7ab3061..84ed118 100644
+--- a/cosmic-settings/src/pages/desktop/appearance/mod.rs
++++ b/cosmic-settings/src/pages/desktop/appearance/mod.rs
+@@ -14,7 +14,7 @@ use std::sync::Arc;
+ use cosmic::app::ContextDrawer;
+ //TODO: use embedded cosmic-files for portability
+ use cosmic::config::CosmicTk;
+-use cosmic::cosmic_config::{Config, ConfigSet, CosmicConfigEntry};
++use cosmic::cosmic_config::{Config, ConfigGet, ConfigSet, CosmicConfigEntry};
+ use cosmic::cosmic_theme::palette::{FromColor, Hsv, Srgb};
+ use cosmic::cosmic_theme::{CornerRadii, Density, Roundness, ThemeBuilder, ThemeMode};
+ #[cfg(feature = "xdg-portal")]
+@@ -60,6 +60,8 @@ pub struct Page {
+     drawer: drawer::Content,
+     roundness: Roundness,
+     density: Density,
++    // OCHNA-A014: taskbar glass style, one of TASKBAR_STYLES
++    taskbar_style: &'static str,
+ 
+     theme_manager: theme_manager::Manager,
+ 
+@@ -91,6 +93,7 @@ impl From<theme_manager::Manager> for Page {
+             drawer: drawer::Content::from(&theme_manager),
+             roundness: theme_builder.corner_radii.into(),
+             density: cosmic::config::interface_density(),
++            taskbar_style: read_taskbar_style(),
+             theme_manager,
+             tk_config,
+             day_time: true,
+@@ -125,6 +128,7 @@ pub enum Message {
+     Autoswitch(bool),
+     DarkMode(bool),
+     Density(Density),
++    TaskbarStyle(&'static str),
+     ThemeModeUpdate(ThemeMode),
+ 
+     DrawerOpen(ContextView),
+@@ -256,6 +260,17 @@ impl Page {
+                 });
+             }
+ 
++            // OCHNA-A014: the panel watches this key and rebuilds its bars.
++            Message::TaskbarStyle(style) => {
++                match Config::new(TASKBAR_CONFIG_ID, 1) {
++                    Ok(config) => match config.set(TASKBAR_STYLE_KEY, style) {
++                        Ok(()) => self.taskbar_style = style,
++                        Err(err) => tracing::error!(?err, style, "cannot store the taskbar style"),
++                    },
++                    Err(err) => tracing::error!(?err, "cannot open the taskbar style config"),
++                }
++            }
++
+             Message::Density(density) => {
+                 self.density = density;
+                 theme_staged = self.theme_manager.set_spacing(density.into());
+@@ -696,6 +711,7 @@ impl page::Page<crate::pages::Message> for Page {
+             sections.insert(mode_and_colors::section()),
+             sections.insert(style::section()),
+             sections.insert(interface_density()),
++            sections.insert(taskbar_style()),
+             sections.insert(window_management()),
+             sections.insert(experimental()),
+             sections.insert(reset_button()),
+@@ -769,6 +785,51 @@ impl page::Page<crate::pages::Message> for Page {
+     }
+ }
+ 
++// OCHNA-A014: cosmic-config namespace shared with cosmic-panel (src/taskbar.rs there)
++const TASKBAR_CONFIG_ID: &str = "io.ochna.Taskbar";
++const TASKBAR_STYLE_KEY: &str = "style";
++
++/// The stored style; a missing or unknown value is the default, as in the panel.
++fn read_taskbar_style() -> &'static str {
++    let value = Config::new(TASKBAR_CONFIG_ID, 1)
++        .ok()
++        .and_then(|config| config.get::<String>(TASKBAR_STYLE_KEY).ok());
++    match value.as_deref() {
++        Some("aero-clear") => "aero-clear",
++        Some("white-glass") => "white-glass",
++        Some("off") => "off",
++        _ => "aero-blue",
++    }
++}
++
++pub fn taskbar_style() -> Section<crate::pages::Message> {
++    crate::slab!(descriptions {
++        blue = fl!("taskbar-style", "aero-blue");
++        clear = fl!("taskbar-style", "aero-clear");
++        white = fl!("taskbar-style", "white-glass");
++        off = fl!("taskbar-style", "off");
++    });
++
++    Section::default()
++        .title(fl!("taskbar-style"))
++        .descriptions(descriptions)
++        .view::<Page>(move |_binder, page, section| {
++            let descriptions = &section.descriptions;
++            let radio = |label, value: &'static str| {
++                settings::item::builder(label).radio(value, Some(page.taskbar_style), Message::TaskbarStyle)
++            };
++
++            settings::section()
++                .title(&section.title)
++                .add(radio(&descriptions[blue], "aero-blue"))
++                .add(radio(&descriptions[clear], "aero-clear"))
++                .add(radio(&descriptions[white], "white-glass"))
++                .add(radio(&descriptions[off], "off"))
++                .apply(Element::from)
++                .map(crate::pages::Message::Appearance)
++        })
++}
++
+ pub fn interface_density() -> Section<crate::pages::Message> {
+     crate::slab!(descriptions {
+         comfortable = fl!("interface-density", "comfortable");
+diff --git a/i18n/en/cosmic_settings.ftl b/i18n/en/cosmic_settings.ftl
+index b27e2f7..231b734 100644
+--- a/i18n/en/cosmic_settings.ftl
++++ b/i18n/en/cosmic_settings.ftl
+@@ -432,6 +432,12 @@ style = Style
+     .more = more
+     .glass-opacity = Glass opacity
+ 
++taskbar-style = Taskbar style
++    .aero-blue = Aero blue
++    .aero-clear = Aero clear
++    .white-glass = White glass
++    .off = Standard
++
+ interface-density = Interface density
+     .comfortable = Comfortable
+     .compact = Compact
