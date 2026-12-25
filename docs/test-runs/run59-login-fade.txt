@@ -1,0 +1,41 @@
+Run 59: trial of the login fade through black on the P50 (OCHNA-A016), cosmic-comp 0.1+ochna35.2.
+
+The package was built in a VM with cargo build --release (the release profile, LTO as released) and repackaged
+from the released +ochna35; it is not a CI build. It was built before one unused function was deleted from
+patch 0004; the behaviour is the same.
+
+Do not leave this trial unconfirmed overnight: 5 minutes after the first log out without "confirm", the old
+compositor comes back and the login screen restarts, which ends your session and stops the user jobs (Linger=no,
+04:00 job).
+
+Before you start: switch the input method to English. Save your work, step 3 logs you out.
+
+1. Install (the old package is kept and a guard is armed):
+
+sudo sed -i 's/^slide_overshoot_pct = 22$/slide_overshoot_pct = 0/' /etc/ochna/transitions.conf && sudo ~/Desktop/projects/33-ochna-os/tmp/wt-fade/desktop/comp-trial.sh install ~/Desktop/projects/33-ochna-os/tmp/deb-a016/cosmic-comp_0.1+ochna35.2_amd64.deb /var/cache/apt/archives/cosmic-comp_0.1+ochna35_amd64.deb gino
+
+2. Check the version, it must say 0.1+ochna35.2:
+
+dpkg-query -W -f='${Version}\n' cosmic-comp
+
+3. Log out from the power menu, then log in. The login screen already runs the new compositor.
+   Watch: the login screen darkens, stays black, the desktop fades up, then the bar fades in and rises a little
+   from the bottom.
+   Nothing should slide sideways. A phone video (60 frames per second) helps judge smoothness.
+
+4. If it works, keep it (within 5 minutes of the log out):
+
+sudo ~/Desktop/projects/33-ochna-os/tmp/wt-fade/desktop/comp-trial.sh confirm
+
+5. Copy the login screen's trace for the frame figures:
+
+sudo cp /var/lib/cosmic-greeter/ochna-comp.log /tmp/greeter-comp.log && sudo chmod 644 /tmp/greeter-comp.log
+
+If the screen stays black or you cannot log in: do nothing for 5 minutes, the old compositor comes back.
+To go back by hand at any time, then log out:
+
+sudo ~/Desktop/projects/33-ochna-os/tmp/wt-fade/desktop/comp-trial.sh undo
+
+Report: whether it is smooth, whether the bar now appears gently enough, and whether the black time feels too long
+or too short (login_hold_ms in /etc/ochna/transitions.conf changes it without a rebuild). "undo" restores the old
+compositor but leaves slide_overshoot_pct = 0, so the old bar slide no longer bounces.

@@ -1,0 +1,48 @@
+RUN 60: login fade on the P50 (OCHNA-A016)
+==========================================
+Package: cosmic-comp 0.1+ochna42, from desktop
+run 42, the build that will be published.
+
+Before you start:
+- switch the input method to English
+- save your work, step 3 logs you out
+
+STEP 1 (install)
+----------------
+cd ~/Desktop/projects/33-ochna-os
+cd tmp/rc-51740487951/desktop-cosmic-comp
+sudo dpkg -i cosmic-comp_0.1+ochna42_amd64.deb
+
+STEP 2 (check)
+--------------
+dpkg-query -W cosmic-comp
+
+Wanted: 0.1+ochna42
+
+STEP 3 (look)
+-------------
+Log out from the power menu, then log in.
+
+Wanted, in this order:
+- the login screen darkens, nothing moves
+- black for a moment
+- the desktop fades up, no bright flash
+- the bar rises a little from the bottom
+
+A phone video helps to judge the smoothness.
+
+STEP 4 (tell Claude)
+--------------------
+Say "run 60 xong", and whether the fade was
+smooth and the black time felt right.
+
+IF SOMETHING IS WRONG
+---------------------
+Screen black for more than 10 seconds:
+press Ctrl+Alt+F3 and log in as text.
+
+Then, also to go back at any other time:
+
+cd /var/cache/apt/archives
+sudo dpkg -i cosmic-comp_0.1+ochna35_amd64.deb
+sudo systemctl restart cosmic-greeter

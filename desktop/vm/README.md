@@ -1,0 +1,11 @@
+# desktop/vm: build and try desktop components in a VM
+
+One script per step, each a single call, so an agent (and dsh, where every sandbox escape needs an approval) does not poll by hand.
+
+- `vm.sh start | stop | ssh <cmd> | put <src...> <dst>`: the throwaway VM in `~/vms/ochna33` (overlay on `out/ochna-base.qcow2` of the main checkout). After `start`: `vm.sh ssh 'mount /dev/vdb /scratch'`. Before `stop`: `vm.sh ssh sync`.
+- `vm-build.sh <component> [--no-lto]`: builds `/scratch/comp/<component>` in the VM and waits (up to 45 min, `VM_BUILD_TIMEOUT`). A release build of cosmic-comp takes about 18 min, `--no-lto` about 3 min. A package for the owner is built without `--no-lto`. In dsh, give the bash call a timeout of 3000000 ms.
+- `comp-repack.sh <version>`: in the VM, puts the built cosmic-comp into the released package at `/scratch/comp/old.deb` under a new version: `vm.sh ssh "bash -s 0.1+ochna35.3" < desktop/vm/comp-repack.sh`.
+- `login-test.sh <out dir> [password]`: one login with the P50's `transitions.conf` and the owner's bar layout; screen dumps, both compositor logs, `bar-check.py` and `anim-log-summary.py --check`.
+- `login-capture.py`, `bar-check.py`: the parts `login-test.sh` uses.
+
+The P50 boots with `drm_kms_helper.fbdev_emulation=0`. For fade tests, add it to the VM boot entry (`/boot/efi/loader/entries/ochna-*.conf`) and remove it after.

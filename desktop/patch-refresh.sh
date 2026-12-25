@@ -16,7 +16,8 @@ cleanup() {
     rmdir "$WT" 2>/dev/null || true
 }
 trap cleanup EXIT
-mapfile -t FILES < <(git -C "$SRC" status --short | awk '{print $2}')
+# OCHNA-A016: files the index knows (changed or added to git); untracked build directories are not part of a patch.
+mapfile -t FILES < <(git -C "$SRC" diff --name-only HEAD)
 
 # Base: pinned commit plus the patches sorted before P, staged, so the diff below holds only P's part.
 git -C "$SRC" worktree add -q --detach "$WT/base" HEAD
