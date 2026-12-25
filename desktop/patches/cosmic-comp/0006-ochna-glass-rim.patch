@@ -1,0 +1,399 @@
+diff --git a/src/backend/render/glass_rim.rs b/src/backend/render/glass_rim.rs
+new file mode 100644
+index 0000000..82cf640
+--- /dev/null
++++ b/src/backend/render/glass_rim.rs
+@@ -0,0 +1,102 @@
++// OCHNA-A017: the glass rim of windows, menus and notifications (shaders/glass_rim.frag).
++// WHY in the compositor: it is the only place that draws every window, so COSMIC, GTK and XWayland apps get the same
++// frame, and the menus and notifications of all COSMIC programs get it without a change in each of them.
++
++use std::{borrow::Borrow, cell::RefCell, collections::HashMap};
++
++use cosmic::Theme;
++use smithay::{
++    backend::renderer::{
++        element::{Element, Id, Kind},
++        gles::{
++            GlesError, GlesPixelProgram, GlesRenderer, Uniform, UniformName, UniformType, element::PixelShaderElement,
++        },
++    },
++    reexports::wayland_server::protocol::wl_surface::WlSurface,
++    utils::{IsAlive, Logical, Rectangle},
++    wayland::compositor::with_states,
++};
++
++use crate::{
++    backend::render::{Key, element::AsGlowRenderer},
++    utils::prelude::*,
++    wayland::handlers::{background_effect::ComputedBlurRegionCachedState, corner_radius::surface_corners},
++};
++
++static GLASS_RIM_SHADER: &str = include_str!("./shaders/glass_rim.frag");
++
++struct GlassRimShader(GlesPixelProgram);
++/// Radii, opacity and output scale a cached element was made for.
++type Settings = ([u8; 4], f32, f64);
++type Cache = RefCell<HashMap<Key, (Settings, PixelShaderElement)>>;
++
++/// The id under which the rim of a menu or notification is cached; it lives as long as the surface.
++struct SurfaceRimId(Id);
++
++/// Compile the shader into the renderer's context, called once per renderer with the other shaders.
++pub fn init(renderer: &mut GlesRenderer) -> Result<(), GlesError> {
++    let shader = renderer.compile_custom_pixel_shader(
++        GLASS_RIM_SHADER,
++        &[UniformName::new("radius", UniformType::_4f), UniformName::new("scale", UniformType::_1f)],
++    )?;
++    renderer.egl_context().user_data().insert_if_missing(|| GlassRimShader(shader));
++    Ok(())
++}
++
++/// Whether the theme wants the rim: light and frosted, like the glass itself. Dark, high contrast and solid themes keep
++/// the upstream border, so turning the frosted look off in Settings is the way back to the standard frame.
++pub fn wanted(theme: &Theme) -> bool {
++    let theme = theme.cosmic();
++    theme.frosted_windows && !theme.is_dark && !theme.is_high_contrast
++}
++
++/// The rim along the inside of `geo`. The element is cached per `key`, so an unchanged rim causes no new damage.
++pub fn element<R: AsGlowRenderer>(
++    renderer: &R,
++    key: impl Into<Key>,
++    geo: Rectangle<i32, Local>,
++    radii: [u8; 4],
++    alpha: f32,
++    scale: f64,
++) -> PixelShaderElement {
++    let user_data = Borrow::<GlesRenderer>::borrow(renderer.glow_renderer()).egl_context().user_data();
++    user_data.insert_if_missing(|| Cache::new(HashMap::new()));
++    let mut cache = user_data.get::<Cache>().unwrap().borrow_mut();
++    cache.retain(|key, _| match key {
++        Key::Static(id) => id.upgrade().is_some(),
++        Key::Group(group) => group.upgrade().is_some(),
++        Key::Window(_, window) => window.alive(),
++    });
++
++    let settings = (radii, alpha, scale);
++    let key = key.into();
++    if cache.get(&key).is_none_or(|(old, _)| *old != settings) {
++        let shader = user_data.get::<GlassRimShader>().expect("Custom Shaders not initialized").0.clone();
++        let uniforms = vec![Uniform::new("radius", radii.map(f32::from)), Uniform::new("scale", scale as f32)];
++        let element = PixelShaderElement::new(shader, geo.as_logical(), None, alpha, uniforms, Kind::Unspecified);
++        cache.insert(key.clone(), (settings, element));
++    }
++    let element = &mut cache.get_mut(&key).unwrap().1;
++    if element.geometry(1.0.into()).to_logical(1) != geo.as_logical() {
++        element.resize(geo.as_logical(), None);
++    }
++    element.clone()
++}
++
++/// The rim of a menu or notification: only for a surface that asked for blur and has round corners, which is how the
++/// COSMIC toolkit marks its glass surfaces. None for every other surface, for example a GTK menu.
++pub fn for_surface<R: AsGlowRenderer>(
++    renderer: &R,
++    surface: &WlSurface,
++    geo: Rectangle<i32, Logical>,
++    alpha: f32,
++    scale: f64,
++) -> Option<PixelShaderElement> {
++    let (id, radii) = with_states(surface, |states| {
++        states.cached_state.get::<ComputedBlurRegionCachedState>().current().blur_region.as_ref()?;
++        let radii = surface_corners(states, geo.size).filter(|radii| radii.iter().any(|r| *r > 0))?;
++        let id = states.data_map.get_or_insert_threadsafe(|| SurfaceRimId(Id::new())).0.clone();
++        Some((id, radii))
++    })?;
++    Some(element(renderer, id, geo.as_local(), radii, alpha, scale))
++}
+diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
+index e5907b6..20c16c3 100644
+--- a/src/backend/render/mod.rs
++++ b/src/backend/render/mod.rs
+@@ -29,7 +29,7 @@ use crate::{
+     shell::{
+         CosmicMappedRenderElement, OutputId, OverviewMode, SeatExt, Trigger, WorkspaceDelta,
+         WorkspaceRenderElement,
+-        element::CosmicMappedKey,
++        element::{CosmicMappedKey, window::CosmicWindowRenderElement},
+         focus::{FocusTarget, Stage, render_input_order, target::WindowGroup},
+         grabs::{SeatMenuGrabState, SeatMoveGrabState},
+         layout::tiling::ANIMATION_DURATION,
+@@ -90,6 +90,7 @@ use smithay_egui::EguiState;
+ pub mod animations;
+ pub mod cursor;
+ pub mod element;
++pub mod glass_rim;
+ pub mod ochna;
+ pub mod shadow;
+ pub mod wayland;
+@@ -447,6 +448,8 @@ pub fn init_shaders(renderer: &mut GlesRenderer) -> Result<(), GlesError> {
+         ],
+     )?;
+     let blur_shaders = BlurShaders::compile(renderer)?;
++    // OCHNA-A017
++    glass_rim::init(renderer)?;
+ 
+     let egl_context = renderer.egl_context();
+     egl_context
+@@ -887,6 +890,15 @@ where
+                     .map(|id| id.namespace_for_workspace(workspace_idx))
+                     .unwrap_or(workspace_idx);
+ 
++                // OCHNA-A017: glass rim over the menus of the taskbar
++                if glass_rim::wanted(&theme)
++                    && let Some(rim) = glass_rim::for_surface(renderer, popup.wl_surface(), geometry.to_local(output).as_logical(), 1.0, scale)
++                {
++                    elements.extend(
++                        crop_to_output(CosmicWindowRenderElement::Border(rim).into()).map(Into::into),
++                    );
++                }
++
+                 push_render_elements_from_surface_tree(
+                     renderer,
+                     popup.wl_surface(),
+@@ -940,6 +952,16 @@ where
+                     .map(|id| id.namespace_for_workspace(workspace_idx))
+                     .unwrap_or(workspace_idx);
+ 
++                // OCHNA-A017: glass rim over notifications and other glass layers; the bars have their own
++                if glass_rim::wanted(&theme)
++                    && !matches!(layer.namespace(), "Panel" | "Dock" | "cosmic-greeter")
++                    && let Some(rim) = glass_rim::for_surface(renderer, layer.wl_surface(), padded, ochna_alpha, scale)
++                {
++                    elements.extend(
++                        crop_to_output(CosmicWindowRenderElement::Border(rim).into()).map(Into::into),
++                    );
++                }
++
+                 push_render_elements_from_surface_tree(
+                     renderer,
+                     layer.wl_surface(),
+diff --git a/src/backend/render/shaders/glass_rim.frag b/src/backend/render/shaders/glass_rim.frag
+new file mode 100644
+index 0000000..733c03a
+--- /dev/null
++++ b/src/backend/render/shaders/glass_rim.frag
+@@ -0,0 +1,53 @@
++precision highp float;
++uniform float alpha;
++#if defined(DEBUG_FLAGS)
++uniform float tint;
++#endif
++uniform vec2 size;
++varying vec2 v_coords;
++
++// OCHNA-A017: the thin rim of a glass pane, drawn inside the edge of a window, menu or notification.
++// A 1 px line, white where the edge faces the top left and dark blue where it faces the bottom right, and a soft
++// trace of pink on the left and light blue on the right, 3 px deep.
++uniform vec4 radius; // top left, top right, bottom right, bottom left, in logical pixels
++uniform float scale;
++
++const vec3 DARK = vec3(0.078, 0.235, 0.431);
++const vec3 PINK = vec3(1.0, 0.667, 0.863);
++const vec3 BLUE = vec3(0.471, 0.863, 1.0);
++
++void main() {
++    vec2 at = v_coords * size;
++    vec2 from_center = at - size * 0.5;
++    float r = from_center.x < 0.0
++        ? (from_center.y < 0.0 ? radius.x : radius.w)
++        : (from_center.y < 0.0 ? radius.y : radius.z);
++
++    // distance to the edge of the rounded rectangle, positive inside, and the direction the nearest edge faces
++    vec2 q = abs(from_center) - size * 0.5 + r;
++    float inside = r - min(max(q.x, q.y), 0.0) - length(max(q, 0.0));
++    vec2 n = q.x > 0.0 && q.y > 0.0 ? normalize(q) : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
++    n *= vec2(from_center.x < 0.0 ? -1.0 : 1.0, from_center.y < 0.0 ? -1.0 : 1.0);
++
++    float half_px = 0.5 / scale;
++    float cover = smoothstep(-half_px, half_px, inside);
++    float line = cover * (1.0 - smoothstep(1.0 - half_px, 1.0 + half_px, inside));
++    float glow = cover * clamp(1.0 - inside / 3.0, 0.0, 1.0);
++
++    float white = 0.95 * line * clamp(max(-n.x, -n.y), 0.0, 1.0);
++    float dark = 0.28 * line * clamp(max(n.x, n.y), 0.0, 1.0) * (1.0 - white);
++    float pink = 0.28 * glow * clamp(-n.x, 0.0, 1.0);
++    float blue = 0.40 * glow * clamp(n.x, 0.0, 1.0);
++
++    // premultiplied: the colour trace first, the line over it
++    vec4 color = vec4(PINK * pink + BLUE * blue, pink + blue);
++    vec4 edge = vec4(vec3(white) + DARK * dark, white + dark);
++    color = (edge + color * (1.0 - edge.a)) * alpha;
++
++    #if defined(DEBUG_FLAGS)
++    if (tint == 1.0)
++        color = vec4(0.0, 0.3, 0.0, 0.2) + color * 0.8;
++    #endif
++
++    gl_FragColor = color;
++}
+diff --git a/src/shell/element/stack.rs b/src/shell/element/stack.rs
+index faa872a..d789aaa 100644
+--- a/src/shell/element/stack.rs
++++ b/src/shell/element/stack.rs
+@@ -4,7 +4,7 @@ use super::{
+ };
+ use crate::{
+     backend::render::{
+-        IndicatorShader, Key, Usage, cursor::CursorState, element::AsGlowRenderer,
++        IndicatorShader, Key, Usage, cursor::CursorState, element::AsGlowRenderer, glass_rim,
+         shadow::ShadowShader, wayland::SurfaceRenderElement,
+     },
+     hooks::{Decorations, HOOKS},
+@@ -681,6 +681,12 @@ impl CosmicStack {
+                 0
+             };
+ 
++            // OCHNA-A017: glass rim over the menus of COSMIC apps
++            if glass_rim::wanted(&theme) {
++                windows[active].push_popup_rims(renderer, window_loc, scale, alpha, &mut |rim| {
++                    push(CosmicStackRenderElement::Border(rim))
++                });
++            }
+             windows[active].push_popup_render_elements(
+                 renderer,
+                 window_loc,
+@@ -831,16 +837,16 @@ impl CosmicStack {
+ 
+             if !maximized {
+                 let (r, g, b, a) = theme.cosmic().bg_divider().into_components();
+-                push_above(CosmicStackRenderElement::Border(IndicatorShader::element(
+-                    renderer,
+-                    Key::Window(Usage::Border, window_key.clone()),
+-                    geo.to_i32_round().as_local(),
+-                    1,
+-                    radii.unwrap_or([0; 4]),
+-                    a * alpha,
+-                    scale.x,
+-                    [r, g, b],
+-                )));
++                let key = Key::Window(Usage::Border, window_key.clone());
++                let geo = geo.to_i32_round().as_local();
++                let radii = radii.unwrap_or([0; 4]);
++                // OCHNA-A017: same choice as for a single window
++                let border = if glass_rim::wanted(&theme) {
++                    glass_rim::element(renderer, key, geo, radii, alpha, scale.x)
++                } else {
++                    IndicatorShader::element(renderer, key, geo, 1, radii, a * alpha, scale.x, [r, g, b])
++                };
++                push_above(CosmicStackRenderElement::Border(border));
+             };
+ 
+             let radii = radii.map(|[_, _, c, d]| [0, 0, c, d]);
+diff --git a/src/shell/element/surface.rs b/src/shell/element/surface.rs
+index 58cdd8b..f9bc6bb 100644
+--- a/src/shell/element/surface.rs
++++ b/src/shell/element/surface.rs
+@@ -1,6 +1,7 @@
+ use crate::{
+     backend::render::{
+         element::AsGlowRenderer,
++        glass_rim,
+         wayland::{SurfaceRenderElement, push_render_elements_from_surface_tree},
+     },
+     shell::focus::target::PointerFocusTarget,
+@@ -25,6 +26,7 @@ use smithay::{
+         renderer::{
+             ImportAll, Renderer, buffer_has_alpha,
+             element::{Kind, RenderElementStates, surface::KindEvaluation},
++            gles::element::PixelShaderElement,
+             utils::RendererSurfaceStateUserData,
+         },
+     },
+@@ -879,6 +881,28 @@ impl CosmicSurface {
+         self.0.user_data()
+     }
+ 
++    /// OCHNA-A017: the glass rims of this window's open menus, at the same places as `push_popup_render_elements` draws
++    /// the menus. X11 menus have none.
++    pub fn push_popup_rims<R: AsGlowRenderer>(
++        &self,
++        renderer: &R,
++        location: Point<i32, Physical>,
++        scale: Scale<f64>,
++        alpha: f32,
++        push: &mut dyn FnMut(PixelShaderElement),
++    ) {
++        let WindowSurface::Wayland(toplevel) = self.0.underlying_surface() else { return };
++        for (popup, popup_offset) in PopupManager::popups_for_surface(toplevel.wl_surface()) {
++            let mut geometry = popup.geometry().to_f64();
++            geometry.loc += location.to_f64().to_logical(scale) + popup_offset.to_f64();
++            if let Some(rim) =
++                glass_rim::for_surface(renderer, popup.wl_surface(), geometry.to_i32_round(), alpha, scale.x)
++            {
++                push(rim);
++            }
++        }
++    }
++
+     pub fn push_popup_render_elements<R>(
+         &self,
+         renderer: &mut R,
+diff --git a/src/shell/element/window.rs b/src/shell/element/window.rs
+index 15277a0..5c0e8be 100644
+--- a/src/shell/element/window.rs
++++ b/src/shell/element/window.rs
+@@ -1,6 +1,6 @@
+ use crate::{
+     backend::render::{
+-        IndicatorShader, Key, Usage, cursor::CursorState, element::AsGlowRenderer,
++        IndicatorShader, Key, Usage, cursor::CursorState, element::AsGlowRenderer, glass_rim,
+         shadow::ShadowShader, wayland::SurfaceRenderElement,
+     },
+     hooks::{Decorations, HOOKS},
+@@ -384,6 +384,12 @@ impl CosmicWindow {
+                 0
+             };
+ 
++            // OCHNA-A017: glass rim over the menus of COSMIC apps
++            if glass_rim::wanted(&theme) {
++                p.window.push_popup_rims(renderer, window_loc, scale, alpha, &mut |rim| {
++                    push(CosmicWindowRenderElement::Border(rim).into())
++                });
++            }
+             p.window.push_popup_render_elements(
+                 renderer,
+                 window_loc,
+@@ -526,10 +532,12 @@ impl CosmicWindow {
+             location
+         };
+ 
+-        let (mut geo, bg_divider) = self.0.with_program(|p| {
++        let (mut geo, bg_divider, glass) = self.0.with_program(|p| {
++            let theme = p.theme.lock().unwrap();
+             (
+                 SpaceElement::geometry(&p.window).to_f64(),
+-                p.theme.lock().unwrap().cosmic().bg_divider(),
++                theme.cosmic().bg_divider(),
++                glass_rim::wanted(&theme),
+             )
+         });
+         geo.loc += location.to_f64().to_logical(scale);
+@@ -545,17 +553,15 @@ impl CosmicWindow {
+                 CosmicMappedKey(CosmicMappedKeyInner::Window(Arc::downgrade(&self.0.0)));
+ 
+             let (r, g, b, a) = bg_divider.into_components();
+-            let elem = CosmicWindowRenderElement::Border(IndicatorShader::element(
+-                renderer,
+-                Key::Window(Usage::Border, window_key.clone()),
+-                geo.to_i32_round().as_local(),
+-                1,
+-                radii,
+-                a * alpha,
+-                scale.x,
+-                [r, g, b],
+-            ));
+-            push_above(elem);
++            let key = Key::Window(Usage::Border, window_key.clone());
++            let geo = geo.to_i32_round().as_local();
++            // OCHNA-A017: the glass rim replaces the flat divider line on the light glass theme
++            let border = if glass {
++                glass_rim::element(renderer, key, geo, radii, alpha, scale.x)
++            } else {
++                IndicatorShader::element(renderer, key, geo, 1, radii, a * alpha, scale.x, [r, g, b])
++            };
++            push_above(CosmicWindowRenderElement::Border(border));
+         }
+ 
+         self.0.with_program(|p| {

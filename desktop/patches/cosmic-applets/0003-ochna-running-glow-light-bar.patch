@@ -1,0 +1,51 @@
+diff --git a/cosmic-app-list/src/app.rs b/cosmic-app-list/src/app.rs
+index 15d027f..8846b3c 100755
+--- a/cosmic-app-list/src/app.rs
++++ b/cosmic-app-list/src/app.rs
+@@ -587,9 +587,21 @@ fn window_menu_style(selected: bool) -> cosmic::theme::Button {
+     }
+ }
+ 
+-/// OCHNA-D11: white glass glow along a bar, transparent at both ends.
+-fn glow(_theme: &cosmic::Theme, strength: f32, vertical: bool) -> Background {
+-    let at = |a: f32| cosmic::iced::Color::from_rgba(1.0, 1.0, 1.0, a * strength);
++/// OCHNA-A014: colour of the glow of running apps: white on a bar with light text, the accent on a bar with dark text.
++/// WHY: the clear taskbar styles are light, and a white glow on them could not be seen. The panel gives the applets the
++/// dark theme on Aero blue only, so `is_dark` tells the two apart.
++fn glow_color(theme: &cosmic::Theme, alpha: f32) -> cosmic::iced::Color {
++    let cosmic = theme.cosmic();
++    if cosmic.is_dark {
++        cosmic::iced::Color::from_rgba(1.0, 1.0, 1.0, alpha)
++    } else {
++        cosmic::iced::Color { a: alpha, ..cosmic.accent_color().into() }
++    }
++}
++
++/// OCHNA-D11: glass glow along a bar, transparent at both ends.
++fn glow(theme: &cosmic::Theme, strength: f32, vertical: bool) -> Background {
++    let at = |a: f32| glow_color(theme, a * strength);
+     let angle = if vertical { std::f32::consts::PI } else { std::f32::consts::FRAC_PI_2 };
+     Background::Gradient(cosmic::iced::Gradient::Linear(
+         cosmic::iced::gradient::Linear::new(cosmic::iced::Radians(angle))
+@@ -600,8 +612,10 @@ fn glow(_theme: &cosmic::Theme, strength: f32, vertical: bool) -> Background {
+ }
+ 
+ /// OCHNA-D11: liquid glass bubble behind a running app: white gloss strongest at the top, thinning downwards.
+-fn running_glow(_theme: &cosmic::Theme, strength: f32) -> Background {
+-    let white = |a: f32| cosmic::iced::Color::from_rgba(1.0, 1.0, 1.0, a * strength);
++fn running_glow(theme: &cosmic::Theme, strength: f32) -> Background {
++    // OCHNA-A014: a light bar needs less of the accent than a dark one needs white
++    let strength = if theme.cosmic().is_dark { strength } else { strength * 0.6 };
++    let white = |a: f32| glow_color(theme, a * strength);
+     Background::Gradient(cosmic::iced::Gradient::Linear(
+         cosmic::iced::gradient::Linear::new(cosmic::iced::Radians(std::f32::consts::PI))
+             .add_stop(0.0, white(0.55))
+@@ -628,7 +642,7 @@ fn app_list_icon_style(selected: bool, running: bool) -> cosmic::theme::Button {
+                 // OCHNA-D11: bright rim, the edge of the glass bubble
+                 border_width: if running { 1.0 } else { a.border_width },
+                 border_color: if running {
+-                    cosmic::iced::Color::from_rgba(1.0, 1.0, 1.0, if selected { 0.85 } else { 0.55 })
++                    glow_color(theme, if selected { 0.85 } else { 0.55 })
+                 } else {
+                     a.border_color
+                 },

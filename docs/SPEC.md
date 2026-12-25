@@ -620,3 +620,74 @@ Duyệt: 2026-12-14, "giữ thứ tự em đề xuất, em làm nhé".
 
 Progress 2026-12-25: the selector is in `desktop/patches/cosmic-settings/0002-ochna-cursor-theme.patch`. The first trial stayed on WhiteSur after "Standard", an upstream fault of `cosmic-comp` fixed in `desktop/patches/cosmic-comp/0005-ochna-cursor-chosen-theme.patch`. "Standard" is Adwaita, the system default of Ubuntu before this package.
 
+## OCHNA-A017: glass menus, notifications and window frames
+
+Status: approved, look B. Looks A and C stay in the mockup for reference.
+
+What: the menus that open from the taskbar, the menus of COSMIC apps, the notifications and the window frames get one glass look that matches the taskbar. Mockups: `docs/mockups/desktop-glass.py`.
+
+- Look A: dark blue glass for menus and notifications, thin glass rim around windows.
+- Look B: light glass for menus and notifications, thin glass rim (light at the top left, dark at the bottom right, a trace of pink and blue at the sides) on all of them.
+- Look C: light glass for menus and notifications, thick translucent frame around windows, like Windows 7.
+
+Why: on Aero blue the menus open as black boxes with a cyan accent, the unthemed dark look of COSMIC, because `ochna-theme` writes the light theme only and the panel gives its applets the dark one (VM screenshots 2026-12-25). The owner chose the order cursor, glass menus and notifications, window frames on 2026-12-14, and the iPhone rim on 2026-12-01 (`HANDOFF.md` item 17).
+
+Done when:
+- [x] 1. With Aero blue, the sound, power and network menus open in the chosen look, no black box (VM screenshots). — bằng chứng: VM 2026-12-25, trial build, screenshots `tmp/a017/shots/v1-{sound,power,network}.png`; the bar keeps its light text.
+- [x] 2. The menus of a COSMIC app and a notification use the same look (VM screenshots). — bằng chứng: VM 2026-12-25, File menu of cosmic-files with the package of desktop run 45 (id 51753296333), two notifications with a trial build of the same patch (`tmp/a017/shots/rc-filemenu.png`, `clear-dark.png`).
+- [x] 3. Text in menus and notifications has a contrast of at least 4.5:1 over the wallpaper and over a black window (measured). — bằng chứng: VM 2026-12-25, `tmp/a017/contrast.py`: final fill, everything behind it black: lowest 5.3:1 in the sound menu (run 45 package), 6.1:1 in a notification. The blue close icon of a notification is weaker there; it is not text.
+- [x] 4. Every window has the chosen frame, COSMIC, GTK and XWayland apps alike; a maximized window has none (VM screenshots). — bằng chứng: VM 2026-12-25, cosmic-files, zenity and xterm have the rim, maximized cosmic-files has none (`tmp/a017/win1.png`, `apps-max.png`).
+- [ ] 5. Opening a menu and dragging a window stay smooth on the P50 (`anim-log-summary.py --check` and the owner).
+- [ ] 6. The P50 receives it through `ochna-update` and the owner accepts it.
+
+Out of scope: menus that apps draw themselves (Chromium, Firefox, VS Code, GTK), icons, the login screen.
+
+Duyệt: OCHNA-A017, look B (light glass with the iPhone rim), 2026-12-25, owner: "mẫu 2 đi em".
+
+Progress 2026-12-25:
+- The rim is drawn by `cosmic-comp` (patch 0006), the glass fill by `libcosmic` (patch 0002). `cosmic-panel` tells its applets with `OCHNA_POPUP_THEME` that only the bar needs light text (patch 0003).
+- The 3 px accent frame around the active window is off by default in the light theme (`active_hint` 0): it covered the rim. Focus shows in the coloured window buttons and the stronger shadow.
+- The fill is 0.80 at the top, 0.61 at 42% and 0.54 at the bottom, close to the mockup with its gloss. Owner, 2026-12-25, asked to choose between the first trial (0.86 to 0.68) and a clearer glass: "2 đi em".
+- Ways back, checked in the VM: dark mode keeps the upstream menus and frame; the taskbar styles white glass and off show the same light menus; no panel, applet or compositor crash while switching.
+- Desktop run 45 (id 51753296333, commit of the clearer fill): all 25 artifacts, 33 packages installed in the VM without an error. `login-test.sh` PASS with the fade through black on (`drm_kms_helper.fbdev_emulation=0`, as on the P50).
+- After suspend and wake the VM screen stays black, with run 45 and with run 42 alike. Cause: the virtual graphics card, not OchnaOS. The kernel driver `virtio_gpu` has no suspend or resume functions (6.18.65 source, `virtgpu_drv.c`), so the card forgets its buffers; the kernel accepted all 28 drawing calls of the traced run without an error, and a compositor started after the wake stays black too. The VM cannot test sleep of the display; the P50 has to.
+
+
+## OCHNA-A018: glass rim on buttons, taskbar tiles and folders
+
+Status: draft, waits for the owner's look at the mockup `docs/mockups/desktop-motion.html` (button "Viền kính").
+
+What: the rim of OCHNA-A017 on small things: the window buttons, the filled buttons of COSMIC apps, the tiles of running apps on the taskbar, and the folder icons.
+
+Why: the owner chose the iPhone rim for buttons, dock, frames and folders on 2026-12-01 (`HANDOFF.md` item 17); frames, menus and notifications have it since OCHNA-A017.
+
+Done when:
+- [ ] 1. The close, minimize and maximize buttons and the filled buttons have the rim in the light theme (VM screenshots).
+- [ ] 2. The tiles of running apps have the rim in every glass taskbar style (VM screenshots).
+- [ ] 3. The folder icons have the rim at the sizes used in Files and in the dock, and stay sharp (VM screenshots).
+- [ ] 4. Dark mode and high contrast keep the upstream look, and button text keeps at least 4.5:1 (measured).
+- [ ] 5. The P50 receives it through `ochna-update` and the owner accepts it.
+
+Out of scope: app icons other than folders (own icon set, backlog 2), apps that draw their own buttons (Chromium, Firefox, VS Code).
+
+## OCHNA-A019: motion of windows and workspaces
+
+Status: draft, waits for the owner's choice of style 1 or 2 in the mockup `docs/mockups/desktop-motion.html`. It is criterion 2 of stage 6 round 4.
+
+What: opening, closing, minimizing and restoring a window and switching workspaces each have one short effect.
+
+- Style 1, light, like macOS: a window opens from 92% size and fades in; closing is the reverse and shorter; workspaces slide.
+- Style 2, tilted glass, like Aero: a window also tilts back while it opens, closes and minimizes; both workspaces shrink a little while they slide.
+
+Why: `cosmic-comp` animates minimizing and workspace switching, but a window appears and disappears at once.
+
+Done when:
+- [ ] 1. Opening takes at most 280 ms, closing 200 ms, minimizing and restoring 300 ms, a workspace switch 460 ms (compositor log).
+- [ ] 2. A window that opens takes keyboard input at once; the effect never delays typing (VM).
+- [ ] 3. A closed window fades out although its app is gone, also when the app crashes, and leaves nothing on the screen (VM).
+- [ ] 4. No effect for menus, notifications and the login; full screen and the lock screen work as before (VM).
+- [ ] 5. One setting turns the new effects off, without a restart.
+- [ ] 6. At least 85% of frames on the next vblank and no gap over 2 vblanks on the P50 at 4K (`anim-log-summary.py --check`).
+- [ ] 7. The P50 receives it through `ochna-update` and the owner accepts it.
+
+Out of scope: the genie shape of macOS minimizing, wobbly windows, the workspace overview.

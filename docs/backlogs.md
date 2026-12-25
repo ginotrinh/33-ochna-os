@@ -115,3 +115,14 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 - Type: idea. Status: in progress. SPEC: `docs/SPEC.md`, section OCHNA-A015.
 
+### OCHNA-A017: glass menus, notifications and window frames
+
+- Type: idea. Status: in progress, look B approved 2026-12-25. SPEC: `docs/SPEC.md`, section OCHNA-A017. Mockup: `docs/mockups/desktop-glass.py`.
+
+### OCHNA-A018: glass rim on buttons, taskbar tiles and folders
+
+- Type: idea. Status: SPEC draft 2026-12-25, mockup `docs/mockups/desktop-motion.html`.
+
+### OCHNA-A019: motion of windows and workspaces
+
+- Type: idea. Status: SPEC draft 2026-12-25, two styles in the mockup `docs/mockups/desktop-motion.html`.

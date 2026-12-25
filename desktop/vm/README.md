@@ -9,3 +9,5 @@ One script per step, each a single call, so an agent (and dsh, where every sandb
 - `login-capture.py`, `bar-check.py`: the parts `login-test.sh` uses.
 
 The P50 boots with `drm_kms_helper.fbdev_emulation=0`. For fade tests, add it to the VM boot entry (`/boot/efi/loader/entries/ochna-*.conf`) and remove it after.
+
+Sleep: after a suspend (`deep`) the VM screen stays black until a reboot, because the kernel driver `virtio_gpu` has no suspend or resume functions. That is not an OchnaOS fault; test sleep of the display on the P50. An idle VM suspends by itself and then ssh times out: run `systemctl mask sleep.target suspend.target` in it before a long wait.

@@ -1,0 +1,53 @@
+diff --git a/src/app.rs b/src/app.rs
+index 99eca8c..03d7723 100644
+--- a/src/app.rs
++++ b/src/app.rs
+@@ -546,17 +546,18 @@ impl CosmicNotifications {
+                     })),
+                 ),
+             ));
+-            let rad_xs = self.core.system_theme().cosmic().radius_xs();
++            // OCHNA-A017: same radius as the glass card in libcosmic
++            let rad_s = self.core.system_theme().cosmic().radius_s();
+ 
+             tasks.push(
+                 corner_radius(
+                     p_id,
+                     // TODO use the theme for this and the cards...
+                     Some(CornerRadius {
+-                        top_left: rad_xs[0].round() as u32,
+-                        top_right: rad_xs[1].round() as u32,
+-                        bottom_left: rad_xs[2].round() as u32,
+-                        bottom_right: rad_xs[3].round() as u32,
++                        top_left: rad_s[0].round() as u32,
++                        top_right: rad_s[1].round() as u32,
++                        bottom_left: rad_s[2].round() as u32,
++                        bottom_right: rad_s[3].round() as u32,
+                     }),
+                 )
+                 .discard(),
+@@ -837,7 +838,8 @@ impl cosmic::Application for CosmicNotifications {
+                 size.width = size.width.max(1.);
+                 size.height = size.height.max(1.);
+                 p.2 = Some(size);
+-                let rad_xs = self.core.system_theme().cosmic().radius_xs();
++                // OCHNA-A017: same radius as the glass card in libcosmic
++                let rad_s = self.core.system_theme().cosmic().radius_s();
+ 
+                 let pending = std::mem::take(&mut self.pending_notifications);
+ 
+@@ -847,10 +849,10 @@ impl cosmic::Application for CosmicNotifications {
+                         id,
+                         // TODO use the theme for this and the cards...
+                         Some(CornerRadius {
+-                            top_left: rad_xs[0].round() as u32,
+-                            top_right: rad_xs[1].round() as u32,
+-                            bottom_left: rad_xs[2].round() as u32,
+-                            bottom_right: rad_xs[3].round() as u32,
++                            top_left: rad_s[0].round() as u32,
++                            top_right: rad_s[1].round() as u32,
++                            bottom_left: rad_s[2].round() as u32,
++                            bottom_right: rad_s[3].round() as u32,
+                         }),
+                     )
+                     .discard(),

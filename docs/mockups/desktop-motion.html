@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OchnaOS: chuyển động và viền kính</title>
+<!-- OCHNA-A018 and OCHNA-A019: clickable mockup. desktop-motion.py puts the wallpaper and the font in. -->
+<style>
+@font-face{font-family:"RC";src:url(__FONT__)}
+*{box-sizing:border-box}
+body{margin:0;background:#dcebf8;color:#0b2a4a;font:17px/1.45 RC,"Roboto Condensed",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:12px}
+h1{font-size:22px;margin:4px 0 10px}
+#fit{position:relative;width:100%;aspect-ratio:1000/625;overflow:hidden;border-radius:12px;box-shadow:0 8px 26px rgba(10,34,70,.28)}
+#stage{position:absolute;left:0;top:0;width:1000px;height:625px;transform-origin:0 0;overflow:hidden;background:#4a90d6}
+#desks{position:absolute;inset:0;perspective:1400px}
+.desk{position:absolute;inset:0;background:url(__WALL__) center/cover;overflow:hidden}
+#d2{transform:translateX(100%)}
+#d2 .win{left:240px;top:110px}
+.win{position:absolute;left:210px;top:70px;width:560px;height:380px;border-radius:16px;background:rgba(224,238,251,.86);box-shadow:0 18px 44px rgba(10,34,70,.36);overflow:hidden}
+.win:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 1px 1px 0 rgba(255,255,255,.95),inset -1px -1px 0 rgba(20,60,110,.28),inset 2px 0 3px rgba(255,170,220,.28),inset -2px 0 3px rgba(120,220,255,.4)}
+.head{height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;font-size:18px;background:rgba(255,255,255,.4)}
+.dot{width:17px;height:17px;border-radius:50%;background:#1559a8}
+.dot.x{background:#8f0d1e}
+.row{display:flex;align-items:center;gap:14px;padding:9px 20px;font-size:19px;border-top:1px solid rgba(20,60,110,.12)}
+.btn{position:absolute;right:20px;bottom:18px;padding:8px 24px;border-radius:19px;background:#1559a8;color:#fff;font-size:19px}
+.folder{position:absolute;left:34px;width:96px;text-align:center;font-size:17px;color:#fff;text-shadow:0 1px 4px rgba(8,28,58,.8)}
+.folder .f{margin:0 auto 4px}
+.f{position:relative;width:66px;height:50px;border-radius:9px;background:linear-gradient(#8fd3fb,#4aa9ea)}
+.f:before{content:"";position:absolute;left:0;top:-7px;width:30px;height:14px;border-radius:7px 7px 0 0;background:#6fc0f3}
+.row .f{width:40px;height:30px;border-radius:6px}
+.row .f:before{top:-4px;width:18px;height:8px;border-radius:4px 4px 0 0}
+#bar{position:absolute;left:0;right:0;bottom:0;height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;color:#fff;font-size:18px;background:linear-gradient(rgba(62,103,150,.74),rgba(18,44,78,.84));border-top:1px solid rgba(255,255,255,.85)}
+.tile{width:44px;height:40px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.2)}
+.tile .f{width:28px;height:21px;border-radius:5px}
+.tile .f:before{top:-3px;width:13px;height:6px;border-radius:3px 3px 0 0}
+.tile i{width:26px;height:26px;border-radius:7px;background:#142c48}
+#bar span{margin-left:auto}
+/* OCHNA-A018: the rim of windows, on small things: 1 px line, light at the top left, dark at the bottom right */
+.rim .dot,.rim .btn,.rim .tile,.rim .f{box-shadow:inset 1px 1px 0 rgba(255,255,255,.85),inset -1px -1px 0 rgba(8,34,72,.38),0 2px 5px rgba(8,28,58,.28)}
+.rim .btn,.rim .dot{background-image:linear-gradient(rgba(255,255,255,.34),rgba(255,255,255,0) 52%)}
+.rim .tile{background:linear-gradient(rgba(255,255,255,.46),rgba(255,255,255,.14))}
+.rim .f{background-image:linear-gradient(rgba(255,255,255,.45),rgba(255,255,255,0) 50%),linear-gradient(#8fd3fb,#4aa9ea)}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+button{min-height:48px;border:1px solid #9dbbd9;border-radius:12px;background:#fff;color:#0b2a4a;font:inherit}
+button[aria-pressed=true]{background:#1559a8;border-color:#1559a8;color:#fff}
+button:focus-visible{outline:3px solid #0b2a4a;outline-offset:2px}
+h2{font-size:18px;margin:16px 0 0}
+p{margin:6px 0 0}
+</style>
+<main>
+<h1>OchnaOS: chuyển động và viền kính</h1>
+<div id="fit"><div id="stage" class="rim">
+  <div id="desks">
+    <div class="desk" id="d1">
+      <div class="folder" style="top:44px"><div class="f"></div>Projects</div>
+      <div class="folder" style="top:150px"><div class="f"></div>Pictures</div>
+      <div class="win" id="win">
+        <div class="head"><b class="dot x"></b><b class="dot"></b><b class="dot"></b>&nbsp;Files</div>
+        <div class="row"><div class="f"></div>Documents</div><div class="row"><div class="f"></div>Downloads</div>
+        <div class="row"><div class="f"></div>Music</div><div class="row"><div class="f"></div>Projects</div>
+        <div class="btn">Open</div>
+      </div>
+    </div>
+    <div class="desk" id="d2"><div class="win"><div class="head"><b class="dot x"></b><b class="dot"></b><b class="dot"></b>&nbsp;Workspace 2</div></div></div>
+  </div>
+  <div id="bar"><div class="tile" id="icon"><div class="f"></div></div><div class="tile"><i></i></div><span>Dec 25, 16:20</span></div>
+</div></div>
+
+<h2>Kiểu chuyển động</h2>
+<div class="keys">
+  <button data-style="1" aria-pressed="true">1. Nhẹ, kiểu macOS</button>
+  <button data-style="2" aria-pressed="false">2. Nghiêng kính, kiểu Aero</button>
+</div>
+<h2>Bấm để xem</h2>
+<div class="keys">
+  <button id="toggle">Đóng cửa sổ</button>
+  <button id="mini">Thu nhỏ</button>
+  <button id="space">Đổi workspace</button>
+  <button id="all">Chạy hết</button>
+</div>
+<div class="keys">
+  <button id="slow" aria-pressed="false">Chậm 4 lần</button>
+  <button id="rim" aria-pressed="true">Viền kính: bật</button>
+</div>
+<p id="say" aria-live="polite">Viền kính áp cho nút, ô trên taskbar và thư mục.</p>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const fit = () => { $("stage").style.transform = "scale(" + $("fit").clientWidth / 1000 + ")"; };
+addEventListener("resize", fit); fit();
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const state = { style: 1, slow: 1, win: "open", desk: 1, busy: false };
+const win = $("win");
+const OUT = "cubic-bezier(.16,1,.3,1)", IN = "cubic-bezier(.5,0,.75,0)", BOTH = "cubic-bezier(.65,0,.2,1)";
+
+// Where the window goes when minimized: from its centre to the centre of its taskbar tile, in stage pixels.
+const DX = 34 - 490, DY = 599 - 260;
+const REST = "translate(0,0) perspective(1200px) rotateX(0deg) scale(1)";
+const far = { 1: "translate(0,0) perspective(1200px) rotateX(0deg) scale(.92)",
+              2: "translate(0,18px) perspective(1200px) rotateX(-16deg) scale(.94)" };
+const down = { 1: `translate(${DX}px,${DY}px) perspective(1200px) rotateX(0deg) scale(.07)`,
+               2: `translate(${DX}px,${DY}px) perspective(1200px) rotateX(-55deg) scale(.07)` };
+
+// Runs one effect and resolves when it is over; the last frame stays.
+function play(el, frames, ms, easing) {
+  const f = calm.matches ? [{ opacity: frames[0].opacity ?? 1, transform: frames.at(-1).transform }, frames.at(-1)] : frames;
+  return el.animate(f, { duration: ms * state.slow, easing, fill: "both" }).finished;
+}
+const moves = {
+  open: () => play(win, [{ transform: far[state.style], opacity: 0 }, { transform: REST, opacity: 1 }], state.style === 1 ? 220 : 280, OUT),
+  close: () => play(win, [{ transform: REST, opacity: 1 }, { transform: far[state.style], opacity: 0 }], state.style === 1 ? 150 : 200, IN),
+  mini: () => play(win, [{ transform: REST, opacity: 1 }, { opacity: .9, offset: .65 }, { transform: down[state.style], opacity: 0 }], 300, BOTH),
+  back: () => play(win, [{ transform: down[state.style], opacity: 0 }, { opacity: .9, offset: .35 }, { transform: REST, opacity: 1 }], 300, OUT),
+  space: () => {
+    const to = state.desk === 1 ? 2 : 1, dir = to === 2 ? -1 : 1, small = state.style === 2;
+    const at = (x, s) => ({ transform: `translateX(${x}%) scale(${s})`, borderRadius: s < 1 ? "18px" : "0" });
+    const path = (a, b) => small ? [at(a, 1), { ...at(a, .9), offset: .25 }, { ...at(b, .9), offset: .75 }, at(b, 1)] : [at(a, 1), at(b, 1)];
+    const old = $("d" + state.desk), next = $("d" + to), ms = small ? 460 : 340;
+    state.desk = to;
+    return Promise.all([play(old, path(0, 100 * dir), ms, BOTH), play(next, path(-100 * dir, 0), ms, BOTH)]);
+  },
+};
+function label() {
+  $("toggle").textContent = state.win === "closed" ? "Mở cửa sổ" : "Đóng cửa sổ";
+  $("mini").textContent = state.win === "mini" ? "Mở lại từ taskbar" : "Thu nhỏ";
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const steps = {
+  async toggle() { const open = state.win === "closed"; if (state.win === "mini") await moves.back(); await moves[open ? "open" : "close"](); state.win = open ? "open" : "closed"; },
+  async mini() { if (state.win === "closed") { await moves.open(); state.win = "open"; await wait(200); } const back = state.win === "mini"; await moves[back ? "back" : "mini"](); state.win = back ? "open" : "mini"; },
+  async space() { await moves.space(); },
+  async all() {
+    if (state.desk === 2) { await moves.space(); await wait(300); }
+    if (state.win === "open") { await steps.toggle(); await wait(400); }
+    if (state.win === "mini") { state.win = "closed"; }
+    for (const s of ["toggle", "mini", "mini", "space", "space"]) { await steps[s](); label(); await wait(500); }
+  },
+};
+// One effect at a time: a tap during an effect is ignored. A window effect first goes back to workspace 1.
+for (const id of ["toggle", "mini", "space", "all"]) $(id).onclick = async () => {
+  if (state.busy) return;
+  state.busy = true;
+  try {
+    if (state.desk === 2 && (id === "toggle" || id === "mini")) await moves.space();
+    await steps[id]();
+  } finally { state.busy = false; label(); }
+};
+for (const b of document.querySelectorAll("[data-style]")) b.onclick = () => {
+  state.style = +b.dataset.style;
+  for (const o of document.querySelectorAll("[data-style]")) o.setAttribute("aria-pressed", o === b);
+  $("all").click();
+};
+$("slow").onclick = e => { state.slow = state.slow === 1 ? 4 : 1; e.target.setAttribute("aria-pressed", state.slow === 4); };
+$("rim").onclick = e => { const on = $("stage").classList.toggle("rim"); e.target.setAttribute("aria-pressed", on); e.target.textContent = "Viền kính: " + (on ? "bật" : "tắt"); };
+</script>
+</html>
