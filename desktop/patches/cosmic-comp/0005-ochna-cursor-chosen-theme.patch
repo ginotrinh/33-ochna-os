@@ -1,0 +1,60 @@
+diff --git a/src/backend/render/cursor.rs b/src/backend/render/cursor.rs
+index 02da068..9a723e2 100644
+--- a/src/backend/render/cursor.rs
++++ b/src/backend/render/cursor.rs
+@@ -311,17 +311,53 @@ struct SvgCursorMeta {
+     delay: u32,
+ }
+ 
++/// OCHNA-A015: whether the vector cursor `svg` comes from the theme that also provides the bitmap cursor, or from
++/// one closer to the chosen theme. Each is the cursor's path and how many themes were inherited to reach it.
++/// WHY: the vector lookup walks on through the inherited themes. With Adwaita (bitmap only) chosen in
++/// `~/.icons/default` and WhiteSur (both) as the system default, it returned WhiteSur's vector cursor.
++/// ponytail: at equal depth in two themes the bitmap wins, also when the chosen theme has only vector cursors and the
++/// system default only bitmaps; telling them apart needs the walk order, which xcursor does not return.
++fn svg_belongs_to_choice(
++    svg: &(std::path::PathBuf, usize),
++    bitmap: Option<&(std::path::PathBuf, usize)>,
++) -> bool {
++    let theme_dir = |path: &std::path::Path| path.ancestors().nth(2).map(std::path::Path::to_path_buf);
++    bitmap.is_none_or(|bitmap| svg.1 < bitmap.1 || theme_dir(&svg.0) == theme_dir(&bitmap.0))
++}
++
++#[cfg(test)]
++mod svg_choice_tests {
++    use super::svg_belongs_to_choice;
++
++    #[test]
++    fn a_fallback_theme_does_not_win_with_its_vector_cursor() {
++        let at = |path: &str, depth| (std::path::PathBuf::from(path), depth);
++        let bitmap = at("/usr/share/icons/Adwaita/cursors/default", 1);
++        assert!(!svg_belongs_to_choice(&at("/usr/share/icons/WhiteSur/cursors_scalable/default", 1), Some(&bitmap)));
++        assert!(!svg_belongs_to_choice(&at("/usr/share/icons/WhiteSur/cursors_scalable/default", 2), Some(&bitmap)));
++        assert!(svg_belongs_to_choice(&at("/usr/share/icons/Adwaita/cursors_scalable/default", 1), Some(&bitmap)));
++        assert!(svg_belongs_to_choice(&at("/home/u/.icons/Mine/cursors_scalable/default", 0), Some(&bitmap)));
++        assert!(svg_belongs_to_choice(&at("/usr/share/icons/WhiteSur/cursors_scalable/default", 2), None));
++    }
++}
++
+ /// Resolves a scalable (SVG) cursor for `shape`
+ fn load_svg_icon(theme: &CursorTheme, shape: CursorIcon) -> Option<Vec<SvgFrame>> {
+     let shape_name = shape.to_string();
+     let options = usvg::Options::default();
++    let bitmap = cursor_aliases(&shape_name)
++        .iter()
++        .copied()
++        .chain(std::iter::once(shape_name.as_str()))
++        .find_map(|name| theme.load_icon_with_depth(name));
+     for name in cursor_aliases(&shape_name)
+         .iter()
+         .copied()
+         .chain(std::iter::once(shape_name.as_str()))
+     {
+-        if let Some(dir) = theme.load_scalable(name)
+-            && let Some(frames) = parse_svg_dir(&dir, &options)
++        if let Some(svg) = theme.load_scalable_with_depth(name)
++            && svg_belongs_to_choice(&svg, bitmap.as_ref())
++            && let Some(frames) = parse_svg_dir(&svg.0, &options)
+         {
+             return Some(frames);
+         }
