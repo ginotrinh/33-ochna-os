@@ -7,12 +7,56 @@
 //! Exit: 0 updated (or, with --check, changes pending) | 3 nothing new | 1 apt failed | 2 usage
 //! Runs `apt-get update`, a simulated `full-upgrade` to list what would change, then the real
 //! `full-upgrade`. Configuration files changed locally are kept (`--force-confold`), so it never stops at a prompt.
+//! While another apt or dpkg runs (apt-daily after a boot), it waits up to LOCK_WAIT.
 
+use std::os::unix::fs::MetadataExt;
 use std::process::{Command, ExitCode, Stdio};
+use std::time::{Duration, Instant};
 
 const DPKG_OPTS: [&str; 4] = ["-o", "Dpkg::Options::=--force-confold", "-o", "Dpkg::Options::=--force-confdef"];
 
+/// What apt-get and dpkg lock while they work.
+const LOCKS: [&str; 4] =
+    ["/var/lib/dpkg/lock-frontend", "/var/lib/dpkg/lock", "/var/lib/apt/lists/lock", "/var/cache/apt/archives/lock"];
+/// How long to wait for another apt; after it apt-get runs anyway and reports the lock itself.
+const LOCK_WAIT: Duration = Duration::from_secs(300);
+
+/// Whether `/proc/locks` text lists a lock on the file with this device and inode.
+fn is_locked(locks: &str, dev: u64, ino: u64) -> bool {
+    let major = ((dev >> 8) & 0xfff) | ((dev >> 32) & !0xfff);
+    let minor = (dev & 0xff) | ((dev >> 12) & !0xff);
+    let id = format!("{major:02x}:{minor:02x}:{ino}");
+    locks.lines().any(|l| l.split_whitespace().any(|field| field == id))
+}
+
+/// The first apt or dpkg lock some process holds now.
+fn locked() -> Option<&'static str> {
+    let locks = std::fs::read_to_string("/proc/locks").ok()?;
+    LOCKS.into_iter().find(|path| std::fs::metadata(path).is_ok_and(|m| is_locked(&locks, m.dev(), m.ino())))
+}
+
+/// Run apt-get once no other apt or dpkg holds a lock. Returns its output with `capture`, else an empty string.
+// OCHNA-U7: DPkg::Lock::Timeout is not enough, apt 3.2.2 applies it to lock-frontend only
 fn apt_get(args: &[&str], capture: bool) -> Result<String, String> {
+    let start = Instant::now();
+    let mut told = false;
+    loop {
+        while let Some(path) = locked().filter(|_| start.elapsed() < LOCK_WAIT) {
+            if !told {
+                println!("ochna-update: another apt or dpkg is running ({path}), waiting");
+                told = true;
+            }
+            std::thread::sleep(Duration::from_secs(2));
+        }
+        let result = run_apt_get(args, capture);
+        // another apt can take the lock between the wait and the run
+        if result.is_ok() || start.elapsed() >= LOCK_WAIT || locked().is_none() {
+            return result;
+        }
+    }
+}
+
+fn run_apt_get(args: &[&str], capture: bool) -> Result<String, String> {
     let mut cmd = Command::new("apt-get");
     cmd.args(args).env("DEBIAN_FRONTEND", "noninteractive").stdin(Stdio::null());
     if capture {
@@ -147,7 +191,16 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::{pending, versions};
+    use super::{is_locked, pending, versions};
+
+    #[test]
+    fn finds_a_lock_by_device_and_inode() {
+        let locks = "1: POSIX  ADVISORY  WRITE 6671 fe:02:131 0 EOF\n2: FLOCK  ADVISORY  WRITE 900 00:1b:77 0 EOF\n";
+        assert!(is_locked(locks, 0xfe02, 131));
+        assert!(!is_locked(locks, 0xfe02, 13));
+        assert!(!is_locked(locks, 0xfe01, 131));
+        assert!(!is_locked("", 0xfe02, 131));
+    }
 
     #[test]
     fn reads_installed_and_candidate() {

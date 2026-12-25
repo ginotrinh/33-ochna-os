@@ -1,0 +1,207 @@
+diff --git a/cosmic-settings/src/pages/desktop/appearance/cursor.rs b/cosmic-settings/src/pages/desktop/appearance/cursor.rs
+new file mode 100644
+index 0000000..52fc161
+--- /dev/null
++++ b/cosmic-settings/src/pages/desktop/appearance/cursor.rs
+@@ -0,0 +1,96 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! OCHNA-A015: the user's cursor theme, WhiteSur or the standard one.
++//!
++//! The choice lives in `~/.icons/default/index.theme`, which cosmic-comp and X11 apps read as the theme named
++//! `default`, and in the GTK `cursor-theme` key. No root; running programs keep their cursor until the next login.
++
++use std::io;
++use std::path::{Path, PathBuf};
++
++pub const WHITESUR: &str = "WhiteSur-cursors";
++pub const STANDARD: &str = "Adwaita";
++const WHITESUR_DIR: &str = "/usr/share/icons/WhiteSur-cursors";
++const SYSTEM_DEFAULT: &str = "/usr/share/icons/default/index.theme";
++
++/// Whether there is a choice to offer: the package `ochna-cursors-whitesur` is installed.
++pub fn available() -> bool {
++    Path::new(WHITESUR_DIR).is_dir()
++}
++
++fn user_file() -> Option<PathBuf> {
++    Some(dirs::home_dir()?.join(".icons/default/index.theme"))
++}
++
++/// The theme an `index.theme` inherits, when it is one of the two on offer.
++fn inherited(text: &str) -> Option<&'static str> {
++    let value = text
++        .lines()
++        .find_map(|line| line.trim().strip_prefix("Inherits")?.trim_start().strip_prefix('='))?;
++    match value.trim() {
++        WHITESUR => Some(WHITESUR),
++        STANDARD => Some(STANDARD),
++        _ => None,
++    }
++}
++
++/// The theme in use after the next login: the user's file, else the system default. None for any other theme, so
++/// the page then shows no choice as selected instead of a wrong one.
++pub fn current() -> Option<&'static str> {
++    let text = user_file()
++        .and_then(|path| std::fs::read_to_string(path).ok())
++        .or_else(|| std::fs::read_to_string(SYSTEM_DEFAULT).ok())?;
++    inherited(&text)
++}
++
++/// Write the file through a temporary one, so a crash never leaves a half-written theme.
++fn write(path: &Path, theme: &str) -> io::Result<()> {
++    if let Some(dir) = path.parent() {
++        std::fs::create_dir_all(dir)?;
++    }
++    let part = path.with_extension("theme.part");
++    std::fs::write(&part, format!("[Icon Theme]\nName=Default\nInherits={theme}\n"))?;
++    std::fs::rename(part, path)
++}
++
++/// Store `theme` for the compositor, X11 apps and GTK apps.
++///
++/// # Errors
++///
++/// Returns an error when the file cannot be written. A failing `gsettings` is only logged: the file already
++/// decides the cursor of the desktop.
++pub fn store(theme: &str) -> io::Result<()> {
++    let path = user_file()
++        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no home directory"))?;
++    write(&path, theme)?;
++    let status = std::process::Command::new("gsettings")
++        .args(["set", "org.gnome.desktop.interface", "cursor-theme", theme])
++        .status();
++    if !status.as_ref().is_ok_and(std::process::ExitStatus::success) {
++        tracing::error!(?status, theme, "cannot store the GTK cursor theme");
++    }
++    Ok(())
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{STANDARD, WHITESUR, inherited, write};
++
++    #[test]
++    fn a_written_choice_is_read_back() {
++        let dir = std::env::temp_dir().join(format!("ochna-cursor-{}", std::process::id()));
++        let path = dir.join("default/index.theme");
++        for theme in [WHITESUR, STANDARD] {
++            write(&path, theme).unwrap();
++            assert_eq!(inherited(&std::fs::read_to_string(&path).unwrap()), Some(theme));
++        }
++        std::fs::remove_dir_all(dir).unwrap();
++    }
++
++    #[test]
++    fn another_theme_selects_nothing() {
++        assert_eq!(inherited("[Icon Theme]\nInherits = Bibata\n"), None);
++        assert_eq!(inherited("[Icon Theme]\nName=Default\n"), None);
++        assert_eq!(inherited("Inherits = Adwaita"), Some(STANDARD));
++    }
++}
+diff --git a/cosmic-settings/src/pages/desktop/appearance/mod.rs b/cosmic-settings/src/pages/desktop/appearance/mod.rs
+index 84ed118..5412675 100644
+--- a/cosmic-settings/src/pages/desktop/appearance/mod.rs
++++ b/cosmic-settings/src/pages/desktop/appearance/mod.rs
+@@ -2,6 +2,7 @@
+ // SPDX-License-Identifier: GPL-3.0-only
+ 
+ pub mod commands;
++pub mod cursor;
+ pub mod drawer;
+ pub mod font_config;
+ pub mod icon_themes;
+@@ -62,6 +63,8 @@ pub struct Page {
+     density: Density,
+     // OCHNA-A014: taskbar glass style, one of TASKBAR_STYLES
+     taskbar_style: &'static str,
++    // OCHNA-A015: cursor theme after the next login, None for a theme that is not on offer
++    cursor_theme: Option<&'static str>,
+ 
+     theme_manager: theme_manager::Manager,
+ 
+@@ -94,6 +97,7 @@ impl From<theme_manager::Manager> for Page {
+             roundness: theme_builder.corner_radii.into(),
+             density: cosmic::config::interface_density(),
+             taskbar_style: read_taskbar_style(),
++            cursor_theme: cursor::current(),
+             theme_manager,
+             tk_config,
+             day_time: true,
+@@ -129,6 +133,7 @@ pub enum Message {
+     DarkMode(bool),
+     Density(Density),
+     TaskbarStyle(&'static str),
++    CursorTheme(&'static str),
+     ThemeModeUpdate(ThemeMode),
+ 
+     DrawerOpen(ContextView),
+@@ -271,6 +276,11 @@ impl Page {
+                 }
+             }
+ 
++            Message::CursorTheme(theme) => match cursor::store(theme) {
++                Ok(()) => self.cursor_theme = Some(theme),
++                Err(err) => tracing::error!(?err, theme, "cannot store the cursor theme"),
++            },
++
+             Message::Density(density) => {
+                 self.density = density;
+                 theme_staged = self.theme_manager.set_spacing(density.into());
+@@ -712,6 +722,7 @@ impl page::Page<crate::pages::Message> for Page {
+             sections.insert(style::section()),
+             sections.insert(interface_density()),
+             sections.insert(taskbar_style()),
++            sections.insert(cursor_theme()),
+             sections.insert(window_management()),
+             sections.insert(experimental()),
+             sections.insert(reset_button()),
+@@ -830,6 +841,32 @@ pub fn taskbar_style() -> Section<crate::pages::Message> {
+         })
+ }
+ 
++/// OCHNA-A015: shown only when the WhiteSur cursors are installed.
++pub fn cursor_theme() -> Section<crate::pages::Message> {
++    crate::slab!(descriptions {
++        whitesur = fl!("cursor-theme", "whitesur");
++        standard = fl!("cursor-theme", "standard");
++    });
++
++    Section::default()
++        .title(fl!("cursor-theme"))
++        .descriptions(descriptions)
++        .show_while::<Page>(|_page| cursor::available())
++        .view::<Page>(move |_binder, page, section| {
++            let descriptions = &section.descriptions;
++            let radio = |label, value: &'static str| {
++                settings::item::builder(label).radio(value, page.cursor_theme, Message::CursorTheme)
++            };
++
++            settings::section()
++                .title(&section.title)
++                .add(radio(&descriptions[whitesur], cursor::WHITESUR))
++                .add(radio(&descriptions[standard], cursor::STANDARD))
++                .apply(Element::from)
++                .map(crate::pages::Message::Appearance)
++        })
++}
++
+ pub fn interface_density() -> Section<crate::pages::Message> {
+     crate::slab!(descriptions {
+         comfortable = fl!("interface-density", "comfortable");
+diff --git a/i18n/en/cosmic_settings.ftl b/i18n/en/cosmic_settings.ftl
+index 231b734..e77347d 100644
+--- a/i18n/en/cosmic_settings.ftl
++++ b/i18n/en/cosmic_settings.ftl
+@@ -438,6 +438,10 @@ taskbar-style = Taskbar style
+     .white-glass = White glass
+     .off = Standard
+ 
++cursor-theme = Cursor (applies at the next login)
++    .whitesur = macOS-like
++    .standard = Standard
++
+ interface-density = Interface density
+     .comfortable = Comfortable
+     .compact = Compact

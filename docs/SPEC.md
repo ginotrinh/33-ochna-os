@@ -575,7 +575,7 @@ Design:
 - The opacity setting of a panel scales the alpha of the style.
 
 Done when:
-- [ ] 1. Each style is drawn on the bar (VM screenshots, over the wallpaper and over a dark window).
+- [x] 1. Each style is drawn on the bar (VM screenshots, over the wallpaper and over a dark window). — bằng chứng: VM 2026-12-25, `cosmic-panel` 1.11.0+ochna38, a black terminal moved behind the bar: Aero blue, Aero clear and White glass each show their tint, gloss band and light rim over both; no panel panic.
 - [x] 2. Choosing a style in Appearance changes the bar without logging out. — bằng chứng: VM 2026-12-14, clicking "Aero blue" in Settings redrew the panel and the dock in the running session.
 - [ ] 3. Text and icons are readable in every style, and the glow of running apps is visible.
 - [x] 4. A bad value of `style` gives the default look and no crash. — bằng chứng: VM 2026-12-14, `style` set to `"broken"` drew Aero blue and `cosmic-panel` kept running.
@@ -589,4 +589,33 @@ Duyệt: 2026-12-14, "B đi em, nhưng cho phép tùy chỉnh sang A và C ở m
 Progress 2026-12-16: desktop CI run 38 built `b84a61b`; `cosmic-panel` 1.11.0+ochna38 and `cosmic-settings` 1.11.0+ochna38 are in `tmp/deb-49835818499`, and `docs/test-runs/run58-taskbar-trial.txt` points at them. Waiting for the review, then the P50 trial.
 
 Progress 2026-12-17: P50 run 58 passed the style and crash-fix trial. Owner installed ochna38 (`dpkg` 00:16) and switched Aero blue, Aero clear, White glass, and Aero blue with a maximized Chrome window; the bar and dock stayed every time, 3 `cosmic-panel` and 13 `cosmic-applet` processes, and the journal has no panel panic. Criteria stay open where the run gives no evidence for them.
+
+Progress 2026-12-25, criterion 3 not met: contrast of the clock against the bar, measured on the VM screenshots (4.5:1 is the usual minimum for text). Over the wallpaper: Aero blue 2.5, Aero clear 13.7, White glass 17.1. Over a black window: Aero blue 6.8, Aero clear 2.5, White glass 1.9. The dark text of Aero clear and White glass disappears over a dark window, and the light text of Aero blue is weak over the bright wallpaper. The owner chose a halo around the text ("taskbar: làm 2").
+
+Progress 2026-12-25, halo: `cosmic-panel` draws a soft halo around the text and icons of every applet, white in Aero clear and White glass, dark blue in Aero blue, none in the upstream look (`desktop/patches/cosmic-panel/0002-ochna-taskbar-halo.patch`). VM screenshots, contrast of the clock against the pixels that touch it, before and after: Aero blue over the wallpaper 3.1 and 7.3, over a black window 10.2 and 11.3; Aero clear 14.3 and 16.7, 2.7 and 12.6; White glass 17.0 and 17.6, 2.8 and 12.5. (The figures of the paragraph above compare the clock with the average of the bar, so they are lower.) Criterion 3 stays open for the glow of running apps, which is weak on White glass, and for the P50.
+
+Duyệt: OCHNA-A014 criterion 3, halo around the text, 2026-12-25, owner: "taskbar: làm 2".
+
+## OCHNA-A015: macOS-like cursor
+
+What: package `ochna-cursors-whitesur` (WhiteSur cursors, GPL-3.0, pinned commit of `vinceliuice/WhiteSur-cursors`), made the default cursor theme of the system, with a choice between it and the standard cursor in Settings, Desktop, Appearance.
+
+Why: the owner asked for the desktop decoration in the order cursor, glass menus and notifications, window frames.
+
+Design:
+- The package follows `desktop/icons/build.sh`: fetched at a pinned commit, licence file shipped, wired into the `desktop` workflow, the apt list, `ochna-desktop` and `docs/ASSETS.md`.
+- System default: the `x-cursor-theme` alternative and a gschema override.
+- Per user: the selector writes `~/.icons/default/index.theme` and the GTK `cursor-theme` key; no root. It applies at the next login.
+
+Done when:
+- [x] 1. The cursor shows on the login screen and the desktop. — bằng chứng: VM 2026-12-25 with `ochna-cursors-whitesur` 0.0~gite190baf6+ochna0: login screen and desktop screenshots show the black WhiteSur arrow; `/usr/share/icons/default/index.theme` resolves to WhiteSur-cursors.
+- [x] 2. The same cursor shows over a COSMIC app, a GTK app and an XWayland or snap app. — bằng chứng: VM 2026-12-25, screenshots over `cosmic-term`, `zenity` (GTK) and `xterm` (XWayland) show the same text cursor with a white edge.
+- [x] 3. The selector returns to the standard cursor and back, after logging in again. — bằng chứng: VM 2026-12-25, `cosmic-settings` 1.11.0+ochna40 and `cosmic-comp` 0.1+ochna41 (desktop runs 40 and 41): after "Standard" and a new login the pointer differs from WhiteSur in 168 pixels of the crop, after "macOS-like" and a new login in 0; `~/.icons/default/index.theme` and the GTK key follow each choice.
+- [ ] 4. The P50 receives it through `ochna-update` and the owner accepts it.
+
+Out of scope: animated or per-app cursor themes.
+
+Duyệt: 2026-12-14, "giữ thứ tự em đề xuất, em làm nhé".
+
+Progress 2026-12-25: the selector is in `desktop/patches/cosmic-settings/0002-ochna-cursor-theme.patch`. The first trial stayed on WhiteSur after "Standard", an upstream fault of `cosmic-comp` fixed in `desktop/patches/cosmic-comp/0005-ochna-cursor-chosen-theme.patch`. "Standard" is Adwaita, the system default of Ubuntu before this package.
 

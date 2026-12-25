@@ -15,7 +15,7 @@ OWN=(cosmic-app-library cosmic-applets cosmic-bg cosmic-comp cosmic-files cosmic
 OWN+=(cosmic-idle cosmic-launcher cosmic-notifications cosmic-osd cosmic-osk cosmic-panel cosmic-randr cosmic-screenshot)
 OWN+=(cosmic-session cosmic-settings cosmic-settings-daemon cosmic-term cosmic-wallpapers cosmic-workspaces pop-launcher)
 # ochna-aero-theme is not listed: it depends on this package.
-OWN+=(xdg-desktop-portal-cosmic adw-gtk3 ochna-icons-whitesur)
+OWN+=(xdg-desktop-portal-cosmic adw-gtk3 ochna-icons-whitesur ochna-cursors-whitesur)
 OWN+=(fcitx5 fcitx5-unikey fcitx5-config-qt fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt5 fcitx5-frontend-qt6)
 # OCHNA-G7: carry xrdb to installed machines.
 # BUG: no desktop package pulled xrdb, so cosmic-comp logged "`xrdb` not found, cannot update Xresources" and XWayland

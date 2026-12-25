@@ -42,7 +42,7 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 ### OCHNA-A005: đồng hồ trên OchnaOS hiện giờ UTC
 
-- Loại: lỗi nhỏ. Trạng thái: P50 đã chỉnh tay 2026-12-08 (ảnh anh chụp: đồng hồ `9:38 AM` khớp giờ máy ảnh); còn mở phần trình cài.
+- Loại: lỗi nhỏ. Trạng thái: xong. P50 set by hand 2026-12-08; the installer asks for the time zone since 2026-12-11, and the published `ochna-install` 0.1.0+ochna35 has it.
 - Ảnh anh chụp lúc 09:33 giờ máy cho thấy thanh trên của OchnaOS ghi `2:33 AM`, lệch đúng 7 giờ: múi giờ đang là UTC. Màn đăng nhập cũng hiện giờ UTC (clip #80, #81).
 - Chỉnh tay trên máy đã cài: `sudo timedatectl set-timezone Asia/Ho_Chi_Minh` (đã chạy được trên P50).
 - Việc cần quyết khi làm: trình cài `ochna-install` có hỏi múi giờ hay đặt mặc định không (chưa kiểm hiện nó làm gì).
@@ -110,3 +110,8 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Type: idea. Status: in progress. SPEC: `docs/SPEC.md`, section OCHNA-A014. Mockup: `docs/mockups/taskbar.py`.
 - Found and fixed 2026-12-15: a maximized window turns the bar opaque, and aero clear and white glass then asked for a gradient alpha above 1, which made tiny-skia panic. The panel's own panic message never reached the journal (only exit code 101); it showed after adding a panic hook that prints to stderr, in a throwaway build.
 - 2026-12-16: desktop CI run 38 built the fix, packages in `tmp/deb-49835818499`; run 58 sheet updated (it was blocked for ochna37).
+
+### OCHNA-A015: macOS-like cursor
+
+- Type: idea. Status: in progress. SPEC: `docs/SPEC.md`, section OCHNA-A015.
+

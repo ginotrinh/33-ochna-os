@@ -1,0 +1,316 @@
+diff --git a/cosmic-panel-bin/src/halo.frag b/cosmic-panel-bin/src/halo.frag
+new file mode 100644
+index 0000000..deaccb7
+--- /dev/null
++++ b/cosmic-panel-bin/src/halo.frag
+@@ -0,0 +1,68 @@
++#version 100
++
++//_DEFINES_
++
++#if defined(EXTERNAL)
++#extension GL_OES_EGL_image_external : require
++#endif
++
++// OCHNA-A014: draws an applet's surface over a soft halo of its text and icons. The halo at a pixel is the coverage of
++// the glyphs around it, sampled on three rings; only glyphs in the text colour count, so app icons and hover
++// backgrounds stay as they are.
++precision highp float;
++#if defined(EXTERNAL)
++uniform samplerExternalOES tex;
++#else
++uniform sampler2D tex;
++#endif
++
++uniform float alpha;
++uniform vec2 halo_step;
++uniform vec3 halo_color;
++uniform float halo_strength;
++uniform float halo_dark_text;
++varying vec2 v_coords;
++
++#if defined(DEBUG_FLAGS)
++uniform float tint;
++#endif
++
++// 1 on a glyph in the text colour, 0 elsewhere and outside the surface
++float glyph(vec2 at) {
++    if (at.x < 0.0 || at.y < 0.0 || at.x > 1.0 || at.y > 1.0)
++        return 0.0;
++    vec4 c = texture2D(tex, at);
++    float light = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)) / max(c.a, 0.001);
++    float text = mix(smoothstep(0.55, 0.8, light), 1.0 - smoothstep(0.2, 0.45, light), halo_dark_text);
++    return smoothstep(0.2, 0.7, c.a) * text;
++}
++
++// eight samples at the distance `r` (1 = halo_step)
++float ring(float r) {
++    vec2 a = halo_step * r;
++    vec2 d = a * 0.7071;
++    return glyph(v_coords + vec2(a.x, 0.0)) + glyph(v_coords - vec2(a.x, 0.0))
++        + glyph(v_coords + vec2(0.0, a.y)) + glyph(v_coords - vec2(0.0, a.y))
++        + glyph(v_coords + d) + glyph(v_coords - d)
++        + glyph(v_coords + vec2(d.x, -d.y)) + glyph(v_coords - vec2(d.x, -d.y));
++}
++
++void main() {
++    vec4 color = texture2D(tex, v_coords);
++
++#if defined(NO_ALPHA)
++    color = vec4(color.rgb, 1.0);
++#else
++    float near = glyph(v_coords) + ring(0.33) * 0.5 + ring(0.66) * 0.28 + ring(1.0) * 0.12;
++    float halo = halo_strength * (1.0 - exp(-near));
++    color += vec4(halo_color, 1.0) * halo * (1.0 - color.a);
++#endif
++    color *= alpha;
++
++#if defined(DEBUG_FLAGS)
++    if (tint == 1.0)
++        color = vec4(0.0, 0.2, 0.0, 0.2) + color * 0.8;
++#endif
++
++    gl_FragColor = color;
++}
+diff --git a/cosmic-panel-bin/src/halo.rs b/cosmic-panel-bin/src/halo.rs
+new file mode 100644
+index 0000000..36a2b08
+--- /dev/null
++++ b/cosmic-panel-bin/src/halo.rs
+@@ -0,0 +1,130 @@
++// OCHNA-A014: a soft halo around the text and icons of the applets, like the window titles of Windows 7 Aero.
++// WHY here and not in the applets: the panel draws every applet's surface itself, so one shader covers all of them,
++// also applets that are installed later.
++
++use smithay::backend::renderer::Texture;
++use smithay::backend::renderer::element::surface::{WaylandSurfaceRenderElement, WaylandSurfaceTexture};
++use smithay::backend::renderer::gles::{
++    GlesFrame, GlesRenderer, GlesTexProgram, Uniform, UniformName, UniformType,
++};
++use smithay::utils::{Buffer, Physical, Rectangle};
++
++use crate::taskbar::TaskbarStyle;
++
++/// Reach of the halo in logical pixels; the outer ring of samples lies this far from the glyph.
++const RADIUS: f32 = 3.;
++
++/// Halo of one style: its colour, its strongest alpha, and whether it surrounds dark or light glyphs.
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub struct Halo {
++    color: [f32; 3],
++    strength: f32,
++    dark_text: bool,
++}
++
++impl Halo {
++    /// Light around the dark text of the clear styles, dark blue around the light text of Aero blue; None for the
++    /// upstream look.
++    pub fn of(style: TaskbarStyle) -> Option<Self> {
++        style.glass()?;
++        Some(if style.wants_light_text() {
++            Self { color: [0.05, 0.13, 0.25], strength: 0.75, dark_text: false }
++        } else {
++            Self { color: [1., 1., 1.], strength: 0.9, dark_text: true }
++        })
++    }
++}
++
++/// The compiled shader of a renderer, None when it did not compile.
++struct Program(Option<GlesTexProgram>);
++
++/// The halo shader, compiled on the first call. A failure is logged once and the applets are drawn without a halo.
++fn program(renderer: &mut GlesRenderer) -> Option<GlesTexProgram> {
++    if renderer.egl_context().user_data().get::<Program>().is_none() {
++        let uniforms = [
++            UniformName::new("halo_step", UniformType::_2f),
++            UniformName::new("halo_color", UniformType::_3f),
++            UniformName::new("halo_strength", UniformType::_1f),
++            UniformName::new("halo_dark_text", UniformType::_1f),
++        ];
++        let compiled = renderer
++            .compile_custom_texture_shader(include_str!("halo.frag"), &uniforms)
++            .map_err(|err| tracing::error!("halo: the shader does not compile, no halo: {err:?}"))
++            .ok();
++        renderer.egl_context().user_data().insert_if_missing(|| Program(compiled));
++    }
++    renderer.egl_context().user_data().get::<Program>()?.0.clone()
++}
++
++/// The halo for one applet surface: the shader and what it needs to find neighbouring pixels.
++#[derive(Debug, Clone)]
++pub struct SurfaceHalo {
++    program: GlesTexProgram,
++    halo: Halo,
++    texture: (f32, f32),
++    radius: f32,
++}
++
++impl SurfaceHalo {
++    /// None when the style has no halo, the surface has no texture, or the shader is missing.
++    pub fn new(
++        renderer: &mut GlesRenderer,
++        surface: &WaylandSurfaceRenderElement<GlesRenderer>,
++        scale: f64,
++    ) -> Option<Self> {
++        let halo = Halo::of(crate::taskbar::current())?;
++        let WaylandSurfaceTexture::Texture(texture) = surface.texture() else { return None };
++        let size = (texture.width() as f32, texture.height() as f32);
++        let program = program(renderer)?;
++        Some(Self { program, halo, texture: size, radius: RADIUS * scale as f32 })
++    }
++
++    /// Make `frame` draw the surface part `src` to `dst` with the halo, until `clear_tex_program_override`.
++    pub fn apply(&self, frame: &mut GlesFrame<'_, '_>, src: Rectangle<f64, Buffer>, dst: Rectangle<i32, Physical>) {
++        let step = halo_step(self.radius, (src.size.w, src.size.h), (dst.size.w, dst.size.h), self.texture);
++        frame.override_default_tex_program(
++            self.program.clone(),
++            vec![
++                Uniform::new("halo_step", step),
++                Uniform::new("halo_color", self.halo.color),
++                Uniform::new("halo_strength", self.halo.strength),
++                Uniform::new("halo_dark_text", if self.halo.dark_text { 1f32 } else { 0. }),
++            ],
++        );
++    }
++}
++
++/// `radius` screen pixels as a distance in texture coordinates, for a part `src` (buffer pixels) of a texture drawn
++/// at `dst` (screen pixels). An empty destination gives no distance instead of a division by zero.
++fn halo_step(radius: f32, src: (f64, f64), dst: (i32, i32), texture: (f32, f32)) -> [f32; 2] {
++    let axis = |src: f64, dst: i32, texture: f32| {
++        if dst <= 0 || texture <= 0. { 0. } else { radius * (src as f32 / dst as f32) / texture }
++    };
++    [axis(src.0, dst.0, texture.0), axis(src.1, dst.1, texture.1)]
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{Halo, halo_step};
++    use crate::taskbar::TaskbarStyle;
++
++    #[test]
++    fn the_halo_contrasts_with_the_text_of_its_style() {
++        let blue = Halo::of(TaskbarStyle::AeroBlue).unwrap();
++        assert!(!blue.dark_text && blue.color.iter().all(|c| *c < 0.3));
++        for style in [TaskbarStyle::AeroClear, TaskbarStyle::WhiteGlass] {
++            let halo = Halo::of(style).unwrap();
++            assert!(halo.dark_text && halo.color.iter().all(|c| *c > 0.9));
++        }
++        assert_eq!(Halo::of(TaskbarStyle::Off), None);
++    }
++
++    #[test]
++    fn the_step_is_in_texture_coordinates() {
++        // 1:1 at any scale: 6 screen pixels of a 200 x 100 texture
++        assert_eq!(halo_step(6., (200., 100.), (200, 100), (200., 100.)), [0.03, 0.06]);
++        // a buffer of half the screen size: 6 screen pixels are 3 buffer pixels
++        assert_eq!(halo_step(6., (100., 50.), (200, 100), (100., 50.)), [0.03, 0.06]);
++        assert_eq!(halo_step(6., (1., 1.), (0, 0), (1., 1.)), [0., 0.]);
++    }
++}
+diff --git a/cosmic-panel-bin/src/main.rs b/cosmic-panel-bin/src/main.rs
+index 8639721..de1f2dc 100644
+--- a/cosmic-panel-bin/src/main.rs
++++ b/cosmic-panel-bin/src/main.rs
+@@ -1,5 +1,6 @@
+ mod config_watching;
+ mod iced;
++mod halo;
+ mod minimize;
+ mod notifications;
+ mod space;
+diff --git a/cosmic-panel-bin/src/space/render.rs b/cosmic-panel-bin/src/space/render.rs
+index 38e3e62..88a8654 100644
+--- a/cosmic-panel-bin/src/space/render.rs
++++ b/cosmic-panel-bin/src/space/render.rs
+@@ -30,6 +30,8 @@ pub(crate) enum PanelRenderElement {
+     Wayland(WaylandSurfaceRenderElement<GlesRenderer>),
+     Crop(CropRenderElement<WaylandSurfaceRenderElement<GlesRenderer>>),
+     Iced(MemoryRenderBufferRenderElement<GlesRenderer>),
++    // OCHNA-A014: an applet surface of the bar, drawn with the halo of the taskbar style
++    Halo(Box<PanelRenderElement>, crate::halo::SurfaceHalo),
+ }
+ 
+ impl smithay::backend::renderer::element::Element for PanelRenderElement {
+@@ -37,6 +39,7 @@ impl smithay::backend::renderer::element::Element for PanelRenderElement {
+         match self {
+             Self::Wayland(e, ..) => e.id(),
+             Self::Crop(e) => e.id(),
++            Self::Halo(e, _) => e.id(),
+             Self::Iced(e) => e.id(),
+         }
+     }
+@@ -45,6 +48,7 @@ impl smithay::backend::renderer::element::Element for PanelRenderElement {
+         match self {
+             Self::Wayland(e, ..) => e.current_commit(),
+             Self::Crop(e) => e.current_commit(),
++            Self::Halo(e, _) => e.current_commit(),
+             Self::Iced(e) => e.current_commit(),
+         }
+     }
+@@ -53,6 +57,7 @@ impl smithay::backend::renderer::element::Element for PanelRenderElement {
+         match self {
+             Self::Wayland(e) => e.src(),
+             Self::Crop(e) => e.src(),
++            Self::Halo(e, _) => e.src(),
+             Self::Iced(e) => e.src(),
+         }
+     }
+@@ -61,6 +66,7 @@ impl smithay::backend::renderer::element::Element for PanelRenderElement {
+         match self {
+             Self::Wayland(e) => e.geometry(scale),
+             Self::Crop(e) => e.geometry(scale),
++            Self::Halo(e, _) => e.geometry(scale),
+             // XXX hack don't know how else to avoid scaling twice
+             Self::Iced(e) => e.geometry(1.0.into()),
+         }
+@@ -80,6 +86,12 @@ impl RenderElement<GlesRenderer> for PanelRenderElement {
+         match self {
+             Self::Wayland(e, ..) => e.draw(frame, src, dst, damage, opaque_regions, cache),
+             Self::Crop(e) => e.draw(frame, src, dst, damage, opaque_regions, cache),
++            Self::Halo(e, halo) => {
++                halo.apply(frame, src, dst);
++                let drawn = e.draw(frame, src, dst, damage, opaque_regions, cache);
++                frame.clear_tex_program_override();
++                drawn
++            },
+             Self::Iced(e) => e.draw(frame, src, dst, damage, opaque_regions, cache),
+         }
+     }
+@@ -88,6 +100,8 @@ impl RenderElement<GlesRenderer> for PanelRenderElement {
+         match self {
+             PanelRenderElement::Wayland(e, ..) => e.underlying_storage(renderer),
+             PanelRenderElement::Crop(e) => e.underlying_storage(renderer),
++            // the surface cannot be scanned out as it is, the halo is only in the shader
++            PanelRenderElement::Halo(..) => None,
+             PanelRenderElement::Iced(e) => e.underlying_storage(renderer),
+         }
+     }
+@@ -242,16 +256,17 @@ impl PanelSpace {
+                             )
+                             .into_iter()
+                             .filter_map(|r: WaylandSurfaceRenderElement<GlesRenderer>| {
+-                                if let Some(configured_size) = configured_size {
+-                                    return CropRenderElement::from_element(
+-                                        r,
+-                                        self.scale,
+-                                        configured_size,
+-                                    )
+-                                    .map(PanelRenderElement::Crop);
+-                                }
+-
+-                                Some(PanelRenderElement::Wayland(r))
++                                let halo = crate::halo::SurfaceHalo::new(renderer, &r, self.scale);
++                                let element = match configured_size {
++                                    Some(size) => PanelRenderElement::Crop(
++                                        CropRenderElement::from_element(r, self.scale, size)?,
++                                    ),
++                                    None => PanelRenderElement::Wayland(r),
++                                };
++                                Some(match halo {
++                                    Some(halo) => PanelRenderElement::Halo(Box::new(element), halo),
++                                    None => element,
++                                })
+                             })
+                             .collect::<Vec<_>>()
+                         })
