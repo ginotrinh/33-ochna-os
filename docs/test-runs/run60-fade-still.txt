@@ -1,33 +1,48 @@
-Run 60: trial of the desktop fade-in over a still image on the P50 (OCHNA-A016), cosmic-comp 0.1+ochna42.
+RUN 60: login fade on the P50 (OCHNA-A016)
+==========================================
+Package: cosmic-comp 0.1+ochna42, from desktop
+run 42, the build that will be published.
 
-The package is the one of desktop run 42, the build that will be published. The timing is unchanged: login_hold_ms 500 and
-desktop_fade_in_ms 500 by default. The fade runs over a still image of the first desktop frame, like the fade
-to black on log out, so a surface that maps during the fade shows at its end.
+Before you start:
+- switch the input method to English
+- save your work, step 3 logs you out
 
-Before you start: switch the input method to English. Save your work, step 3 logs you out.
+STEP 1 (install)
+----------------
+cd ~/Desktop/projects/33-ochna-os
+cd tmp/rc-51740487951/desktop-cosmic-comp
+sudo dpkg -i cosmic-comp_0.1+ochna42_amd64.deb
 
-1. Install:
+STEP 2 (check)
+--------------
+dpkg-query -W cosmic-comp
 
-sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/rc-51740487951/desktop-cosmic-comp/cosmic-comp_0.1+ochna42_amd64.deb
+Wanted: 0.1+ochna42
 
-2. Check the version, it must say 0.1+ochna42:
+STEP 3 (look)
+-------------
+Log out from the power menu, then log in.
 
-dpkg-query -W -f='${Version}\n' cosmic-comp
+Wanted, in this order:
+- the login screen darkens, nothing moves
+- black for a moment
+- the desktop fades up, no bright flash
+- the bar rises a little from the bottom
 
-3. Log out from the power menu, then log in.
-   Watch: the login screen darkens to black without moving, stays black, then the desktop fades up from black
-   without a bright frame, and the bar fades in and rises 12 px from the bottom. Nothing should slide sideways.
-   A phone video (60 frames per second) helps judge smoothness.
+A phone video helps to judge the smoothness.
 
-4. To go back to the old version at any time, then log out and in:
+STEP 4 (tell Claude)
+--------------------
+Say "run 60 xong", and whether the fade was
+smooth and the black time felt right.
 
-sudo dpkg -i /var/cache/apt/archives/cosmic-comp_0.1+ochna35_amd64.deb
+IF SOMETHING IS WRONG
+---------------------
+Screen black for more than 10 seconds:
+press Ctrl+Alt+F3 and log in as text.
 
-5. If the screen stays black for more than 10 seconds after the login: press Ctrl+Alt+F3, log in as text, run the
-   command of step 4, then:
+Then, also to go back at any other time:
 
+cd /var/cache/apt/archives
+sudo dpkg -i cosmic-comp_0.1+ochna35_amd64.deb
 sudo systemctl restart cosmic-greeter
-
-6. After a good login, tell the gaos session "run 60 xong". It reads ~/ochna-comp.log for criterion 7.
-
-Report: whether the fade-in is smooth, whether the black time feels right, and anything that looks wrong.
