@@ -136,4 +136,4 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 - Type: usability. Status: built, waits for the owner on the P50 (seen by him in run 61, 2026-12-25: he did not find Suspend, then pressed it 12 times without any answer).
 - Cause of the silence: a program held a block lock on sleep (`systemd-inhibit`, "keep P50 running"), logind answered `BlockedByInhibitorLock`, and the menu wrote that only to the journal.
-- Change: `desktop/patches/cosmic-applets/0005-ochna-power-menu-words.patch`: Suspend, Restart and Shutdown under the icons; a refused suspend shows "Cannot suspend, blocked by <who>: <why>" in the menu. Seen in the VM with a real block lock.
+- Change: `desktop/patches/cosmic-applets/0005-ochna-power-menu-words.patch`: Suspend, Restart and Shutdown under the icons; a refused suspend shows "Cannot suspend, blocked by <who>: <why>" in the menu. Seen in the VM with a real block lock. The words and icons use the text colour of the menu: the accent blue had 2.5:1 on the glass over a dark window (owner's screenshot, 2026-12-25), the menu text has 9.0:1 there.

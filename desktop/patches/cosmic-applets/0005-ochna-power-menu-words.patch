@@ -11,7 +11,7 @@ index 13b01fc..9516a1e 100644
  cancel = Cancel
  confirm-button = {
 diff --git a/cosmic-applet-power/src/lib.rs b/cosmic-applet-power/src/lib.rs
-index c75d3e0..f113458 100644
+index c75d3e0..ab21b1d 100644
 --- a/cosmic-applet-power/src/lib.rs
 +++ b/cosmic-applet-power/src/lib.rs
 @@ -21,7 +21,7 @@ use cosmic::{
@@ -112,7 +112,7 @@ index c75d3e0..f113458 100644
              self.core.applet.popup_container(content).into()
          } else {
              //panic!("no view for window {}", id.0)
-@@ -295,9 +310,10 @@ impl cosmic::Application for Power {
+@@ -295,16 +310,18 @@ impl cosmic::Application for Power {
      }
  }
  
@@ -125,7 +125,16 @@ index c75d3e0..f113458 100644
              .width(Length::Fill)
              .center(Length::Fill),
      )
-@@ -331,6 +347,32 @@ async fn suspend() -> zbus::Result<()> {
+     .on_press(on_press)
+     .width(Length::Fill)
+     .height(Length::Fixed(76.0))
+-    .class(theme::Button::Text)
++    // OCHNA-A021: the text colour of the menu; the accent blue of Button::Text had 2.5:1 on the glass over a dark window
++    .class(theme::Button::AppletMenu)
+ }
+ 
+ fn text_icon(name: &str, size: u16) -> cosmic::widget::Icon {
+@@ -331,6 +348,32 @@ async fn suspend() -> zbus::Result<()> {
      manager_proxy.suspend(true).await
  }
  
