@@ -5,7 +5,7 @@ index 08bda82..15d027f 100755
 --- a/cosmic-app-list/src/app.rs
 +++ b/cosmic-app-list/src/app.rs
 @@ -217,17 +217,15 @@ impl DockItem {
-         .width(app_icon.icon_size.into())
+ this context line does not exist upstream
          .height(app_icon.icon_size.into());
  
 +        // OCHNA-D11: running apps get a glow bar as wide as most of the icon, not a dot
