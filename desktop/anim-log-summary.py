@@ -10,7 +10,7 @@ every other line.
 import re
 import sys
 
-STEP = re.compile(r"\+(\d+) (greeter in|greeter out|slide \w+|close|open) p=([0-9.]+)")
+STEP = re.compile(r"\+(\d+) (greeter in|greeter out|greeter dim|slide \w+|close|open) p=([0-9.]+)")
 RENDER = re.compile(r" render (.+) ([0-9.]+) ms$")
 FLIP = re.compile(r" flip (.+) \+(\d+)$")
 
@@ -78,6 +78,15 @@ def check(path: str, expect_close: bool) -> list[str]:
             leaving, done = True, False
         elif "greeter out p=1.000" in line:
             done = True
+        # OCHNA-A016: with login_through_black the greeter darkens instead and leaves the screen blank.
+        elif "greeter darkening start" in line:
+            leaving, done = True, False
+        elif "greeter dim p=1.000" in line:
+            done = True
+        elif "exit: screen darkened" in line and leaving:
+            if not done:
+                fails.append(f"{name}: greeter exited before the screen was black")
+            leaving = False
         elif "exit: CLOSEFB" in line and leaving:
             if not done:
                 fails.append(f"{name}: greeter exited before its fade-out reached 1.0")
@@ -96,17 +105,26 @@ def check(path: str, expect_close: bool) -> list[str]:
             fails.append(f"{name}: a repeated signal stopped the compositor at once")
     if expect_close and "session" in name and (close_starts == 0 or close_dones < close_starts):
         fails.append(f"{name}: fade to black started {close_starts} times, finished {close_dones} times")
+    # OCHNA-A016: a log file can hold several compositor runs; the bars are judged on the last one only, so an
+    # older build's slide is not compared with the new build's distance. "tunables:" is written once per run.
+    run = lines[max((i for i, x in enumerate(lines) if "tunables:" in x), default=0):]
     ys: dict[str, list[int]] = {}
-    for line in lines:
+    for line in run:
         if m := SLIDE_Y.search(line):
             ys.setdefault(m.group(1), []).append(int(m.group(2)))
     fails += check_flips(name, lines)
     if "session" in name:
-        for bar in ("Panel", "Dock"):
+        # OCHNA-A016: only the bars this layout has; one bar at the bottom is a "Panel" without a "Dock".
+        for bar in [b for b in ("Panel", "Dock") if any(f"{b} content ready" in x for x in run)] or ["Panel"]:
             y = ys.get(bar, [])
+            # OCHNA-A016: the distance the compositor chose from the bar's anchor: negative comes down, positive
+            # rises, 0 only fades (side bar or *_slide_px = 0). Older builds do not log it.
+            chosen = [int(m.group(1)) for x in run if (m := re.search(rf"slide {bar}: anchor .*distance (-?\d+)", x))]
             if not y:
                 fails.append(f"{name}: no {bar} slide logged")
-            elif y[0] == 0:
+            elif chosen and y[0] != chosen[-1]:
+                fails.append(f"{name}: {bar} slide starts at y={y[0]}, its anchor asks for {chosen[-1]}")
+            elif not chosen and y[0] == 0:
                 fails.append(f"{name}: {bar} slide starts at y=0, it does not move")
             elif abs(y[-1]) > 3:
                 fails.append(f"{name}: {bar} slide ends at y={y[-1]}, not at its place")
