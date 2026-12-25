@@ -4,6 +4,7 @@
 # The VM disk sits on the base image `out/ochna-base.qcow2` of the main checkout (also from a worktree, where out/ is
 # absent). After `start`, mount the scratch disk: vm.sh ssh 'mount /dev/vdb /scratch'. Run `vm.sh ssh sync` before
 # `stop`: stop kills qemu without a clean shutdown.
+# bootindex=1: without it the firmware tries four network boots first and the VM needs about 4 minutes to come up.
 set -euo pipefail
 # The main checkout, found through git so the script works from a worktree too.
 R="$(cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)"
@@ -20,7 +21,7 @@ start)
     qemu-system-x86_64 -enable-kvm -cpu host -m 16384 -smp 6 -machine q35 \
         -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
         -drive if=pflash,format=raw,file="$V/dev-vars.fd" \
-        -drive file="$V/dev.qcow2",if=virtio -drive file="$V/dev-scratch.qcow2",if=virtio \
+        -drive file="$V/dev.qcow2",if=none,id=os -device virtio-blk-pci,drive=os,bootindex=1 -drive file="$V/dev-scratch.qcow2",if=virtio \
         -device virtio-vga -display none -device qemu-xhci -device usb-tablet -qmp unix:"$V/dev.qmp",server,nowait \
         -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$PORT-:22" \
         -smbios type=11,value="io.systemd.credential:ssh.authorized_keys.root=$(cat "$KEY.pub")" \
