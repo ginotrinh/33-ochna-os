@@ -655,7 +655,7 @@ Progress 2026-12-25:
 
 ## OCHNA-A018: glass rim on buttons, taskbar tiles and folders
 
-Status: draft, waits for the owner's look at the mockup `docs/mockups/desktop-motion.html` (button "Viền kính").
+Status: approved. Mockup: `docs/mockups/desktop-motion.html` (button "Viền kính").
 
 What: the rim of OCHNA-A017 on small things: the window buttons, the filled buttons of COSMIC apps, the tiles of running apps on the taskbar, and the folder icons.
 
@@ -670,9 +670,11 @@ Done when:
 
 Out of scope: app icons other than folders (own icon set, backlog 2), apps that draw their own buttons (Chromium, Firefox, VS Code).
 
+Duyệt: OCHNA-A018, 2026-12-25, owner: "duyệt viền kính".
+
 ## OCHNA-A019: motion of windows and workspaces
 
-Status: draft, waits for the owner's choice of style 1 or 2 in the mockup `docs/mockups/desktop-motion.html`. It is criterion 2 of stage 6 round 4.
+Status: approved, style 1. Style 2 stays in the mockup `docs/mockups/desktop-motion.html` for reference. It is criterion 2 of stage 6 round 4.
 
 What: opening, closing, minimizing and restoring a window and switching workspaces each have one short effect.
 
@@ -691,3 +693,5 @@ Done when:
 - [ ] 7. The P50 receives it through `ochna-update` and the owner accepts it.
 
 Out of scope: the genie shape of macOS minimizing, wobbly windows, the workspace overview.
+
+Duyệt: OCHNA-A019, style 1 (light, like macOS), 2026-12-25, owner: "chuyển động 1".

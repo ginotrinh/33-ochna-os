@@ -121,8 +121,8 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 ### OCHNA-A018: glass rim on buttons, taskbar tiles and folders
 
-- Type: idea. Status: SPEC draft 2026-12-25, mockup `docs/mockups/desktop-motion.html`.
+- Type: idea. Status: in progress, approved 2026-12-25. Mockup: `docs/mockups/desktop-motion.html`.
 
 ### OCHNA-A019: motion of windows and workspaces
 
-- Type: idea. Status: SPEC draft 2026-12-25, two styles in the mockup `docs/mockups/desktop-motion.html`.
+- Type: idea. Status: in progress, style 1 approved 2026-12-25. Mockup: `docs/mockups/desktop-motion.html`.
