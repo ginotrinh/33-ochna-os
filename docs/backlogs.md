@@ -83,7 +83,8 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Loại: ý tưởng. Anh chọn mẫu A 2026-12-13. Trạng thái: đang làm.
 - SPEC: `docs/SPEC.md` mục Giai đoạn 6 vòng 3b. Mẫu: `docs/mockups/greeter.py`.
 - Mã: `desktop/patches/cosmic-greeter/0003-ochna-macos-login-layout.patch`.
-- Tiến độ: SPEC duyệt (`e39bebe`); bản vá viết xong, build đạt và thử đăng nhập, màn khoá trong máy ảo đạt; chưa thử trên P50, chưa phát hành. PR nháp: `github.com/ginotrinh/33-ochna-os/pull/1`.
+- Tiến độ: SPEC duyệt (`e39bebe`); bản vá viết xong, build đạt và thử đăng nhập, màn khoá trong máy ảo đạt; chưa thử trên P50, chưa phát hành. PR nháp: `github.com/ginotrinh/33-ochna-os/pull/1`. Còn: tooltip đè dòng đầu của menu đang mở; gõ tên tay, Caps Lock, `login-test.sh`, `fallback-test.sh`, P50.
+- Progress 2026-12-16: P50 run 57 (cosmic-greeter 1.11.0+ochna36) logged in, showed the wrong-password message and the lock screen took the password without a click; VM menus, avatar, `login-test.sh` and `fallback-test.sh` pass. Open: P50 photos for criteria 3 and 4, the remaining menu items, a P50 log that passes `anim-log-summary.py --check`, and release through `ochna-update` (criterion 6).
 
 ### OCHNA-A012: CI kiểm lỗi cú pháp, lỗi vỡ và bảo mật cho mỗi PR
 
