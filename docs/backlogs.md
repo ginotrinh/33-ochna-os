@@ -103,3 +103,8 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Type: idea. Status: in progress. SPEC: `docs/SPEC.md`, section OCHNA-A014. Mockup: `docs/mockups/taskbar.py`.
 - Found and fixed 2026-12-15: a maximized window turns the bar opaque, and aero clear and white glass then asked for a gradient alpha above 1, which made tiny-skia panic. The panel's own panic message never reached the journal (only exit code 101); it showed after adding a panic hook that prints to stderr, in a throwaway build.
 - 2026-12-16: desktop CI run 38 built the fix, packages in `tmp/deb-49835818499`; run 58 sheet updated (it was blocked for ochna37).
+
+### OCHNA-A015: macOS-like cursor
+
+- Type: idea. Status: in progress. SPEC: `docs/SPEC.md`, section OCHNA-A015.
+

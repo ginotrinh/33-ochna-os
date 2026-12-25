@@ -6,6 +6,7 @@ Gói nào cài file vào `/usr/share/{icons,backgrounds,fonts,sounds}` của ima
 |---|---|---|---|
 | `ochna-aero-theme` | hình nền `ochna-aero.png` (vẽ bằng `ochna-theme` từ `theme.ron`) | GPL-3.0 | repo này, `desktop/theme/` |
 | `ochna-icons-whitesur` | bộ icon WhiteSur, WhiteSur-light, WhiteSur-dark; bỏ logo Apple | GPL-3.0 | `vinceliuice/WhiteSur-icon-theme`, `desktop/icons/build.sh` |
+| `ochna-cursors-whitesur` | WhiteSur cursors, sizes 24 to 48 | GPL-3.0 | `vinceliuice/WhiteSur-cursors`, `desktop/cursors/build.sh` |
 | `cosmic-icons` | bộ icon Cosmic | CC-BY-SA-4.0 | `pop-os/cosmic-icons` |
 | `cosmic-wallpapers` | 7 ảnh: ESA, Hubble, Webb, NASA, System76; bỏ 4 file logo và hoa văn COSMIC (`desktop/remove.txt`) | CC-BY-4.0; ảnh NASA theo hướng dẫn media của NASA | `pop-os/cosmic-wallpapers` `README.md` |
 | `pop-icon-theme` | bộ icon Pop | GPL-2, LGPL-3+ hoặc CC-BY-SA-4.0+ | Ubuntu |
