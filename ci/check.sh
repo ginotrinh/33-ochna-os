@@ -75,11 +75,12 @@ libcosmic() {
     [ -n "$revs" ] || { echo "FAIL libcosmic: no locked commit found"; fail=1; return 0; }
     for rev in $revs; do
         fetch "$TMP/libcosmic-$rev" pop-os/libcosmic "$rev"
+        # OCHNA-A018: apply for real, in name order, as desktop/build.sh does: 0003 builds on 0002
         for p in desktop/patches/libcosmic/*.patch; do
-            if patch -d "$TMP/libcosmic-$rev" -p1 -f --dry-run <"$p" >"$TMP/err" 2>&1; then
+            if patch -d "$TMP/libcosmic-$rev" -p1 -f --no-backup-if-mismatch <"$p" >"$TMP/err" 2>&1; then
                 echo "ok   $p on libcosmic ${rev:0:7}"
             else
-                echo "FAIL $p on libcosmic ${rev:0:7}: $(head -n 3 "$TMP/err")"; fail=1
+                echo "FAIL $p on libcosmic ${rev:0:7}: $(head -n 3 "$TMP/err")"; fail=1; break
             fi
         done
     done
