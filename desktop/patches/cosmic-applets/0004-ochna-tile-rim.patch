@@ -1,17 +1,19 @@
 diff --git a/cosmic-app-list/src/app.rs b/cosmic-app-list/src/app.rs
-index 8846b3c..e203922 100755
+index 8846b3c..172da3b 100755
 --- a/cosmic-app-list/src/app.rs
 +++ b/cosmic-app-list/src/app.rs
-@@ -642,10 +642,12 @@ fn app_list_icon_style(selected: bool, running: bool) -> cosmic::theme::Button {
-                 // OCHNA-D11: bright rim, the edge of the glass bubble
-                 border_width: if running { 1.0 } else { a.border_width },
-                 border_color: if running {
--                    glow_color(theme, if selected { 0.85 } else { 0.55 })
-+                    // OCHNA-A018: weaker than before, it only closes the corners between the lines of the rim
-+                    glow_color(theme, if selected { 0.45 } else { 0.28 })
+@@ -639,13 +639,8 @@ fn app_list_icon_style(selected: bool, running: bool) -> cosmic::theme::Button {
                  } else {
-                     a.border_color
+                     a.background
                  },
+-                // OCHNA-D11: bright rim, the edge of the glass bubble
+-                border_width: if running { 1.0 } else { a.border_width },
+-                border_color: if running {
+-                    glow_color(theme, if selected { 0.85 } else { 0.55 })
+-                } else {
+-                    a.border_color
+-                },
++                // OCHNA-A018: the glass rim, the edge of the bubble
 +                rim: running,
                  ..a
              }

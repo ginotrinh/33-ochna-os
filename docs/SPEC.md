@@ -672,6 +672,10 @@ Out of scope: app icons other than folders (own icon set, backlog 2), apps that 
 
 Duyệt: OCHNA-A018, 2026-12-25, owner: "duyệt viền kính".
 
+Progress 2026-12-25:
+- Packages of desktop run 46 (applets, files) in the VM: window buttons, a filled "Save" button and the folder icon file have the rim. Eight "folder-open" icons have another drawing and stay as they are.
+- The first rim of the taskbar tiles was four straight lines and stuck out of the round tile; it is now the outline of the tile in eight bands from light to dark, not seen on the screen yet.
+
 ## OCHNA-A019: motion of windows and workspaces
 
 Status: approved, style 1. Style 2 stays in the mockup `docs/mockups/desktop-motion.html` for reference. It is criterion 2 of stage 6 round 4.
@@ -695,3 +699,9 @@ Done when:
 Out of scope: the genie shape of macOS minimizing, wobbly windows, the workspace overview.
 
 Duyệt: OCHNA-A019, style 1 (light, like macOS), 2026-12-25, owner: "chuyển động 1".
+
+Progress 2026-12-25:
+- VM, test build with the effects ten times slower, frames recorded: a new window grows from 92% to its size without a jump; closing with the button and killing the app with SIGKILL both shrink and fade the last picture and leave nothing behind; the same for xterm with its server-side header; the text `false` in `~/.config/cosmic/io.ochna.Motion/v1/windows` turns the effects off at once.
+- The effects belong to floating windows. Tiled windows keep the upstream motion, a stack of windows closes at once.
+- While a window closes its glass is not blurred, and the title and buttons of a server-side header are not drawn.
+- The VM draws with the CPU, about ten frames per second, so criterion 6 needs the P50. The switch has no button in Settings yet.

@@ -55,7 +55,7 @@ index f8df8c6..1d01b48 100644
      }
  }
 diff --git a/src/widget/button/widget.rs b/src/widget/button/widget.rs
-index 91e8862..c002569 100644
+index 91e8862..a8b4cf5 100644
 --- a/src/widget/button/widget.rs
 +++ b/src/widget/button/widget.rs
 @@ -983,6 +983,11 @@ pub fn draw<Renderer: iced_core::Renderer, Theme>(
@@ -79,10 +79,10 @@ index 91e8862..c002569 100644
 +///
 +/// A solid fill gets a ring in a diagonal gradient, made by drawing the gradient and then the fill again one pixel
 +/// smaller, and a gloss over its upper half. That would hide what lies behind a translucent fill, so such a button gets
-+/// four thin lines along its straight edges instead, fading out towards the corners.
++/// its outline in horizontal bands instead, each in a slightly darker colour than the one above.
 +fn draw_rim<Renderer: iced_core::Renderer>(renderer: &mut Renderer, bounds: Rectangle, styling: &Style) {
 +    use iced_core::{Radians, gradient::Linear};
-+    use std::f32::consts::{FRAC_PI_2, PI};
++    use std::f32::consts::PI;
 +
 +    const LINE: f32 = 1.0;
 +    let white = |alpha| Color::from_rgba(1.0, 1.0, 1.0, alpha);
@@ -126,24 +126,24 @@ index 91e8862..c002569 100644
 +        return;
 +    }
 +
-+    let widest = r.top_left.max(r.top_right).max(r.bottom_right).max(r.bottom_left);
-+    let inset = widest.min(bounds.width / 2.0).min(bounds.height / 2.0) * 0.6;
-+    let (w, h) = (bounds.width - 2.0 * inset, bounds.height - 2.0 * inset);
-+    let (left, top) = (bounds.x + inset, bounds.y + inset);
-+    let (right, bottom) = (bounds.x + bounds.width - LINE, bounds.y + bounds.height - LINE);
-+    for (x, y, w, h, angle, color) in [
-+        (left, bounds.y, w, LINE, FRAC_PI_2, white(0.85)),
-+        (bounds.x, top, LINE, h, PI, white(0.65)),
-+        (left, bottom, w, LINE, FRAC_PI_2, dark(0.45)),
-+        (right, top, LINE, h, PI, dark(0.35)),
-+    ] {
-+        let clear = Color { a: 0.0, ..color };
-+        let line = Linear::new(Radians(angle))
-+            .add_stop(0.0, clear)
-+            .add_stop(0.2, color)
-+            .add_stop(0.8, color)
-+            .add_stop(1.0, clear);
-+        fill(Rectangle { x, y, width: w, height: h }, 0.0.into(), Background::Gradient(line.into()));
++    const BANDS: u8 = 8;
++    let height = bounds.height / f32::from(BANDS);
++    for band in 0..BANDS {
++        // 0 at the top, 1 at the bottom; light above 0.55, dark below
++        let at = f32::from(band) / f32::from(BANDS - 1);
++        let color = if at < 0.55 { white(0.85 - 1.2 * at) } else { dark(0.15 + 0.6 * (at - 0.55)) };
++        let clip = Rectangle { y: bounds.y + height * f32::from(band), height, ..bounds };
++        renderer.with_layer(clip, |renderer| {
++            renderer.fill_quad(
++                renderer::Quad {
++                    bounds,
++                    border: Border { width: LINE, color, radius: r },
++                    shadow: Shadow::default(),
++                    snap: true,
++                },
++                Color::TRANSPARENT,
++            );
++        });
 +    }
 +}
 diff --git a/src/widget/color_picker/mod.rs b/src/widget/color_picker/mod.rs

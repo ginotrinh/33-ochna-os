@@ -126,3 +126,8 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 ### OCHNA-A019: motion of windows and workspaces
 
 - Type: idea. Status: in progress, style 1 approved 2026-12-25. Mockup: `docs/mockups/desktop-motion.html`.
+
+### OCHNA-A020: coloured noise beside the dock right after it appears
+
+- Type: small fault. Status: idea, seen in the VM only (2026-12-25). In 3 of 3 tries the strip beside the dock shows vertical coloured lines about 3 s after the dock is switched on, with `cosmic-comp` and `cosmic-panel` of run 42 and of run 45 alike. Not known: whether it goes away by itself, whether a real graphics card shows it, and which program leaves the memory uncleared. A layout with one bar and no dock does not show it.
+- To repeat: write `["Panel"]` and then `["Panel","Dock"]` to `~/.config/cosmic/com.system76.CosmicPanel/v1/entries`.
