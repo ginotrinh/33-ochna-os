@@ -489,15 +489,21 @@ Cái gì: mỗi PR được kiểm lỗi cú pháp, bản vá vỡ và bảo m�
 Vì sao: làm lâu dài và theo dõi được.
 
 Done when:
-- [ ] 1. Cú pháp mọi script shell và Python; lỗi thì check `gate` đỏ (PR thử).
-- [ ] 2. Mọi bản vá `desktop/patches/` áp được lên commit đã ghim, gồm `libcosmic`; lỗi thì `gate` đỏ.
+- [x] 1. Cú pháp mọi script shell và Python; lỗi thì check `gate` đỏ (PR thử). — bằng chứng: PR 12 (one broken shell script, one broken Python script, 2026-12-25), run 51710569852: `checks` and `gate` failed, merge state `BLOCKED`; closed without a merge.
+- [x] 2. Mọi bản vá `desktop/patches/` áp được lên commit đã ghim, gồm `libcosmic`; lỗi thì `gate` đỏ. — bằng chứng: PR 13 (one `cosmic-applets` patch with a wrong context line, 2026-12-25), run 51710574656: `checks` and `gate` failed, merge state `BLOCKED`; closed without a merge. The unchanged patches pass in PR 11.
 - [x] 3. Thành phần có bản vá đổi được build; thành phần không đổi thì bỏ qua. — bằng chứng: PR 1 build `cosmic-greeter` đạt (run 49139645346, 11 phút); PR 2 và 3 job `build` bị bỏ qua.
 - [x] 4. `shellcheck` và `cargo audit` chạy và không chặn merge. — bằng chứng: PR 2 và 3 job `report` đỏ, `gate` xanh, merge được.
 - [x] 5. Quét bí mật của GitHub (secret scanning, push protection) bật. — bằng chứng: `gh api repos/ginotrinh/33-ochna-os` ghi cả hai `enabled`.
-- [ ] 6. `main` chỉ nhận thay đổi qua PR có `gate` đạt, kể cả của chủ repo; tác vụ kernel theo lịch ghi `status` lên nhánh `kernel-status`.
+- [x] 6. `main` chỉ nhận thay đổi qua PR có `gate` đạt, kể cả của chủ repo; tác vụ kernel theo lịch ghi `status` lên nhánh `kernel-status`. — bằng chứng: branch protection has `gate` required and `enforce_admins` true; scheduled run 50764937463 (2026-12-21) passed and the bot committed `1af2eb2` on `kernel-status` (`built=6.18.70`, `checked=2026-12-21`).
 
 Ngoài phạm vi: chạy máy ảo trong CI; tự cài lên P50.
 
 Duyệt: ba lớp và bắt buộc CI đạt mới merge, 2026-12-13.
 
 Duyệt: tiêu chí 6, trạng thái kernel sang nhánh riêng ("làm (a)"), 2026-12-14.
+
+### Đối chiếu SPEC OCHNA-A012 (2026-12-25)
+
+- Done when: 6 of 6 met, evidence beside each criterion.
+- Plan: two trial pull requests (12 and 13) instead of one, because `checks` stops at the first failing step.
+- Decisions on the way: none that change the SPEC.
