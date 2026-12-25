@@ -569,3 +569,24 @@ Duyệt: 2026-12-14, "giữ thứ tự em đề xuất, em làm nhé".
 
 Progress 2026-12-25: the selector is in `desktop/patches/cosmic-settings/0002-ochna-cursor-theme.patch`. The first trial stayed on WhiteSur after "Standard", an upstream fault of `cosmic-comp` fixed in `desktop/patches/cosmic-comp/0005-ochna-cursor-chosen-theme.patch`. "Standard" is Adwaita, the system default of Ubuntu before this package.
 
+## OCHNA-A017: glass menus, notifications and window frames
+
+Status: draft, waits for the owner to pick a look. No `Duyệt:` line yet.
+
+What: the menus that open from the taskbar, the menus of COSMIC apps, the notifications and the window frames get one glass look that matches the taskbar. Mockups: `docs/mockups/desktop-glass.py`.
+
+- Look A: dark blue glass for menus and notifications, thin glass rim around windows.
+- Look B: light glass for menus and notifications, thin glass rim (light at the top left, dark at the bottom right, a trace of pink and blue at the sides) on all of them.
+- Look C: light glass for menus and notifications, thick translucent frame around windows, like Windows 7.
+
+Why: on Aero blue the menus open as black boxes with a cyan accent, the unthemed dark look of COSMIC, because `ochna-theme` writes the light theme only and the panel gives its applets the dark one (VM screenshots 2026-12-25). The owner chose the order cursor, glass menus and notifications, window frames on 2026-12-14, and the iPhone rim on 2026-12-01 (`HANDOFF.md` item 17).
+
+Done when:
+- [ ] 1. With Aero blue, the sound, power and network menus open in the chosen look, no black box (VM screenshots).
+- [ ] 2. The menus of a COSMIC app and a notification use the same look (VM screenshots).
+- [ ] 3. Text in menus and notifications has a contrast of at least 4.5:1 over the wallpaper and over a black window (measured).
+- [ ] 4. Every window has the chosen frame, COSMIC, GTK and XWayland apps alike; a maximized window has none (VM screenshots).
+- [ ] 5. Opening a menu and dragging a window stay smooth on the P50 (`anim-log-summary.py --check` and the owner).
+- [ ] 6. The P50 receives it through `ochna-update` and the owner accepts it.
+
+Out of scope: menus that apps draw themselves (Chromium, Firefox, VS Code, GTK), icons, the login screen.
