@@ -651,3 +651,43 @@ Progress 2026-12-25:
 - Ways back, checked in the VM: dark mode keeps the upstream menus and frame; the taskbar styles white glass and off show the same light menus; no panel, applet or compositor crash while switching.
 - Desktop run 45 (id 51753296333, commit of the clearer fill): all 25 artifacts, 33 packages installed in the VM without an error. `login-test.sh` PASS with the fade through black on (`drm_kms_helper.fbdev_emulation=0`, as on the P50).
 - After suspend and wake the VM screen stays black, with run 45 and with run 42 alike. Cause: the virtual graphics card, not OchnaOS. The kernel driver `virtio_gpu` has no suspend or resume functions (6.18.65 source, `virtgpu_drv.c`), so the card forgets its buffers; the kernel accepted all 28 drawing calls of the traced run without an error, and a compositor started after the wake stays black too. The VM cannot test sleep of the display; the P50 has to.
+
+
+## OCHNA-A018: glass rim on buttons, taskbar tiles and folders
+
+Status: draft, waits for the owner's look at the mockup `docs/mockups/desktop-motion.html` (button "Viền kính").
+
+What: the rim of OCHNA-A017 on small things: the window buttons, the filled buttons of COSMIC apps, the tiles of running apps on the taskbar, and the folder icons.
+
+Why: the owner chose the iPhone rim for buttons, dock, frames and folders on 2026-12-01 (`HANDOFF.md` item 17); frames, menus and notifications have it since OCHNA-A017.
+
+Done when:
+- [ ] 1. The close, minimize and maximize buttons and the filled buttons have the rim in the light theme (VM screenshots).
+- [ ] 2. The tiles of running apps have the rim in every glass taskbar style (VM screenshots).
+- [ ] 3. The folder icons have the rim at the sizes used in Files and in the dock, and stay sharp (VM screenshots).
+- [ ] 4. Dark mode and high contrast keep the upstream look, and button text keeps at least 4.5:1 (measured).
+- [ ] 5. The P50 receives it through `ochna-update` and the owner accepts it.
+
+Out of scope: app icons other than folders (own icon set, backlog 2), apps that draw their own buttons (Chromium, Firefox, VS Code).
+
+## OCHNA-A019: motion of windows and workspaces
+
+Status: draft, waits for the owner's choice of style 1 or 2 in the mockup `docs/mockups/desktop-motion.html`. It is criterion 2 of stage 6 round 4.
+
+What: opening, closing, minimizing and restoring a window and switching workspaces each have one short effect.
+
+- Style 1, light, like macOS: a window opens from 92% size and fades in; closing is the reverse and shorter; workspaces slide.
+- Style 2, tilted glass, like Aero: a window also tilts back while it opens, closes and minimizes; both workspaces shrink a little while they slide.
+
+Why: `cosmic-comp` animates minimizing and workspace switching, but a window appears and disappears at once.
+
+Done when:
+- [ ] 1. Opening takes at most 280 ms, closing 200 ms, minimizing and restoring 300 ms, a workspace switch 460 ms (compositor log).
+- [ ] 2. A window that opens takes keyboard input at once; the effect never delays typing (VM).
+- [ ] 3. A closed window fades out although its app is gone, also when the app crashes, and leaves nothing on the screen (VM).
+- [ ] 4. No effect for menus, notifications and the login; full screen and the lock screen work as before (VM).
+- [ ] 5. One setting turns the new effects off, without a restart.
+- [ ] 6. At least 85% of frames on the next vblank and no gap over 2 vblanks on the P50 at 4K (`anim-log-summary.py --check`).
+- [ ] 7. The P50 receives it through `ochna-update` and the owner accepts it.
+
+Out of scope: the genie shape of macOS minimizing, wobbly windows, the workspace overview.
