@@ -27,6 +27,8 @@ grep -vE '^\s*(#|$)' "$HERE/aliases.txt" | while read -r alias target; do
     [ -e "$APPS/$target.svg" ] || { echo "desktop/icons/build.sh: $target.svg not in WhiteSur" >&2; exit 1; }
     ln -sf "$target.svg" "$APPS/$alias.svg"
 done
+# OCHNA-A018: glass rim on the folder icons; WhiteSur-light links to these files, WhiteSur-dark keeps its own
+python3 "$HERE/rim.py" "$WORK/root/usr/share/icons/WhiteSur"
 for t in "$WORK"/root/usr/share/icons/WhiteSur*; do gtk-update-icon-cache -q -f "$t"; done
 # OCHNA-D13: machine-readable copyright, full licence text from the source
 {

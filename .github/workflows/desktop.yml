@@ -65,7 +65,7 @@ jobs:
             set -e
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -qq
-            apt-get install -y -qq --no-install-recommends ca-certificates cargo rustc gcc libc6-dev git gtk-update-icon-cache >/dev/null
+            apt-get install -y -qq --no-install-recommends ca-certificates cargo rustc gcc libc6-dev git python3 gtk-update-icon-cache >/dev/null
             desktop/theme/build.sh
             desktop/icons/build.sh
             desktop/cursors/build.sh
