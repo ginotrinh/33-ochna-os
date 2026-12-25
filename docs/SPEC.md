@@ -634,8 +634,8 @@ Why: on Aero blue the menus open as black boxes with a cyan accent, the unthemed
 
 Done when:
 - [x] 1. With Aero blue, the sound, power and network menus open in the chosen look, no black box (VM screenshots). — bằng chứng: VM 2026-12-25, trial build, screenshots `tmp/a017/shots/v1-{sound,power,network}.png`; the bar keeps its light text.
-- [ ] 2. The menus of a COSMIC app and a notification use the same look (VM screenshots).
-- [ ] 3. Text in menus and notifications has a contrast of at least 4.5:1 over the wallpaper and over a black window (measured). — bằng chứng: VM 2026-12-25, `tmp/a017/contrast.py`: first trial fill 9.3:1 over a black window; the clearer fill still has to be measured.
+- [x] 2. The menus of a COSMIC app and a notification use the same look (VM screenshots). — bằng chứng: VM 2026-12-25, File menu of cosmic-files with the package of desktop run 45 (id 51753296333), two notifications with a trial build of the same patch (`tmp/a017/shots/rc-filemenu.png`, `clear-dark.png`).
+- [x] 3. Text in menus and notifications has a contrast of at least 4.5:1 over the wallpaper and over a black window (measured). — bằng chứng: VM 2026-12-25, `tmp/a017/contrast.py`: final fill, everything behind it black: lowest 5.3:1 in the sound menu (run 45 package), 6.1:1 in a notification. The blue close icon of a notification is weaker there; it is not text.
 - [x] 4. Every window has the chosen frame, COSMIC, GTK and XWayland apps alike; a maximized window has none (VM screenshots). — bằng chứng: VM 2026-12-25, cosmic-files, zenity and xterm have the rim, maximized cosmic-files has none (`tmp/a017/win1.png`, `apps-max.png`).
 - [ ] 5. Opening a menu and dragging a window stay smooth on the P50 (`anim-log-summary.py --check` and the owner).
 - [ ] 6. The P50 receives it through `ochna-update` and the owner accepts it.
@@ -649,4 +649,5 @@ Progress 2026-12-25:
 - The 3 px accent frame around the active window is off by default in the light theme (`active_hint` 0): it covered the rim. Focus shows in the coloured window buttons and the stronger shadow.
 - The fill is 0.80 at the top, 0.61 at 42% and 0.54 at the bottom, close to the mockup with its gloss. Owner, 2026-12-25, asked to choose between the first trial (0.86 to 0.68) and a clearer glass: "2 đi em".
 - Ways back, checked in the VM: dark mode keeps the upstream menus and frame; the taskbar styles white glass and off show the same light menus; no panel, applet or compositor crash while switching.
-- Criterion 2 is half done: notifications are checked, the menus of a COSMIC app need the packages of the full `desktop` run (id 51752782583).
+- Desktop run 45 (id 51753296333, commit of the clearer fill): all 25 artifacts, 33 packages installed in the VM without an error. `login-test.sh` PASS with the fade through black on (`drm_kms_helper.fbdev_emulation=0`, as on the P50).
+- After suspend and wake the VM screen stays black, with run 45 and with run 42 alike (`Mode-setting failed with buffer format AR24`), so it is older than A017. Not tested on real hardware with these packages.
