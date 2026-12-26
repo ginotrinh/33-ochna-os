@@ -68,6 +68,8 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 ### OCHNA-A009: màn hình giật đen một cái khi thức
 
 - Loại: lỗi nhỏ. Trạng thái: chờ làm; không chặn tiêu chí 3 giai đoạn 7. Manh mối và phép thử ở `docs/test-runs/run41b-vt-flash.txt`: vòng đổi VT của `nvidia-sleep.sh` đủ gây cú giật; chưa chứng minh bỏ nó thì hết.
+- 2026-12-25, cause found on the P50 (journal 20:04:39 to 20:04:51, desktop run 50): `nvidia-sleep.sh` moves to console 63 before sleep and back after wake. At 20:04:40.099 the compositor loses the screen (`Page flip commit failed ... Permission denied`), 60 ms after `nvidia-suspend.service` starts and with the desktop at full brightness, so it is cut off. After the wake the console returns at 20:04:49.19 and the compositor sets the screen mode again at 20:04:51.03 (`Failed to destroy old mode property blob`). Run 41b had shown that the console move alone, without sleep, gives the same grey and black jump. Not known: which of the two steps gives which part of what the eye sees.
+- Proposal: SPEC `OCHNA-A022`, fade to black before the console move and fade in after the wake.
 
 ### OCHNA-A010: âm thanh ở lại loa trong dù tai nghe Bluetooth đã nối
 
@@ -137,3 +139,19 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Type: usability. Status: built, waits for the owner on the P50 (seen by him in run 61, 2026-12-25: he did not find Suspend, then pressed it 12 times without any answer).
 - Cause of the silence: a program held a block lock on sleep (`systemd-inhibit`, "keep P50 running"), logind answered `BlockedByInhibitorLock`, and the menu wrote that only to the journal.
 - Change: `desktop/patches/cosmic-applets/0005-ochna-power-menu-words.patch`: Suspend, Restart and Shutdown under the icons; a refused suspend shows "Cannot suspend, blocked by <who>: <why>" in the menu. Seen in the VM with a real block lock. The words and icons use the text colour of the menu: the accent blue had 2.5:1 on the glass over a dark window (owner's screenshot, 2026-12-25), the menu text has 9.0:1 there.
+
+### OCHNA-A024: Ctrl+Space does nothing after the screen was locked
+
+- Type: bug, found by the owner on the P50 (run 66, 2026-12-26). Status: fixed, works on the P50 (0.1+ochna56, 2026-12-27: Vietnamese is back 0.2 s after an unlock, trace of fcitx5). Open: in run 67, after a sleep, the owner had to wait 10 to 15 s before Ctrl+Space worked; not seen again after a lock, nor in the VM after a sleep.
+- Cause: the password field of the lock screen tells the input method "password", and fcitx5 then keeps English and ignores Ctrl+Space. A program that enables text input without naming the type of its field (VS Code) leaves that word standing, because smithay passes a type on only when the client sets one. `text-input-v3` says that `enable` resets the type.
+- Fix: `desktop/patches/smithay/0001-ochna-reset-content-type.patch`, put into cargo's checkout by `desktop/build.sh` before `cargo vendor`. smithay is the library of the compositor, so the fault is there for every COSMIC user; not reported upstream.
+- Proof: VM 2026-12-26, VS Code, lock, unlock, Ctrl+Space twice (`tmp/a022/ime-code.sh`). Package 0.1+ochna55: `keyboard-us` three times, field type `100000007a` (password). With the fix: `unikey`, `keyboard-us`, `unikey`, field type `72`.
+- Trap of the VM: its tree builds from `vendor/`, and cargo does not rebuild a vendored crate when a file in it changes. Patch `vendor/smithay` with its checksum, then `cargo clean -p smithay`.
+
+### OCHNA-A025: the password field does not take keys when nothing was clicked since the login
+
+- Type: small fault. Status: idea, seen in the VM only (2026-12-26), with 0.1+ochna55 and with the build after it. Log in, touch nothing, lock: the keys do not reach the field until it is clicked once. After one click on a window before the lock it does not happen. Twice it also happened when the only window had been closed before the lock, so the likely condition is: no window has the keyboard focus.
+
+### OCHNA-A026: a selected desktop icon has two backgrounds
+
+- Type: look, asked for by the owner (2026-12-26). Status: he chose one glass frame around icon and label (style 2, 2026-12-26); the mockup `docs/mockups/desktop-icon-select.py` waits for his approval, then the change. Code: `button_appearance` in `src/tab.rs` of cosmic-files.

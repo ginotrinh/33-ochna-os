@@ -709,3 +709,52 @@ Progress 2026-12-25:
 - The effects belong to floating windows. Tiled windows keep the upstream motion, a stack of windows closes at once.
 - While a window closes its glass is not blurred, and the title and buttons of a server-side header are not drawn.
 - The VM draws with the CPU, about ten frames per second, so criterion 6 needs the P50.
+
+## OCHNA-A022: the screen fades out before sleep and fades in after the wake
+
+Status: approved.
+
+What: Suspend, or closing the lid, darkens the screen to black; after the wake the lock screen fades up from black.
+
+Why: today the desktop is cut off, and the wake shows grey and a black jump (owner, 2026-12-08 and 2026-12-25). The cause is the console move of the NVIDIA sleep script (backlog `OCHNA-A009`). The console move stays; it happens while the screen is black.
+
+Done when:
+- [ ] 1. The screen is black before the compositor loses it, at most 350 ms after the request to sleep (compositor log, P50).
+- [ ] 2. After the wake the first visible picture comes up from black, without a grey or bright frame (phone video, P50).
+- [ ] 3. The desktop is never visible after the wake before the lock screen.
+- [x] 4. Sleep is never prevented or late: with a fade that hangs, the machine still sleeps within 2 s (VM, forced failure). — bằng chứng: VM 2026-12-26, build with a forced 3 s hang while drawing: request 23.714 s, kernel suspend entry 24.122 s, so 0.41 s.
+- [x] 5. The screen never stays black after the wake: the picture is fully there at most 3 s after the console returns, also when the fade fails (VM, forced failure). — bằng chứng: VM 2026-12-26: without any lock screen the picture is complete 1.25 s after the wake; with a forced 3 s hang in the middle of the reveal it still comes back, 3.6 s after the wake.
+- [ ] 6. Ten sleeps in a row on the P50 without a hang.
+- [x] 7. The effect follows the switch "Animate windows when they open and close" in Settings. — bằng chứng: VM 2026-12-26: with the switch off the screen cuts as before (`tmp/a022/cases.sh off`), with it on it fades.
+
+Out of scope: hibernation, removing the console move of the NVIDIA script, the time the laptop panel itself needs to light up.
+
+Duyệt: OCHNA-A022, 2026-12-26, owner: "cách 1" (fade; not the removal of the console move).
+
+Progress 2026-12-26:
+- `cosmic-comp` 0009 (`backend/render/sleep_fade.rs`): the compositor holds its logind delay lock for 340 ms and darkens to black by 280 ms; after the console is back it holds black until the lock screen is drawn, at most 500 ms, then fades it in within 350 ms.
+- Test: `tmp/a022/sleep-vm.sh`, a sleep that stops before the hardware (`pm_test` freezer), with two units that move the console like `nvidia-sleep.sh`. Released 0.1+ochna53: brightness 208 cut to 0, after the wake 0, 208, 0, 207 within 0.2 s, which is the flash the owner sees. New build: 206 down to 0 in about 0.2 s, black during both console moves, then up from 0 to 206 in 0.35 s without a jump.
+- Ten sleeps in a row in the VM: ten complete fades, no crash. Criterion 6 still needs the P50.
+- After the wake the P50 needed about 1.8 s to draw its first frame (2026-12-25, `OCHNA-A009`); the screen is black during that time.
+- P50 run 64 (2026-12-26, 0.1+ochna54, kernel 6.18.70, NVIDIA 580.196.07): sleep and wake work, 4 complete fades in the trace (2 boots). Owner: smoother, but after the wake black jumps to grey, then grey to colour is smooth.
+- P50 run 65 (2026-12-26): a script lowered the backlight while the screen was black and raised it with the reveal; owner: "hết giật". So the grey is the light of the panel behind a black picture. `cosmic-comp` 0010 (`backend/backlight.rs`) does the same through logind, 170 to 1 and back within 500 ms. The same code moved the P50 from 170 to 165 and back to 170; the VM has no backlight.
+- P50 run 66 (2026-12-26, 0.1+ochna55): the unlock fade works ("no mo dan sang Desktop"), one jump is left, from black to grey when the panel switches its light on. Not known yet: whether the light was really low at that moment, or the lowest level of the panel is that visible. The driver never lights the panel below the minimum of its firmware (i915, `__intel_backlight_enable`). The compositor now traces the level when it is lowered, at the first frame and at the end (run 67).
+- P50 run 67 (2026-12-27, 0.1+ochna56): the light was at its lowest level before the sleep and at the first frame (trace: `lowered: 1`, `at the first frame: 1`, `back: 426`). So the grey step that is left is the lowest light of the panel. The owner accepts it ("chấp nhận bậc xám"); criterion 2 holds with this exception.
+
+## OCHNA-A023: the lock screen fades out when it is unlocked
+
+Status: built at the owner's request, waits for his check on the P50.
+
+What: after the right password the lock screen fades out over the desktop within about 0.3 s.
+
+Why: the desktop jumps in (owner, 2026-12-26: "nhập password, vào desktop thì nó ko mượt mà bị giật thẳng vào liền"). The login after a start has had its own transition since OCHNA-A016.
+
+Done when:
+- [x] 1. The picture goes from the lock screen to the desktop without a jump. — bằng chứng: VM 2026-12-26, `tmp/a022/unlock-vm.sh un2`: distance to the desktop 48.5, 46.6, 44.0, 40.5, 36.3, 33.1, 28.4, 23.0, 19.4, 14.8, 10.4, 7.1, 5.0, 2.9, 1.5, 0.2 over 0.38 s; with the effect off it goes from 47.4 to 1.5 in one step.
+- [x] 2. The desktop is never covered for more than 1 s after the unlocking, and never visible before it. — bằng chứng: unit test `the_desktop_never_stays_covered`; the effect starts in the unlock handler, after the session is unlocked.
+- [ ] 3. At least 85% of frames on time on the P50 at 4K, and the owner finds it smooth.
+- [x] 4. It follows the switch "Animate windows when they open and close". — bằng chứng: VM 2026-12-26, `unlock-vm.sh unoff`.
+
+Out of scope: the way into the lock screen, the login after a start.
+
+Requested: OCHNA-A023, 2026-12-26, owner: "fix được ko ?"

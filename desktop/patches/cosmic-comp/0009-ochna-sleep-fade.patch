@@ -1,0 +1,331 @@
+diff --git a/src/backend/kms/mod.rs b/src/backend/kms/mod.rs
+index 3b50f34..4d7ab4c 100644
+--- a/src/backend/kms/mod.rs
++++ b/src/backend/kms/mod.rs
+@@ -119,6 +119,8 @@ pub fn init_backend(
+             SessionEvent::ActivateSession => {
+                 // OCHNA-G7: the console comes back only after the GPU driver has resumed
+                 state.backend.kms().asleep = false;
++                // OCHNA-A022: the screen is ours again after a sleep
++                crate::backend::render::sleep_fade::awake();
+                 state.resume_session(
+                     dispatcher.clone(),
+                     state.common.event_loop_handle.clone(),
+diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
+index 20c16c3..0d2757a 100644
+--- a/src/backend/render/mod.rs
++++ b/src/backend/render/mod.rs
+@@ -92,6 +92,8 @@ pub mod cursor;
+ pub mod element;
+ pub mod glass_rim;
+ pub mod ochna;
++// OCHNA-A022: black before sleep, up from black after the wake
++pub mod sleep_fade;
+ pub mod shadow;
+ pub mod wayland;
+ use self::element::{AsGlowRenderer, CosmicElement};
+@@ -866,6 +868,9 @@ where
+                 });
+             }
+             Stage::SessionLock(lock_surface) => {
++                if lock_surface.is_some() {
++                    sleep_fade::lock_drawn();
++                }
+                 session_lock_elements(renderer, output, lock_surface, blur_strength, &mut |elem| {
+                     elements.extend(crop_to_output(elem.into()).map(Into::into))
+                 })
+diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
+index 59c2564..a0a2c7a 100644
+--- a/src/backend/render/ochna.rs
++++ b/src/backend/render/ochna.rs
+@@ -284,6 +284,10 @@ fn overlay_alpha() -> Option<f32> {
+     if dim.is_some() {
+         return dim;
+     }
++    // OCHNA-A022: black before sleep and after the wake
++    if let Some(alpha) = super::sleep_fade::alpha() {
++        return Some(alpha);
++    }
+     if !FROM_BLACK.load(Ordering::Relaxed) {
+         return None;
+     }
+@@ -902,7 +906,7 @@ pub fn fade_going() -> bool {
+     let closing = CLOSING.get().is_some_and(|t| t.elapsed() < tun().close_stop());
+     // OCHNA-A016: keep drawing while the screen is dark after login, so DIM_GIVE_UP can take effect.
+     let dimmed = (*DIM.lock().unwrap()).is_some_and(|(since, _)| since.elapsed() < DIM_GIVE_UP + MAX_STEP);
+-    animating || boot_phase || closing || dimmed
++    animating || boot_phase || closing || dimmed || super::sleep_fade::going()
+ }
+ 
+ /// Name of the animation that logged a step most recently, to tag render times with.
+@@ -1146,6 +1150,11 @@ fn dlog_frame(animation: &str, progress: f32, detail: &str) {
+     dlog_uncapped(&format!("{animation} p={progress:.3}{detail}"));
+ }
+ 
++/// One line in the trace, for the effects in other files.
++pub fn trace(msg: &str) {
++    dlog(msg);
++}
++
+ /// Debug trace for the boot-to-desktop hand-off: appends "<uptime s> <greeter|session> <msg>" to
+ /// $HOME/ochna-comp.log (the home directory survives the reboot to Ubuntu, unlike /run). At most 200 lines per
+ /// process, errors ignored. The greeter compositor's own log goes to /dev/null (cosmic-greeter-start).
+diff --git a/src/backend/render/sleep_fade.rs b/src/backend/render/sleep_fade.rs
+new file mode 100644
+index 0000000..0b52aee
+--- /dev/null
++++ b/src/backend/render/sleep_fade.rs
+@@ -0,0 +1,202 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! OCHNA-A022: the screen fades to black before the system sleeps and comes up from black after the wake.
++//!
++//! BUG: nvidia-sleep.sh moves to another console before sleep and back after the wake. The first move cut a bright
++//! desktop off, the second showed grey and a black jump (P50, runs 41b and 61).
++//! FIX: both moves happen while the screen is black. The compositor asks logind to wait (DELAY) while it darkens; after the
++//! wake it holds black until the lock screen is drawn, then fades it in.
++//! WHY not without the console move: it is also the moment the compositor lets go of the screen, and the NVIDIA driver must
++//! not sleep while the screen is in use.
++//! Every step has a time limit that does not depend on frames, so neither sleep nor the picture after it can be stuck.
++
++use std::{
++    sync::{
++        Mutex,
++        atomic::{AtomicBool, Ordering},
++    },
++    time::{Duration, Instant},
++};
++
++/// How long logind waits for the darkening; its own limit is 5 s.
++pub const DELAY: Duration = Duration::from_millis(340);
++const DARKEN: Duration = Duration::from_millis(220);
++/// The screen is black this long after the request, whatever the frames did.
++const DARK_BY: Duration = Duration::from_millis(280);
++const REVEAL: Duration = Duration::from_millis(350);
++/// Black after the first frame of the wake until the lock screen is drawn, but not longer than this.
++const LOCK_WAIT: Duration = Duration::from_millis(500);
++/// No wake was reported for this long while the machine runs (the clock stops during sleep): the sleep failed.
++const GIVE_UP: Duration = Duration::from_secs(8);
++/// Largest step of one frame, so a late frame slows the fade instead of making it jump.
++const MAX_STEP: Duration = Duration::from_millis(20);
++
++#[derive(Debug, Clone, Copy, PartialEq)]
++enum Phase {
++    /// Darkening, then black until the wake
++    Dark { asked: Instant },
++    /// Awake, but nothing was drawn yet
++    Awake,
++    /// Black since the first frame, waiting for the lock screen
++    Waiting { drawn: Instant },
++    Revealing { since: Instant },
++}
++
++#[derive(Debug)]
++struct Fade {
++    phase: Phase,
++    /// Of the darkening or of the reveal, 0 to 1
++    progress: f32,
++    last: Instant,
++}
++
++impl Fade {
++    fn new(now: Instant) -> Self {
++        Self { phase: Phase::Dark { asked: now }, progress: 0.0, last: now }
++    }
++
++    fn enter(&mut self, phase: Phase, now: Instant) {
++        self.phase = phase;
++        self.progress = 0.0;
++        self.last = now;
++    }
++
++    /// Opacity of the black overlay for a frame drawn at `now`; None when the fade is over.
++    fn alpha(&mut self, now: Instant, lock_drawn: bool) -> Option<f32> {
++        let step = now.saturating_duration_since(self.last).min(MAX_STEP).as_secs_f32();
++        self.last = now;
++        match self.phase {
++            Phase::Dark { asked } => {
++                let since = now.saturating_duration_since(asked);
++                if since >= GIVE_UP {
++                    self.enter(Phase::Revealing { since: now }, now);
++                    return Some(1.0);
++                }
++                let floor = since.as_secs_f32() / DARK_BY.as_secs_f32();
++                self.progress = (self.progress + step / DARKEN.as_secs_f32()).max(floor).min(1.0);
++                Some(smooth(self.progress))
++            }
++            Phase::Awake => {
++                self.phase = Phase::Waiting { drawn: now };
++                Some(1.0)
++            }
++            Phase::Waiting { drawn } => {
++                if lock_drawn || now.saturating_duration_since(drawn) >= LOCK_WAIT {
++                    self.enter(Phase::Revealing { since: now }, now);
++                }
++                Some(1.0)
++            }
++            Phase::Revealing { since } => {
++                let floor = now.saturating_duration_since(since).as_secs_f32() / (REVEAL * 2).as_secs_f32();
++                self.progress = (self.progress + step / REVEAL.as_secs_f32()).max(floor).min(1.0);
++                (self.progress < 1.0).then(|| 1.0 - smooth(self.progress))
++            }
++        }
++    }
++}
++
++/// Slow at both ends.
++fn smooth(t: f32) -> f32 {
++    t * t * (3.0 - 2.0 * t)
++}
++
++static FADE: Mutex<Option<Fade>> = Mutex::new(None);
++/// Whether the lock screen was part of a scene drawn since the request to sleep.
++static LOCK_DRAWN: AtomicBool = AtomicBool::new(false);
++
++/// The system is about to sleep. The caller keeps logind waiting for DELAY and schedules a frame.
++pub fn start() {
++    LOCK_DRAWN.store(false, Ordering::Relaxed);
++    *FADE.lock().unwrap() = Some(Fade::new(Instant::now()));
++    super::ochna::trace("sleep fade: start");
++}
++
++/// The system is awake and the screen is ours again. Called from two places, the first call counts.
++pub fn awake() {
++    if let Some(fade) = FADE.lock().unwrap().as_mut()
++        && matches!(fade.phase, Phase::Dark { .. })
++    {
++        fade.enter(Phase::Awake, Instant::now());
++        super::ochna::trace("sleep fade: awake");
++    }
++}
++
++/// The lock screen is part of the scene being drawn.
++pub fn lock_drawn() {
++    LOCK_DRAWN.store(true, Ordering::Relaxed);
++}
++
++/// Whether frames are needed for the fade.
++pub fn going() -> bool {
++    FADE.lock().unwrap().is_some()
++}
++
++/// Opacity of the black overlay this frame, None when there is no sleep fade.
++pub fn alpha() -> Option<f32> {
++    let mut slot = FADE.lock().unwrap();
++    let fade = slot.as_mut()?;
++    let (before, was) = (fade.phase, fade.progress);
++    let alpha = fade.alpha(Instant::now(), LOCK_DRAWN.load(Ordering::Relaxed));
++    match (before, fade.phase) {
++        (Phase::Dark { .. }, Phase::Dark { .. }) if was < 1.0 && fade.progress >= 1.0 => {
++            super::ochna::trace("sleep fade: black");
++        }
++        (Phase::Awake, _) => super::ochna::trace("sleep fade: first frame after the wake"),
++        (Phase::Waiting { .. } | Phase::Dark { .. }, Phase::Revealing { .. }) => {
++            super::ochna::trace("sleep fade: reveal");
++        }
++        _ => {}
++    }
++    if alpha.is_none() {
++        *slot = None;
++        super::ochna::trace("sleep fade: done");
++    }
++    alpha
++}
++
++#[cfg(test)]
++mod ochna_tests {
++    use super::*;
++
++    const MS: Duration = Duration::from_millis(1);
++
++    #[test]
++    fn the_screen_is_black_before_logind_goes_on() {
++        let now = Instant::now();
++        // Frames on time, and a single late frame.
++        let mut fade = Fade::new(now);
++        for frame in 1..=20 {
++            fade.alpha(now + MS * 17 * frame, false);
++        }
++        assert_eq!(fade.alpha(now + DELAY, false), Some(1.0));
++        assert_eq!(Fade::new(now).alpha(now + DARK_BY, false), Some(1.0));
++        assert!(DARK_BY < DELAY);
++    }
++
++    #[test]
++    fn it_stays_black_until_the_lock_screen_is_drawn() {
++        let now = Instant::now();
++        let mut fade = Fade::new(now);
++        fade.enter(Phase::Awake, now);
++        assert_eq!(fade.alpha(now, false), Some(1.0));
++        assert_eq!(fade.alpha(now + MS * 100, false), Some(1.0));
++        assert_eq!(fade.alpha(now + MS * 117, true), Some(1.0));
++        let first = fade.alpha(now + MS * 134, true).unwrap();
++        assert!(first < 1.0 && first > 0.9, "the reveal starts slowly, not at {first}");
++    }
++
++    #[test]
++    fn the_picture_always_comes_back() {
++        let now = Instant::now();
++        // No lock screen and only a few late frames.
++        let mut fade = Fade::new(now);
++        fade.enter(Phase::Awake, now);
++        fade.alpha(now, false);
++        fade.alpha(now + LOCK_WAIT, false);
++        assert_eq!(fade.alpha(now + LOCK_WAIT + REVEAL * 2, false), None);
++        // The sleep failed and no wake is reported.
++        let mut fade = Fade::new(now);
++        fade.alpha(now + GIVE_UP, false);
++        assert_eq!(fade.alpha(now + GIVE_UP + REVEAL * 2, false), None);
++    }
++}
+diff --git a/src/dbus/mod.rs b/src/dbus/mod.rs
+index 53ffa5a..5e1fa22 100644
+--- a/src/dbus/mod.rs
++++ b/src/dbus/mod.rs
+@@ -178,7 +178,24 @@ async fn sleep_task(conn: zbus::Connection, evlh: LoopHandle<'static, State>) ->
+                 kms.asleep = true;
+             }
+             warn!("Going to sleep, display probing off");
+-            drop(delay.take());
++            // OCHNA-A022: darken first; the timer lets go of the lock whatever the frames do, so sleep is never stuck
++            let held = delay.take();
++            if crate::shell::layout::floating::motion_enabled() {
++                use crate::backend::render::sleep_fade;
++                sleep_fade::start();
++                let outputs = state.common.shell.read().outputs().cloned().collect::<Vec<_>>();
++                for output in &outputs {
++                    state.backend.schedule_render(output);
++                }
++                // A failed insert drops the closure and with it the lock.
++                let _ = state.common.event_loop_handle.insert_source(
++                    calloop::timer::Timer::from_duration(sleep_fade::DELAY),
++                    move |_, _, _| {
++                        let _held = &held;
++                        calloop::timer::TimeoutAction::Drop
++                    },
++                );
++            }
+             return;
+         }
+         match futures_executor::block_on(logind::delay_sleep(&manager)) {
+@@ -191,6 +208,7 @@ async fn sleep_task(conn: zbus::Connection, evlh: LoopHandle<'static, State>) ->
+         };
+         if kms.session.is_active() {
+             kms.asleep = false;
++            crate::backend::render::sleep_fade::awake();
+             warn!("Awake, display probing on");
+             rescan_outputs(state);
+         }
+diff --git a/src/shell/layout/floating/mod.rs b/src/shell/layout/floating/mod.rs
+index 0919f13..631e7c1 100644
+--- a/src/shell/layout/floating/mod.rs
++++ b/src/shell/layout/floating/mod.rs
+@@ -171,7 +171,7 @@ fn open_geometry_at(geometry: Rectangle<i32, Local>, scale: f64) -> Rectangle<i3
+ /// OCHNA-A019: false when the user turned the window motion off with the text `false` in
+ /// ~/.config/cosmic/io.ochna.Motion/v1/windows. Read at each new window, so a change needs no restart; a missing or
+ /// unreadable file means on.
+-fn motion_enabled() -> bool {
++pub fn motion_enabled() -> bool {
+     motion_config("windows").is_none_or(|value| value.trim() != "false")
+ }
+ 

@@ -1,0 +1,43 @@
+RUN 67: Vietnamese typing after a lock (P50)
+============================================
+Package cosmic-comp 0.1+ochna56. No restart, but
+logging out ends the Claude session and running
+jobs.
+
+STEP 1 (install)
+----------------
+sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/rc-51975093629/desktop-cosmic-comp/cosmic-comp_0.1+ochna56_amd64.deb
+
+STEP 2 (allow sleep, log out, log in)
+-------------------------------------
+systemctl --user stop keep-awake
+
+An error "not loaded" is fine. Then log out and
+log in.
+
+STEP 3 (sleep, wake, type)
+--------------------------
+Open VS Code, click into the text. Suspend, wait
+10 seconds, wake it, type the password.
+Do not click anything else.
+Wanted: Ctrl+Space switches, Vietnamese typing
+works at once.
+
+STEP 4 (the light)
+------------------
+Look at the wake once more: does black still jump
+to grey? The compositor now writes the level of
+the light to its log, nothing to do for you.
+
+STEP 5 (tell Claude)
+--------------------
+"run 67 xong", typing yes or no, grey yes or no.
+
+IF SOMETHING IS WRONG
+---------------------
+Screen too dark after the wake: press the
+brightness-up key.
+
+Back to the released version, then log out and in:
+
+sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/rc-51802383230/desktop-cosmic-comp/cosmic-comp_0.1+ochna53_amd64.deb

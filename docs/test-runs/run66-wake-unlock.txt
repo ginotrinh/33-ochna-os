@@ -1,0 +1,45 @@
+RUN 66: smooth wake and unlock (P50)
+====================================
+Package cosmic-comp 0.1+ochna55. No restart, but
+logging out ends the Claude session and running
+jobs.
+
+STEP 1 (install)
+----------------
+sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/rc-51934473818/desktop-cosmic-comp/cosmic-comp_0.1+ochna55_amd64.deb
+
+STEP 2 (allow sleep, log out, log in)
+-------------------------------------
+systemctl --user stop keep-awake
+
+An error "not loaded" is fine. Then log out and
+log in.
+
+STEP 3 (sleep, wake, unlock)
+----------------------------
+Suspend, wait 10 seconds, wake it.
+Wanted: from black the light and the picture come
+up together, no jump to grey.
+Type the password.
+Wanted: the lock screen fades out, the desktop
+appears under it within about 0.3 seconds.
+
+STEP 4 (more)
+-------------
+Lock with Super+Escape and unlock 3 times.
+Sleep until there are ten sleeps in total; stop
+at the first one that hangs. Try the lid once.
+
+STEP 5 (tell Claude)
+--------------------
+"run 66 xong", how many sleeps, what did not look
+right.
+
+IF SOMETHING IS WRONG
+---------------------
+Screen too dark after the wake: press the
+brightness-up key.
+
+Back to the released version, then log out and in:
+
+sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/rc-51802383230/desktop-cosmic-comp/cosmic-comp_0.1+ochna53_amd64.deb
