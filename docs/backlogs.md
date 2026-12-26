@@ -154,4 +154,4 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 ### OCHNA-A026: a selected desktop icon has two backgrounds
 
-- Type: look, asked for by the owner (2026-12-26). Status: he chose one glass frame around icon and label (style 2, 2026-12-26); the mockup `docs/mockups/desktop-icon-select.py` waits for his approval, then the change. Code: `button_appearance` in `src/tab.rs` of cosmic-files.
+- Type: look, asked for by the owner (2026-12-26). Status: he chose one glass frame around icon and label (style 2, 2026-12-26); the mockup `docs/mockups/desktop-icon-select.py` was approved on 2026-12-27. SPEC: `docs/SPEC.md`, section OCHNA-A026. Code: `button_appearance` in `src/tab.rs` of cosmic-files.

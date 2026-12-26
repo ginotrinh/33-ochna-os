@@ -757,3 +757,22 @@ Done when:
 Out of scope: the way into the lock screen, the login after a start.
 
 Requested: OCHNA-A023, 2026-12-26, owner: "fix được ko ?"
+
+## OCHNA-A026: a selected desktop icon has one glass frame
+
+Status: approved, building.
+
+What: on the desktop, a selected item gets one light glass frame around its icon and its name, with a white edge and a bold name. The item under the mouse gets the same frame, fainter. An item in rest looks as before.
+
+Why: the icon had a white background and the name a blue one, two marks for one thing (owner, 2026-12-26: "vi sao luc chon no lai hien background o ca icon va text ben duoi").
+
+Done when:
+- [ ] 1. Selected, hovered, several selected and a long name look like the mockup `docs/mockups/desktop-icon-select.py` (picture from the VM).
+- [ ] 2. Icon and name do not move when the item is selected, and the frame never touches the item below.
+- [ ] 3. Windows of the file manager look as before, in grid and in list view.
+- [ ] 4. The name is readable on the frame, in the light and in the dark theme (contrast at least 4.5:1).
+- [ ] 5. The owner accepts it on the P50.
+
+Out of scope: blur behind the frame (icons and wallpaper are not separate surfaces for the compositor there), the look of the name in rest.
+
+Duyệt: OCHNA-A026, 2026-12-27, owner: "duyệt mẫu icon"
