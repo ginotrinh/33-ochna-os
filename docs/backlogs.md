@@ -142,7 +142,7 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 ### OCHNA-A024: Ctrl+Space does nothing after the screen was locked
 
-- Type: bug, found by the owner on the P50 (run 66, 2026-12-26). Status: fix built and proven in the VM, waits for run 67.
+- Type: bug, found by the owner on the P50 (run 66, 2026-12-26). Status: fixed, works on the P50 (0.1+ochna56, 2026-12-27: Vietnamese is back 0.2 s after an unlock, trace of fcitx5). Open: in run 67, after a sleep, the owner had to wait 10 to 15 s before Ctrl+Space worked; not seen again after a lock, nor in the VM after a sleep.
 - Cause: the password field of the lock screen tells the input method "password", and fcitx5 then keeps English and ignores Ctrl+Space. A program that enables text input without naming the type of its field (VS Code) leaves that word standing, because smithay passes a type on only when the client sets one. `text-input-v3` says that `enable` resets the type.
 - Fix: `desktop/patches/smithay/0001-ochna-reset-content-type.patch`, put into cargo's checkout by `desktop/build.sh` before `cargo vendor`. smithay is the library of the compositor, so the fault is there for every COSMIC user; not reported upstream.
 - Proof: VM 2026-12-26, VS Code, lock, unlock, Ctrl+Space twice (`tmp/a022/ime-code.sh`). Package 0.1+ochna55: `keyboard-us` three times, field type `100000007a` (password). With the fix: `unikey`, `keyboard-us`, `unikey`, field type `72`.

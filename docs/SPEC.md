@@ -739,6 +739,7 @@ Progress 2026-12-26:
 - P50 run 64 (2026-12-26, 0.1+ochna54, kernel 6.18.70, NVIDIA 580.196.07): sleep and wake work, 4 complete fades in the trace (2 boots). Owner: smoother, but after the wake black jumps to grey, then grey to colour is smooth.
 - P50 run 65 (2026-12-26): a script lowered the backlight while the screen was black and raised it with the reveal; owner: "hết giật". So the grey is the light of the panel behind a black picture. `cosmic-comp` 0010 (`backend/backlight.rs`) does the same through logind, 170 to 1 and back within 500 ms. The same code moved the P50 from 170 to 165 and back to 170; the VM has no backlight.
 - P50 run 66 (2026-12-26, 0.1+ochna55): the unlock fade works ("no mo dan sang Desktop"), one jump is left, from black to grey when the panel switches its light on. Not known yet: whether the light was really low at that moment, or the lowest level of the panel is that visible. The driver never lights the panel below the minimum of its firmware (i915, `__intel_backlight_enable`). The compositor now traces the level when it is lowered, at the first frame and at the end (run 67).
+- P50 run 67 (2026-12-27, 0.1+ochna56): the light was at its lowest level before the sleep and at the first frame (trace: `lowered: 1`, `at the first frame: 1`, `back: 426`). So the grey step that is left is the lowest light of the panel. The owner accepts it ("chấp nhận bậc xám"); criterion 2 holds with this exception.
 
 ## OCHNA-A023: the lock screen fades out when it is unlocked
 
