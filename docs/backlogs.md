@@ -150,8 +150,8 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 ### OCHNA-A025: the password field does not take keys when nothing was clicked since the login
 
-- Type: small fault. Status: idea, seen in the VM only (2026-12-26), with 0.1+ochna55 and with the build after it. Log in, touch nothing, lock: the keys do not reach the field until it is clicked once. After one click on a window before the lock it does not happen.
+- Type: small fault. Status: idea, seen in the VM only (2026-12-26), with 0.1+ochna55 and with the build after it. Log in, touch nothing, lock: the keys do not reach the field until it is clicked once. After one click on a window before the lock it does not happen. Twice it also happened when the only window had been closed before the lock, so the likely condition is: no window has the keyboard focus.
 
 ### OCHNA-A026: a selected desktop icon has two backgrounds
 
-- Type: look, asked for by the owner (2026-12-26). Status: idea, he chooses between a background on the label only, one glass frame around icon and label, and a faint frame on the icon. The mockup comes before the change. Code: `button_appearance` in `src/tab.rs` of cosmic-files.
+- Type: look, asked for by the owner (2026-12-26). Status: he chose one glass frame around icon and label (style 2, 2026-12-26); the mockup `docs/mockups/desktop-icon-select.py` waits for his approval, then the change. Code: `button_appearance` in `src/tab.rs` of cosmic-files.

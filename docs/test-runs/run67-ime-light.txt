@@ -1,12 +1,12 @@
 RUN 67: Vietnamese typing after a lock (P50)
 ============================================
-Package cosmic-comp @VERSION@. No restart, but
+Package cosmic-comp 0.1+ochna56. No restart, but
 logging out ends the Claude session and running
 jobs.
 
 STEP 1 (install)
 ----------------
-sudo dpkg -i @DEB@
+sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/rc-51975093629/desktop-cosmic-comp/cosmic-comp_0.1+ochna56_amd64.deb
 
 STEP 2 (allow sleep, log out, log in)
 -------------------------------------
