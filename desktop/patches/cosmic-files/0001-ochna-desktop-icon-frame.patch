@@ -1,5 +1,5 @@
 diff --git a/src/tab.rs b/src/tab.rs
-index d462c11..7ecf092 100644
+index d462c11..3f48dbe 100644
 --- a/src/tab.rs
 +++ b/src/tab.rs
 @@ -11,8 +11,8 @@ use cosmic::iced::keyboard::Modifiers;
@@ -13,7 +13,7 @@ index d462c11..7ecf092 100644
  };
  use cosmic::widget::menu::action::MenuAction;
  use cosmic::widget::menu::key_bind::KeyBind;
-@@ -218,6 +218,83 @@ fn button_appearance(
+@@ -218,6 +218,88 @@ fn button_appearance(
      appearance
  }
  
@@ -41,17 +41,19 @@ index d462c11..7ecf092 100644
 +        theme::Container::custom(move |theme| {
 +            let dark = theme.cosmic().is_dark;
 +            let white = |alpha| Color { a: alpha, ..Color::WHITE };
++            // Dark glass in the dark theme, because its text is light and the wallpaper may be bright.
++            let night = |alpha| Color::from_rgba8(18, 30, 50, alpha);
 +            let border = |width, color| Border { width, color, radius: 12.0.into() };
 +            match self {
 +                Self::None => widget::container::Style::default(),
 +                Self::Hovered => widget::container::Style {
-+                    background: Some(white(if dark { 0.12 } else { 0.26 }).into()),
++                    background: Some(if dark { night(0.60) } else { white(0.26) }.into()),
 +                    border: border(1.0, white(if dark { 0.30 } else { 0.55 })),
 +                    ..Default::default()
 +                },
 +                Self::Selected => {
 +                    let (top, bottom) = if dark {
-+                        (white(0.30), Color::from_rgba8(120, 180, 240, 0.24))
++                        (night(0.70), night(0.80))
 +                    } else {
 +                        (white(0.50), Color::from_rgba8(150, 200, 246, 0.42))
 +                    };
@@ -78,11 +80,14 @@ index d462c11..7ecf092 100644
 +        let style = move |theme: &theme::Theme| {
 +            let component = &theme.cosmic().background(theme.transparent).component;
 +            let mut style = widget::button::Style::new();
-+            style.text_color = Some(Color::from(if cut {
-+                component.on_disabled
++            style.text_color = Some(if cut {
++                Color::from(component.on_disabled)
++            } else if theme.cosmic().is_dark {
++                // The grey text of the dark theme has 3.4:1 on the fainter glass over a bright wallpaper.
++                Color::WHITE
 +            } else {
-+                theme.cosmic().on_bg_component_color()
-+            }));
++                Color::from(theme.cosmic().on_bg_component_color())
++            });
 +            style
 +        };
 +        theme::Button::Custom {
@@ -97,7 +102,7 @@ index d462c11..7ecf092 100644
  fn button_style(
      selected: bool,
      highlighted: bool,
-@@ -5784,6 +5861,7 @@ impl Tab {
+@@ -5784,6 +5866,7 @@ impl Tab {
                  // Only build elements if visible (for performance)
                  if item_rect.intersects(&visible_rect) {
                      //TODO: one focus group per grid item (needs custom widget)
@@ -105,7 +110,7 @@ index d462c11..7ecf092 100644
                      let buttons: Vec<Element<Message>> = vec![
                          widget::button::custom(
                              widget::icon::icon(item.icon_handle_grid.clone())
-@@ -5791,27 +5869,43 @@ impl Tab {
+@@ -5791,27 +5874,43 @@ impl Tab {
                                  .size(icon_sizes.grid()),
                          )
                          .padding(space_xxxs)
@@ -162,7 +167,7 @@ index d462c11..7ecf092 100644
                              widget::text::body(&item.name),
                              widget::tooltip::Position::Bottom,
                          )
-@@ -5820,7 +5914,6 @@ impl Tab {
+@@ -5820,7 +5919,6 @@ impl Tab {
  
                      let mut column = widget::column::with_capacity(buttons.len())
                          .align_x(Alignment::Center)
@@ -170,7 +175,7 @@ index d462c11..7ecf092 100644
                          .width(Length::Fixed(item_width as f32));
                      for button in buttons {
                          column = column.push(
-@@ -5831,6 +5924,14 @@ impl Tab {
+@@ -5831,6 +5929,14 @@ impl Tab {
                                  }),
                          );
                      }
