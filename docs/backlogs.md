@@ -155,3 +155,7 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 ### OCHNA-A026: a selected desktop icon has two backgrounds
 
 - Type: look, asked for by the owner (2026-12-26). Status: he chose one glass frame around icon and label (style 2, 2026-12-26); the mockup `docs/mockups/desktop-icon-select.py` was approved on 2026-12-27. SPEC: `docs/SPEC.md`, section OCHNA-A026. Code: `button_appearance` in `src/tab.rs` of cosmic-files.
+
+### OCHNA-A027: the desktop stays without icons when its program is restarted
+
+- Type: fault. Status: idea, seen in the VM (2026-12-27, `cosmic-files` with OCHNA-A026). After `cosmic-files-applet` ended, the session started it again, but no icon came back until the next login. Not known: whether the unpatched program does the same, which decides if it is ours. It matters after a crash and after an update without a login.

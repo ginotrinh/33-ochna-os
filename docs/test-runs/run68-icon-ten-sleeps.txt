@@ -1,0 +1,42 @@
+RUN 68: icon frame and ten sleeps (P50)
+=======================================
+Logging out ends the Claude session and running
+jobs. Pick a moment without long jobs.
+
+STEP 1 (install)
+----------------
+sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/rc-51984526965/desktop-cosmic-files/cosmic-files_1.11.0+ochna58_amd64.deb
+
+STEP 2 (log out, log in)
+------------------------
+Needed: without it the desktop keeps the old look.
+
+STEP 3 (icons)
+--------------
+Click an icon, move the mouse over another, press
+Ctrl+A, click an empty place.
+Wanted: one glass frame around icon and name.
+
+STEP 4 (ten sleeps)
+-------------------
+1. Suspend, wait until the power light blinks.
+2. Wait 15 seconds, wake it, type the password.
+3. In VS Code press Ctrl+Space, type a word.
+4. Wait 30 seconds, then again from 1.
+One of the ten: sleep 5 minutes.
+One of the ten: close the lid.
+
+Black for more than 30 seconds after a wake:
+press the power button shortly. Still black: hold
+it, and stop the test there.
+
+STEP 5 (tell Claude)
+--------------------
+"run 68 xong", how many sleeps, was the typing
+late once, are the icons good.
+
+BACK TO THE OLD ICONS
+---------------------
+Then log out and in:
+
+sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/rc-51802383230/desktop-cosmic-files/cosmic-files_1.11.0+ochna53_amd64.deb
