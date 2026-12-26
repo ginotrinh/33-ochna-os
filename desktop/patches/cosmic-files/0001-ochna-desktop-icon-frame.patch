@@ -1,0 +1,192 @@
+diff --git a/src/tab.rs b/src/tab.rs
+index d462c11..3f48dbe 100644
+--- a/src/tab.rs
++++ b/src/tab.rs
+@@ -11,8 +11,8 @@ use cosmic::iced::keyboard::Modifiers;
+ use cosmic::iced::widget::scrollable::{self, AbsoluteOffset, Viewport};
+ use cosmic::iced::widget::{rule, stack};
+ use cosmic::iced::{
+-    Alignment, Border, Color, ContentFit, Length, Point, Rectangle, Size, Subscription, Vector,
+-    padding, stream, window,
++    Alignment, Background, Border, Color, ContentFit, Gradient, Length, Point, Radians, Rectangle,
++    Shadow, Size, Subscription, Vector, gradient, padding, stream, window,
+ };
+ use cosmic::widget::menu::action::MenuAction;
+ use cosmic::widget::menu::key_bind::KeyBind;
+@@ -218,6 +218,88 @@ fn button_appearance(
+     appearance
+ }
+ 
++/// OCHNA-A026: how a desktop item is marked, by one frame around its icon and its label.
++/// BUG: the icon and the label had a background each, in two colours, which looked like two separate marks.
++/// WHY only on the desktop: in a window the backgrounds belong to the look of the file list.
++#[derive(Clone, Copy, PartialEq)]
++enum DesktopFrame {
++    None,
++    Hovered,
++    Selected,
++}
++
++impl DesktopFrame {
++    fn of(item: &Item, desktop: bool) -> Self {
++        match (desktop, item.selected, item.highlighted) {
++            (true, true, _) => Self::Selected,
++            (true, false, true) => Self::Hovered,
++            _ => Self::None,
++        }
++    }
++
++    /// The glass behind icon and label. It cannot blur the wallpaper: both are drawn into the same surface.
++    fn container(self) -> theme::Container<'static> {
++        theme::Container::custom(move |theme| {
++            let dark = theme.cosmic().is_dark;
++            let white = |alpha| Color { a: alpha, ..Color::WHITE };
++            // Dark glass in the dark theme, because its text is light and the wallpaper may be bright.
++            let night = |alpha| Color::from_rgba8(18, 30, 50, alpha);
++            let border = |width, color| Border { width, color, radius: 12.0.into() };
++            match self {
++                Self::None => widget::container::Style::default(),
++                Self::Hovered => widget::container::Style {
++                    background: Some(if dark { night(0.60) } else { white(0.26) }.into()),
++                    border: border(1.0, white(if dark { 0.30 } else { 0.55 })),
++                    ..Default::default()
++                },
++                Self::Selected => {
++                    let (top, bottom) = if dark {
++                        (night(0.70), night(0.80))
++                    } else {
++                        (white(0.50), Color::from_rgba8(150, 200, 246, 0.42))
++                    };
++                    let glass = gradient::Linear::new(Radians(std::f32::consts::PI))
++                        .add_stop(0.0, top)
++                        .add_stop(1.0, bottom);
++                    widget::container::Style {
++                        background: Some(Background::Gradient(Gradient::Linear(glass))),
++                        border: border(1.5, white(if dark { 0.60 } else { 0.92 })),
++                        shadow: Shadow {
++                            color: Color::from_rgba8(8, 28, 58, 0.20),
++                            offset: Vector::new(0.0, 4.0),
++                            blur_radius: 12.0,
++                        },
++                        ..Default::default()
++                    }
++                }
++            }
++        })
++    }
++
++    /// The buttons inside the frame have no background of their own.
++    fn button(self, cut: bool) -> theme::Button {
++        let style = move |theme: &theme::Theme| {
++            let component = &theme.cosmic().background(theme.transparent).component;
++            let mut style = widget::button::Style::new();
++            style.text_color = Some(if cut {
++                Color::from(component.on_disabled)
++            } else if theme.cosmic().is_dark {
++                // The grey text of the dark theme has 3.4:1 on the fainter glass over a bright wallpaper.
++                Color::WHITE
++            } else {
++                Color::from(theme.cosmic().on_bg_component_color())
++            });
++            style
++        };
++        theme::Button::Custom {
++            active: Box::new(move |_, theme| style(theme)),
++            disabled: Box::new(style),
++            hovered: Box::new(move |_, theme| style(theme)),
++            pressed: Box::new(move |_, theme| style(theme)),
++        }
++    }
++}
++
+ fn button_style(
+     selected: bool,
+     highlighted: bool,
+@@ -5784,6 +5866,7 @@ impl Tab {
+                 // Only build elements if visible (for performance)
+                 if item_rect.intersects(&visible_rect) {
+                     //TODO: one focus group per grid item (needs custom widget)
++                    let frame = DesktopFrame::of(item, matches!(self.mode, Mode::Desktop));
+                     let buttons: Vec<Element<Message>> = vec![
+                         widget::button::custom(
+                             widget::icon::icon(item.icon_handle_grid.clone())
+@@ -5791,27 +5874,43 @@ impl Tab {
+                                 .size(icon_sizes.grid()),
+                         )
+                         .padding(space_xxxs)
+-                        .class(button_style(
+-                            item.selected,
+-                            item.highlighted,
+-                            item.cut,
+-                            false,
+-                            false,
+-                            false,
+-                        ))
++                        .class(if frame == DesktopFrame::None {
++                            button_style(
++                                item.selected,
++                                item.highlighted,
++                                item.cut,
++                                false,
++                                false,
++                                false,
++                            )
++                        } else {
++                            frame.button(item.cut)
++                        })
+                         .into(),
+                         widget::tooltip(
+-                            widget::button::custom(Item::grid_display_name(&item.display_name))
+-                                .id(item.button_id.clone())
+-                                .padding([0, space_xxxs])
+-                                .class(button_style(
++                            widget::button::custom(
++                                Item::grid_display_name(&item.display_name).font(
++                                    if frame == DesktopFrame::Selected {
++                                        font::semibold()
++                                    } else {
++                                        font::default()
++                                    },
++                                ),
++                            )
++                            .id(item.button_id.clone())
++                            .padding([0, space_xxxs])
++                            .class(if frame == DesktopFrame::None {
++                                button_style(
+                                     item.selected,
+                                     item.highlighted,
+                                     item.cut,
+                                     true,
+                                     true,
+                                     matches!(self.mode, Mode::Desktop),
+-                                )),
++                                )
++                            } else {
++                                frame.button(item.cut)
++                            }),
+                             widget::text::body(&item.name),
+                             widget::tooltip::Position::Bottom,
+                         )
+@@ -5820,7 +5919,6 @@ impl Tab {
+ 
+                     let mut column = widget::column::with_capacity(buttons.len())
+                         .align_x(Alignment::Center)
+-                        .height(Length::Fixed(item_height as f32))
+                         .width(Length::Fixed(item_width as f32));
+                     for button in buttons {
+                         column = column.push(
+@@ -5831,6 +5929,14 @@ impl Tab {
+                                 }),
+                         );
+                     }
++                    // OCHNA-A026: the frame is as high as the icon and the label, the cell keeps its fixed height. The
++                    // frame is there in every state, so the text does not move when the item is selected.
++                    let column = widget::container(
++                        widget::container(column)
++                            .padding(padding::bottom(space_xxxs))
++                            .class(frame.container()),
++                    )
++                    .height(Length::Fixed(item_height as f32));
+ 
+                     let column: Element<Message> =
+                         if item.metadata.is_dir() && item.location_opt.is_some() {
