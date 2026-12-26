@@ -139,3 +139,19 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Type: usability. Status: built, waits for the owner on the P50 (seen by him in run 61, 2026-12-25: he did not find Suspend, then pressed it 12 times without any answer).
 - Cause of the silence: a program held a block lock on sleep (`systemd-inhibit`, "keep P50 running"), logind answered `BlockedByInhibitorLock`, and the menu wrote that only to the journal.
 - Change: `desktop/patches/cosmic-applets/0005-ochna-power-menu-words.patch`: Suspend, Restart and Shutdown under the icons; a refused suspend shows "Cannot suspend, blocked by <who>: <why>" in the menu. Seen in the VM with a real block lock. The words and icons use the text colour of the menu: the accent blue had 2.5:1 on the glass over a dark window (owner's screenshot, 2026-12-25), the menu text has 9.0:1 there.
+
+### OCHNA-A024: Ctrl+Space does nothing after the screen was locked
+
+- Type: bug, found by the owner on the P50 (run 66, 2026-12-26). Status: fix built and proven in the VM, waits for run 67.
+- Cause: the password field of the lock screen tells the input method "password", and fcitx5 then keeps English and ignores Ctrl+Space. A program that enables text input without naming the type of its field (VS Code) leaves that word standing, because smithay passes a type on only when the client sets one. `text-input-v3` says that `enable` resets the type.
+- Fix: `desktop/patches/smithay/0001-ochna-reset-content-type.patch`, put into cargo's checkout by `desktop/build.sh` before `cargo vendor`. smithay is the library of the compositor, so the fault is there for every COSMIC user; not reported upstream.
+- Proof: VM 2026-12-26, VS Code, lock, unlock, Ctrl+Space twice (`tmp/a022/ime-code.sh`). Package 0.1+ochna55: `keyboard-us` three times, field type `100000007a` (password). With the fix: `unikey`, `keyboard-us`, `unikey`, field type `72`.
+- Trap of the VM: its tree builds from `vendor/`, and cargo does not rebuild a vendored crate when a file in it changes. Patch `vendor/smithay` with its checksum, then `cargo clean -p smithay`.
+
+### OCHNA-A025: the password field does not take keys when nothing was clicked since the login
+
+- Type: small fault. Status: idea, seen in the VM only (2026-12-26), with 0.1+ochna55 and with the build after it. Log in, touch nothing, lock: the keys do not reach the field until it is clicked once. After one click on a window before the lock it does not happen.
+
+### OCHNA-A026: a selected desktop icon has two backgrounds
+
+- Type: look, asked for by the owner (2026-12-26). Status: idea, he chooses between a background on the label only, one glass frame around icon and label, and a faint frame on the icon. The mockup comes before the change. Code: `button_appearance` in `src/tab.rs` of cosmic-files.

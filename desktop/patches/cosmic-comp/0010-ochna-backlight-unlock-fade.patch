@@ -1,9 +1,9 @@
 diff --git a/src/backend/backlight.rs b/src/backend/backlight.rs
 new file mode 100644
-index 0000000..8273486
+index 0000000..e316312
 --- /dev/null
 +++ b/src/backend/backlight.rs
-@@ -0,0 +1,144 @@
+@@ -0,0 +1,156 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +
 +//! OCHNA-A022: the light behind the laptop panel, low while the screen is black around a sleep.
@@ -40,6 +40,16 @@ index 0000000..8273486
 +
 +fn read_level(panel: &Path) -> Option<u32> {
 +    std::fs::read_to_string(panel.join("brightness")).ok()?.trim().parse().ok()
++}
++
++/// One trace line with the level set and the level the driver reads back. In a thread, because the read waits for a mode change.
++pub fn trace_level(when: &'static str) {
++    std::thread::spawn(move || {
++        let Some(panel) = panel(Path::new("/sys/class/backlight")) else { return };
++        let actual = std::fs::read_to_string(panel.join("actual_brightness")).unwrap_or_default();
++        let set = read_level(&panel).unwrap_or_default();
++        crate::backend::render::ochna::trace(&format!("backlight {when}: {set}, actual {}", actual.trim()));
++    });
 +}
 +
 +/// The level at `t`, 0 to 1, of the rise to `level`; slow at first, because the eye sees small steps in the dark.
@@ -82,6 +92,7 @@ index 0000000..8273486
 +        if let Err(err) = session().and_then(|session| write_level(&session, &panel, LOW.min(level))) {
 +            tracing::warn!(?err, level, "OCHNA-A022: cannot lower the backlight");
 +        }
++        trace_level("lowered");
 +    });
 +}
 +
@@ -110,6 +121,7 @@ index 0000000..8273486
 +            tracing::error!(?err, level, "OCHNA-A022: cannot bring the backlight back");
 +        }
 +        *SAVED.lock().unwrap() = None;
++        trace_level("back");
 +    });
 +}
 +
@@ -320,16 +332,20 @@ index a0a2c7a..328ab3c 100644
      ))
  }
 diff --git a/src/backend/render/sleep_fade.rs b/src/backend/render/sleep_fade.rs
-index 0b52aee..d17beba 100644
+index 0b52aee..8df9120 100644
 --- a/src/backend/render/sleep_fade.rs
 +++ b/src/backend/render/sleep_fade.rs
-@@ -140,10 +140,12 @@ pub fn alpha() -> Option<f32> {
+@@ -140,10 +140,15 @@ pub fn alpha() -> Option<f32> {
      match (before, fade.phase) {
          (Phase::Dark { .. }, Phase::Dark { .. }) if was < 1.0 && fade.progress >= 1.0 => {
              super::ochna::trace("sleep fade: black");
 +            crate::backend::backlight::lower();
++        }
++        (Phase::Awake, _) => {
++            super::ochna::trace("sleep fade: first frame after the wake");
++            crate::backend::backlight::trace_level("at the first frame");
          }
-         (Phase::Awake, _) => super::ochna::trace("sleep fade: first frame after the wake"),
+-        (Phase::Awake, _) => super::ochna::trace("sleep fade: first frame after the wake"),
          (Phase::Waiting { .. } | Phase::Dark { .. }, Phase::Revealing { .. }) => {
              super::ochna::trace("sleep fade: reveal");
 +            crate::backend::backlight::raise();

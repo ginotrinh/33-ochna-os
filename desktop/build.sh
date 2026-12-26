@@ -107,6 +107,16 @@ if [ -f Cargo.toml ]; then
                 echo "desktop/build.sh: applied libcosmic $(basename "$p") to $(basename "$lc")"
             done
         done
+        # OCHNA-A024: the same for desktop/patches/smithay, in the checkout cosmic-comp uses
+        for ti in $(find "$CHECKOUTS" -path '*/src/wayland/text_input/text_input_handle.rs'); do
+            sm="${ti%/src/wayland/text_input/text_input_handle.rs}"
+            for p in "$HERE"/patches/smithay/*.patch; do
+                [ -e "$p" ] || continue
+                patch -d "$sm" -p1 -R --dry-run -s -f < "$p" >/dev/null 2>&1 && continue
+                patch -d "$sm" -p1 -s -f --no-backup-if-mismatch < "$p" || die "smithay patch $(basename "$p") in $sm"
+                echo "desktop/build.sh: applied smithay $(basename "$p") to $(basename "$sm")"
+            done
+        done
         rename_ftl "$CHECKOUTS"
         rename_rs "$CHECKOUTS"
         echo "desktop/build.sh: COSMIC left in git dependency ftl: $(rename_left "$CHECKOUTS"), rs prose: $(rs_left "$CHECKOUTS")"
