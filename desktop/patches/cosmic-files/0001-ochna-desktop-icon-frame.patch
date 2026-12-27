@@ -1,5 +1,5 @@
 diff --git a/src/tab.rs b/src/tab.rs
-index d462c11..3f48dbe 100644
+index d462c11..0bb7f75 100644
 --- a/src/tab.rs
 +++ b/src/tab.rs
 @@ -11,8 +11,8 @@ use cosmic::iced::keyboard::Modifiers;
@@ -13,7 +13,29 @@ index d462c11..3f48dbe 100644
  };
  use cosmic::widget::menu::action::MenuAction;
  use cosmic::widget::menu::key_bind::KeyBind;
-@@ -218,6 +218,88 @@ fn button_appearance(
+@@ -190,14 +190,19 @@ fn button_appearance(
+             appearance.background = Some(Color::from(cosmic.bg_component_color()).into());
+         }
+     } else if desktop {
+-        appearance.background = Some(Color::from(cosmic.bg_color()).into());
++        // OCHNA-A026: no background here any more, the halo of desktop_name() keeps the name readable.
+         appearance.icon_color = Some(Color::from(cosmic.on_bg_color()));
+         if cut {
+             appearance.text_color = Some(Color::from(
+                 cosmic.background(theme.transparent).component.disabled,
+             ));
+         } else {
+-            appearance.text_color = Some(Color::from(cosmic.on_bg_color()));
++            // White in the dark theme: its own light grey is too faint without a background.
++            appearance.text_color = Some(if cosmic.is_dark {
++                Color::WHITE
++            } else {
++                Color::from(cosmic.on_bg_color())
++            });
+         }
+     } else if cut {
+         appearance.text_color = Some(Color::from(
+@@ -218,6 +223,151 @@ fn button_appearance(
      appearance
  }
  
@@ -99,18 +121,96 @@ index d462c11..3f48dbe 100644
 +    }
 +}
 +
++/// Room around the name of a desktop item for its halo, the same in every state, so the name never moves.
++const HALO_ROOM: f32 = 2.0;
++
++/// OCHNA-A026: the name of a desktop item. In rest a soft halo keeps it readable on any wallpaper: light around the dark
++/// text of the light theme, dark around the light text of the dark theme. On a frame the glass does that.
++/// ponytail: the halo is 16 faint copies of the text, because the toolkit has no text shadow; fine for the few dozen items
++/// of a desktop. Upgrade path: a shadow in the text renderer.
++fn desktop_name(name: &str, frame: DesktopFrame) -> Element<'_, Message> {
++    fn layer(
++        text: widget::Text<'_, cosmic::Theme, cosmic::Renderer>,
++        x: f32,
++        y: f32,
++    ) -> Element<'_, Message> {
++        widget::container(text)
++            .padding(cosmic::iced::Padding {
++                top: HALO_ROOM + y,
++                right: HALO_ROOM - x,
++                bottom: HALO_ROOM - y,
++                left: HALO_ROOM + x,
++            })
++            .into()
++    }
++    if frame == DesktopFrame::Selected {
++        return layer(Item::grid_display_name(name).font(font::semibold()), 0.0, 0.0);
++    }
++    if frame == DesktopFrame::Hovered {
++        return layer(Item::grid_display_name(name), 0.0, 0.0);
++    }
++    let mut layers = Vec::with_capacity(17);
++    for (radius, alpha) in [(HALO_ROOM, 0.16), (1.0, 0.30)] {
++        for eighth in 0..8u8 {
++            let (y, x) = (f32::from(eighth) * std::f32::consts::FRAC_PI_4).sin_cos();
++            let copy = Item::grid_display_name(name).class(theme::Text::Custom(if alpha < 0.2 {
++                halo_far
++            } else {
++                halo_near
++            }));
++            layers.push(layer(copy, x * radius, y * radius));
++        }
++    }
++    layers.push(layer(Item::grid_display_name(name), 0.0, 0.0));
++    stack(layers).into()
++}
++
++fn halo_color(theme: &theme::Theme, alpha: f32) -> cosmic::iced::widget::text::Style {
++    cosmic::iced::widget::text::Style {
++        color: Some(if theme.cosmic().is_dark {
++            Color::from_rgba8(8, 24, 48, alpha)
++        } else {
++            Color { a: alpha, ..Color::WHITE }
++        }),
++        ..Default::default()
++    }
++}
++
++fn halo_near(theme: &theme::Theme) -> cosmic::iced::widget::text::Style {
++    halo_color(theme, 0.30)
++}
++
++fn halo_far(theme: &theme::Theme) -> cosmic::iced::widget::text::Style {
++    halo_color(theme, 0.16)
++}
++
  fn button_style(
      selected: bool,
      highlighted: bool,
-@@ -5784,6 +5866,7 @@ impl Tab {
+@@ -5694,8 +5844,12 @@ impl Tab {
+ 
+         let text_height = 3 * 20; // 3 lines of text
+         let item_width = (3 * space_xxs + icon_sizes.grid() + 3 * space_xxs) as usize;
+-        let item_height =
+-            (space_xxxs + icon_sizes.grid() + space_xxxs + text_height + space_xxxs) as usize;
++        let desktop = matches!(self.mode, Mode::Desktop);
++        // OCHNA-A026: the halo of a name on the desktop needs room above and below it
++        let halo_room = if desktop { 2.0 * HALO_ROOM } else { 0.0 } as usize;
++        let item_height = (space_xxxs + icon_sizes.grid() + space_xxxs + text_height + space_xxxs)
++            as usize
++            + halo_room;
+ 
+         let (width, height) = match self.size_opt.get() {
+             Some(size) => (
+@@ -5784,6 +5938,7 @@ impl Tab {
                  // Only build elements if visible (for performance)
                  if item_rect.intersects(&visible_rect) {
                      //TODO: one focus group per grid item (needs custom widget)
-+                    let frame = DesktopFrame::of(item, matches!(self.mode, Mode::Desktop));
++                    let frame = DesktopFrame::of(item, desktop);
                      let buttons: Vec<Element<Message>> = vec![
                          widget::button::custom(
                              widget::icon::icon(item.icon_handle_grid.clone())
-@@ -5791,27 +5874,43 @@ impl Tab {
+@@ -5791,27 +5946,39 @@ impl Tab {
                                  .size(icon_sizes.grid()),
                          )
                          .padding(space_xxxs)
@@ -140,17 +240,13 @@ index d462c11..3f48dbe 100644
 -                                .id(item.button_id.clone())
 -                                .padding([0, space_xxxs])
 -                                .class(button_style(
-+                            widget::button::custom(
-+                                Item::grid_display_name(&item.display_name).font(
-+                                    if frame == DesktopFrame::Selected {
-+                                        font::semibold()
-+                                    } else {
-+                                        font::default()
-+                                    },
-+                                ),
-+                            )
++                            widget::button::custom(if desktop {
++                                desktop_name(&item.display_name, frame)
++                            } else {
++                                Item::grid_display_name(&item.display_name).into()
++                            })
 +                            .id(item.button_id.clone())
-+                            .padding([0, space_xxxs])
++                            .padding([0, space_xxxs - if desktop { HALO_ROOM as u16 } else { 0 }])
 +                            .class(if frame == DesktopFrame::None {
 +                                button_style(
                                      item.selected,
@@ -167,7 +263,7 @@ index d462c11..3f48dbe 100644
                              widget::text::body(&item.name),
                              widget::tooltip::Position::Bottom,
                          )
-@@ -5820,7 +5919,6 @@ impl Tab {
+@@ -5820,7 +5987,6 @@ impl Tab {
  
                      let mut column = widget::column::with_capacity(buttons.len())
                          .align_x(Alignment::Center)
@@ -175,7 +271,7 @@ index d462c11..3f48dbe 100644
                          .width(Length::Fixed(item_width as f32));
                      for button in buttons {
                          column = column.push(
-@@ -5831,6 +5929,14 @@ impl Tab {
+@@ -5831,6 +5997,14 @@ impl Tab {
                                  }),
                          );
                      }
