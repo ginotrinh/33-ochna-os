@@ -1,0 +1,655 @@
+diff --git a/src/backend/backlight.rs b/src/backend/backlight.rs
+new file mode 100644
+index 0000000..e316312
+--- /dev/null
++++ b/src/backend/backlight.rs
+@@ -0,0 +1,156 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! OCHNA-A022: the light behind the laptop panel, low while the screen is black around a sleep.
++//!
++//! BUG: after the wake the panel switches its light on behind a black picture, which the eye sees as a jump from black to grey
++//! (P50, runs 64 and 65).
++//! FIX: the light goes to its lowest level once the screen is black, and rises with the picture after the wake.
++//! WHY through logind: only root may write the level, but logind writes it for the active session. Every call runs in a
++//! thread of its own, so a slow bus never holds up a frame or the sleep. A refused call leaves the light as it is.
++
++use std::{
++    path::{Path, PathBuf},
++    sync::Mutex,
++    time::{Duration, Instant},
++};
++
++const LOW: u32 = 1;
++const RISE: Duration = Duration::from_millis(500);
++const STEP: Duration = Duration::from_millis(12);
++/// The old level is written again this often when logind refuses, for example before the session is active again.
++const TRIES: u32 = 30;
++
++/// The panel and its level before it was lowered; Some while the light is low or rising.
++static SAVED: Mutex<Option<(PathBuf, u32)>> = Mutex::new(None);
++/// One change of the light at a time.
++static BUSY: Mutex<()> = Mutex::new(());
++
++/// The light of the built-in panel: the driver's own control ("raw") before one of the firmware.
++fn panel(class: &Path) -> Option<PathBuf> {
++    let mut panels = std::fs::read_dir(class).ok()?.flatten().map(|entry| entry.path()).collect::<Vec<_>>();
++    panels.sort_by_key(|path| std::fs::read_to_string(path.join("type")).is_ok_and(|kind| kind.trim() != "raw"));
++    panels.into_iter().next()
++}
++
++fn read_level(panel: &Path) -> Option<u32> {
++    std::fs::read_to_string(panel.join("brightness")).ok()?.trim().parse().ok()
++}
++
++/// One trace line with the level set and the level the driver reads back. In a thread, because the read waits for a mode change.
++pub fn trace_level(when: &'static str) {
++    std::thread::spawn(move || {
++        let Some(panel) = panel(Path::new("/sys/class/backlight")) else { return };
++        let actual = std::fs::read_to_string(panel.join("actual_brightness")).unwrap_or_default();
++        let set = read_level(&panel).unwrap_or_default();
++        crate::backend::render::ochna::trace(&format!("backlight {when}: {set}, actual {}", actual.trim()));
++    });
++}
++
++/// The level at `t`, 0 to 1, of the rise to `level`; slow at first, because the eye sees small steps in the dark.
++fn rising(level: u32, t: f32) -> u32 {
++    ((level as f32 * t.clamp(0.0, 1.0).powi(2)).round() as u32).max(LOW.min(level))
++}
++
++#[cfg(feature = "logind")]
++fn session() -> zbus::Result<zbus::blocking::Proxy<'static>> {
++    let bus = zbus::blocking::Connection::system()?;
++    zbus::blocking::Proxy::new(
++        &bus,
++        "org.freedesktop.login1",
++        "/org/freedesktop/login1/session/auto",
++        "org.freedesktop.login1.Session",
++    )
++}
++
++#[cfg(feature = "logind")]
++fn write_level(session: &zbus::blocking::Proxy<'_>, panel: &Path, level: u32) -> zbus::Result<()> {
++    let name = panel.file_name().and_then(|name| name.to_str()).unwrap_or_default();
++    session.call::<_, _, ()>("SetBrightness", &("backlight", name, level))
++}
++
++/// Lower the light. Does nothing without a panel, or while it is low already.
++#[cfg(feature = "logind")]
++pub fn lower() {
++    std::thread::spawn(|| {
++        let _busy = BUSY.lock().unwrap();
++        let mut saved = SAVED.lock().unwrap();
++        if saved.is_some() {
++            return;
++        }
++        let Some((panel, level)) = panel(Path::new("/sys/class/backlight")).and_then(|p| read_level(&p).map(|l| (p, l))) else {
++            return;
++        };
++        // Saved before the write, so the level comes back also when the answer is lost.
++        *saved = Some((panel.clone(), level));
++        drop(saved);
++        if let Err(err) = session().and_then(|session| write_level(&session, &panel, LOW.min(level))) {
++            tracing::warn!(?err, level, "OCHNA-A022: cannot lower the backlight");
++        }
++        trace_level("lowered");
++    });
++}
++
++/// Bring the light back to the level it had before lower().
++#[cfg(feature = "logind")]
++pub fn raise() {
++    std::thread::spawn(|| {
++        let _busy = BUSY.lock().unwrap();
++        let Some((panel, level)) = SAVED.lock().unwrap().clone() else { return };
++        let start = Instant::now();
++        let mut result = Ok(());
++        for _ in 0..TRIES {
++            result = session().and_then(|session| {
++                while start.elapsed() < RISE {
++                    write_level(&session, &panel, rising(level, start.elapsed().as_secs_f32() / RISE.as_secs_f32()))?;
++                    std::thread::sleep(STEP);
++                }
++                write_level(&session, &panel, level)
++            });
++            if result.is_ok() {
++                break;
++            }
++            std::thread::sleep(Duration::from_millis(100));
++        }
++        if let Err(err) = result {
++            tracing::error!(?err, level, "OCHNA-A022: cannot bring the backlight back");
++        }
++        *SAVED.lock().unwrap() = None;
++        trace_level("back");
++    });
++}
++
++#[cfg(not(feature = "logind"))]
++pub fn lower() {}
++
++#[cfg(not(feature = "logind"))]
++pub fn raise() {}
++
++#[cfg(test)]
++mod ochna_tests {
++    use super::*;
++
++    #[test]
++    fn the_light_rises_to_its_old_level_and_never_goes_out() {
++        assert_eq!(rising(170, 0.0), LOW);
++        assert_eq!(rising(170, 1.0), 170);
++        assert_eq!(rising(170, 7.0), 170);
++        assert!((0..100).all(|t| rising(170, t as f32 / 100.0) <= rising(170, (t + 1) as f32 / 100.0)));
++        // A light that was off stays off.
++        assert_eq!(rising(0, 0.5), 0);
++    }
++
++    #[test]
++    fn the_control_of_the_driver_comes_first() {
++        let dir = std::env::temp_dir().join(format!("ochna-backlight-{}", std::process::id()));
++        for (name, kind) in [("acpi_video0", "firmware"), ("intel_backlight", "raw")] {
++            std::fs::create_dir_all(dir.join(name)).unwrap();
++            std::fs::write(dir.join(name).join("type"), format!("{kind}\n")).unwrap();
++            std::fs::write(dir.join(name).join("brightness"), "170\n").unwrap();
++        }
++        let found = panel(&dir).unwrap();
++        assert!(found.ends_with("intel_backlight"));
++        assert_eq!(read_level(&found), Some(170));
++        assert_eq!(panel(&dir.join("missing")), None);
++        std::fs::remove_dir_all(dir).unwrap();
++    }
++}
+diff --git a/src/backend/kms/surface/mod.rs b/src/backend/kms/surface/mod.rs
+index fda9d01..bea6763 100644
+--- a/src/backend/kms/surface/mod.rs
++++ b/src/backend/kms/surface/mod.rs
+@@ -1076,7 +1076,8 @@ impl SurfaceThreadState {
+             && self.screen_filter.is_noop()
+             && self.output.current_transform() == Transform::Normal;
+         let opening_snapshot = !closing_snapshot
+-            && crate::backend::render::ochna::open_from_snapshot()
++            // OCHNA-A023: the desktop under the fading lock screen is a still picture too
++            && (crate::backend::render::ochna::open_from_snapshot() || crate::backend::render::unlock_fade::going())
+             && self.mirroring.is_none()
+             && self.screen_filter.is_noop()
+             && self.output.current_transform() == Transform::Normal;
+@@ -1096,7 +1097,12 @@ impl SurfaceThreadState {
+         // OCHNA-A016: a failed picture of the fade-in falls back to the live scene in the same frame.
+         let still = match still {
+             Some(Err(err)) if opening_snapshot => {
+-                crate::backend::render::ochna::open_snapshot_failed(&err);
++                if crate::backend::render::unlock_fade::going() {
++                    warn!(?err, "OCHNA-A023: no still picture, the desktop shows at once");
++                    crate::backend::render::unlock_fade::stop("failed");
++                } else {
++                    crate::backend::render::ochna::open_snapshot_failed(&err);
++                }
+                 None
+             }
+             still => still,
+diff --git a/src/backend/mod.rs b/src/backend/mod.rs
+index b9586b5..d3c17d4 100644
+--- a/src/backend/mod.rs
++++ b/src/backend/mod.rs
+@@ -9,6 +9,8 @@ use cosmic_settings_daemon_config::greeter;
+ use smithay::reexports::{calloop::EventLoop, wayland_server::DisplayHandle};
+ use tracing::{info, warn};
+ 
++// OCHNA-A022: the light of the laptop panel around a sleep
++pub mod backlight;
+ pub mod render;
+ 
+ pub mod kms;
+diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
+index 0d2757a..bc98935 100644
+--- a/src/backend/render/mod.rs
++++ b/src/backend/render/mod.rs
+@@ -94,6 +94,8 @@ pub mod glass_rim;
+ pub mod ochna;
+ // OCHNA-A022: black before sleep, up from black after the wake
+ pub mod sleep_fade;
++// OCHNA-A023: the lock screen fades out over the desktop
++pub mod unlock_fade;
+ pub mod shadow;
+ pub mod wayland;
+ use self::element::{AsGlowRenderer, CosmicElement};
+@@ -728,9 +730,10 @@ where
+         workspace_elements.push(CosmicElement::Backdrop(backdrop));
+     }
+     // OCHNA-D6: fade-to-black overlay above everything while the compositor is stopping (render/ochna.rs).
+-    if let Some(overlay) = ochna::closing_overlay(renderer.glow_renderer_mut(), output) {
+-        workspace_elements.insert(0, CosmicElement::Backdrop(overlay));
+-    }
++    let overlay = ochna::closing_overlay(renderer.glow_renderer_mut(), output);
++    // OCHNA-A023: the fading lock screen, but not in the still picture of the desktop under it
++    let unlocking = if ochna::is_snapshotting() { Vec::new() } else { unlock_fade::elements(renderer, output) };
++    workspace_elements.splice(0..0, overlay.into_iter().chain(unlocking).map(CosmicElement::Backdrop));
+ 
+     #[cfg(feature = "debug")]
+     {
+@@ -868,8 +871,9 @@ where
+                 });
+             }
+             Stage::SessionLock(lock_surface) => {
+-                if lock_surface.is_some() {
++                if let Some(surface) = lock_surface {
+                     sleep_fade::lock_drawn();
++                    unlock_fade::remember(renderer, output, surface.wl_surface());
+                 }
+                 session_lock_elements(renderer, output, lock_surface, blur_strength, &mut |elem| {
+                     elements.extend(crop_to_output(elem.into()).map(Into::into))
+@@ -1363,8 +1367,10 @@ where
+             Some(output.geometry().size.as_logical()),
+             Kind::Unspecified,
+         );
+-        Ok(ochna::closing_overlay(renderer.glow_renderer_mut(), output)
++        let overlay = ochna::closing_overlay(renderer.glow_renderer_mut(), output);
++        Ok(overlay
+             .into_iter()
++            .chain(unlock_fade::elements(renderer, output))
+             .chain(std::iter::once(picture))
+             .map(CosmicElement::Backdrop)
+             .collect())
+diff --git a/src/backend/render/ochna.rs b/src/backend/render/ochna.rs
+index a0a2c7a..328ab3c 100644
+--- a/src/backend/render/ochna.rs
++++ b/src/backend/render/ochna.rs
+@@ -358,6 +358,10 @@ pub fn open_from_snapshot() -> bool {
+     OPENING.get().is_none_or(|anim| anim.lock().unwrap().progress < 1.0)
+ }
+ 
++pub fn is_snapshotting() -> bool {
++    SNAPSHOTTING.load(Ordering::Relaxed)
++}
++
+ /// Mark the start and end of the snapshot render (close_from_snapshot or open_from_snapshot), and log how long it
+ /// took.
+ pub fn snapshotting(on: bool, took: Option<Duration>, opening: bool) {
+@@ -906,7 +910,7 @@ pub fn fade_going() -> bool {
+     let closing = CLOSING.get().is_some_and(|t| t.elapsed() < tun().close_stop());
+     // OCHNA-A016: keep drawing while the screen is dark after login, so DIM_GIVE_UP can take effect.
+     let dimmed = (*DIM.lock().unwrap()).is_some_and(|(since, _)| since.elapsed() < DIM_GIVE_UP + MAX_STEP);
+-    animating || boot_phase || closing || dimmed || super::sleep_fade::going()
++    animating || boot_phase || closing || dimmed || super::sleep_fade::going() || super::unlock_fade::going()
+ }
+ 
+ /// Name of the animation that logged a step most recently, to tag render times with.
+@@ -1233,6 +1237,8 @@ thread_local! {
+     // Render threads each own their EGL context, so the texture and the element id are cached per thread.
+     static BACKDROP: RefCell<Option<Backdrop>> = const { RefCell::new(None) };
+     static BACKDROP_ID: Id = Id::new();
++    // OCHNA-A023: a second one in the same frame needs an id of its own
++    static FADING_BACKDROP_ID: Id = Id::new();
+ }
+ 
+ /// Read a binary PPM (P6, maxval 255) of exactly w x h and return RGBA bytes; None on any mismatch.
+@@ -1403,6 +1409,22 @@ pub fn backdrop_element_sized(
+     renderer: &mut GlowRenderer,
+     output: &Output,
+     key: (i32, i32),
++) -> Option<TextureRenderElement<GlesTexture>> {
++    backdrop_with(renderer, output, key, BACKDROP_ID.with(Id::clone), None)
++}
++
++/// OCHNA-A023: the backdrop with `alpha`, for the lock screen that fades out over the desktop.
++pub fn fading_backdrop(renderer: &mut GlowRenderer, output: &Output, alpha: f32) -> Option<TextureRenderElement<GlesTexture>> {
++    let mode = output.current_mode()?;
++    backdrop_with(renderer, output, (mode.size.w, mode.size.h), FADING_BACKDROP_ID.with(Id::clone), Some(alpha))
++}
++
++fn backdrop_with(
++    renderer: &mut GlowRenderer,
++    output: &Output,
++    key: (i32, i32),
++    id: Id,
++    alpha: Option<f32>,
+ ) -> Option<TextureRenderElement<GlesTexture>> {
+     let context = renderer.context_id();
+     let preloaded = greeter_wallpaper();
+@@ -1468,19 +1490,20 @@ pub fn backdrop_element_sized(
+     )
+         .into();
+     Some(TextureRenderElement::from_static_texture(
+-        BACKDROP_ID.with(Id::clone),
++        id,
+         context,
+         (0., 0.),
+         texture,
+         1,
+         Transform::Normal,
+-        None,
++        alpha,
+         // The whole texture as source (buffer scale 1, so logical = pixels). Without it smithay takes the source
+         // size from `size` (the output's logical size), which on a scale-2 output is only the top-left quarter
+         // of the image stretched over the screen (P50 run 8: logo seen in the bottom-right corner).
+         Some(Rectangle::from_size((tex_size.0 as f64, tex_size.1 as f64).into())),
+         Some(logical),
+-        Some(vec![Rectangle::from_size(tex_size.into())]),
++        // Opaque only when it is not faded
++        alpha.is_none().then(|| vec![Rectangle::from_size(tex_size.into())]),
+         Kind::Unspecified,
+     ))
+ }
+diff --git a/src/backend/render/sleep_fade.rs b/src/backend/render/sleep_fade.rs
+index 0b52aee..8df9120 100644
+--- a/src/backend/render/sleep_fade.rs
++++ b/src/backend/render/sleep_fade.rs
+@@ -140,10 +140,15 @@ pub fn alpha() -> Option<f32> {
+     match (before, fade.phase) {
+         (Phase::Dark { .. }, Phase::Dark { .. }) if was < 1.0 && fade.progress >= 1.0 => {
+             super::ochna::trace("sleep fade: black");
++            crate::backend::backlight::lower();
++        }
++        (Phase::Awake, _) => {
++            super::ochna::trace("sleep fade: first frame after the wake");
++            crate::backend::backlight::trace_level("at the first frame");
+         }
+-        (Phase::Awake, _) => super::ochna::trace("sleep fade: first frame after the wake"),
+         (Phase::Waiting { .. } | Phase::Dark { .. }, Phase::Revealing { .. }) => {
+             super::ochna::trace("sleep fade: reveal");
++            crate::backend::backlight::raise();
+         }
+         _ => {}
+     }
+diff --git a/src/backend/render/unlock_fade.rs b/src/backend/render/unlock_fade.rs
+new file mode 100644
+index 0000000..2ad0f42
+--- /dev/null
++++ b/src/backend/render/unlock_fade.rs
+@@ -0,0 +1,176 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! OCHNA-A023: after the right password the lock screen fades out over the desktop.
++//!
++//! BUG: the lock screen is gone in the frame in which the session is unlocked, so the desktop jumped in (P50, 2026-12-26).
++//! FIX: the textures of the lock screen are remembered while it is drawn, as for a closing window, and drawn over the desktop
++//! with falling opacity. The desktop is a still picture meanwhile (render/mod.rs still_snapshot_elements), so its blur is not
++//! computed for every frame.
++//! The lock screen draws only its text and buttons; the wallpaper behind them is the backdrop of the compositor
++//! (render/ochna.rs), so that fades out with it.
++//! WHY it is safe: the session is unlocked when the effect starts. Keyboard and mouse reach the desktop at once, only the
++//! picture is late.
++
++use std::{
++    collections::HashMap,
++    sync::Mutex,
++    time::{Duration, Instant},
++};
++
++use smithay::{
++    backend::renderer::{
++        Renderer,
++        element::{Kind, texture::TextureRenderElement},
++        gles::GlesTexture,
++    },
++    output::Output,
++    reexports::wayland_server::protocol::wl_surface::WlSurface,
++    utils::Point,
++};
++
++use super::element::AsGlowRenderer;
++use crate::shell::layout::floating::closing::{Pictures, pieces, store};
++
++const FADE: Duration = Duration::from_millis(280);
++/// Largest step of one frame, so a late frame slows the fade instead of making it jump.
++const MAX_STEP: Duration = Duration::from_millis(20);
++/// The desktop is fully visible this long after the unlocking, whatever the frames did.
++const OVER_BY: Duration = Duration::from_millis(1000);
++
++#[derive(Debug)]
++struct Fade {
++    started: Instant,
++    /// The last drawn frame; None until the first, which also renders the still picture and is slow
++    last: Option<Instant>,
++    done: Duration,
++}
++
++impl Fade {
++    fn new(now: Instant) -> Self {
++        Self { started: now, last: None, done: Duration::ZERO }
++    }
++
++    /// Opacity of the lock screen for a frame drawn at `now`; None when the fade is over.
++    fn alpha(&mut self, now: Instant) -> Option<f32> {
++        if let Some(last) = self.last.replace(now) {
++            self.done += now.saturating_duration_since(last).min(MAX_STEP);
++        }
++        if self.done >= FADE || now.saturating_duration_since(self.started) >= OVER_BY {
++            return None;
++        }
++        let t = self.done.as_secs_f32() / FADE.as_secs_f32();
++        Some(1.0 - t * t * (3.0 - 2.0 * t))
++    }
++}
++
++/// The lock screen as it was last drawn, by the name of the output.
++static PICTURES: Mutex<Option<HashMap<String, Pictures>>> = Mutex::new(None);
++static UNLOCKING: Mutex<Option<Fade>> = Mutex::new(None);
++
++/// Remember the textures the lock screen was just drawn with on `output`.
++pub fn remember<R>(renderer: &R, output: &Output, surface: &WlSurface)
++where
++    R: AsGlowRenderer,
++    R::TextureId: 'static,
++{
++    let drawn = pieces(renderer, surface, Point::default());
++    let mut pictures = PICTURES.lock().unwrap();
++    let pictures = pictures.get_or_insert_default().entry(output.name()).or_default();
++    store(pictures, renderer.glow_renderer().context_id(), drawn);
++}
++
++/// The session was unlocked: play the fade, when there is a picture of the lock screen.
++pub fn start() {
++    if PICTURES.lock().unwrap().as_ref().is_some_and(|pictures| !pictures.is_empty()) {
++        *UNLOCKING.lock().unwrap() = Some(Fade::new(Instant::now()));
++        super::ochna::trace("unlock fade: start");
++    }
++}
++
++/// End the fade and forget the pictures: it is over, the session was locked again, or it cannot be drawn.
++pub fn stop(why: &str) {
++    *PICTURES.lock().unwrap() = None;
++    if UNLOCKING.lock().unwrap().take().is_some() {
++        super::ochna::trace(&format!("unlock fade: {why}"));
++    }
++}
++
++/// Whether frames are needed for the fade.
++pub fn going() -> bool {
++    UNLOCKING.lock().unwrap().is_some()
++}
++
++/// The fading lock screen for this frame, from front to back; empty when there is no fade.
++pub fn elements<R>(renderer: &mut R, output: &Output) -> Vec<TextureRenderElement<GlesTexture>>
++where
++    R: AsGlowRenderer,
++{
++    let alpha = match UNLOCKING.lock().unwrap().as_mut() {
++        None => return Vec::new(),
++        Some(fade) => fade.alpha(Instant::now()),
++    };
++    let Some(alpha) = alpha else {
++        stop("done");
++        return Vec::new();
++    };
++    let wallpaper = super::ochna::fading_backdrop(renderer.glow_renderer_mut(), output, alpha);
++    let context = renderer.glow_renderer().context_id();
++    let scale = output.current_scale().fractional_scale();
++    let pictures = PICTURES.lock().unwrap();
++    let Some((_, pieces)) = pictures
++        .as_ref()
++        .and_then(|pictures| pictures.get(&output.name()))
++        .and_then(|pictures| pictures.iter().find(|(id, _)| *id == context))
++    else {
++        return Vec::new();
++    };
++    pieces
++        .iter()
++        .map(|piece| {
++            TextureRenderElement::from_static_texture(
++                piece.id.clone(),
++                context.clone(),
++                piece.offset.to_physical(scale),
++                piece.texture.clone(),
++                piece.buffer_scale,
++                piece.transform,
++                Some(alpha),
++                Some(piece.src),
++                Some(piece.dst),
++                None,
++                Kind::Unspecified,
++            )
++        })
++        .chain(wallpaper)
++        .collect()
++}
++
++#[cfg(test)]
++mod ochna_tests {
++    use super::*;
++
++    const MS: Duration = Duration::from_millis(1);
++
++    #[test]
++    fn the_lock_screen_starts_opaque_and_ends_gone() {
++        let now = Instant::now();
++        let mut fade = Fade::new(now);
++        // The first frame is slow, it renders the still picture.
++        assert_eq!(fade.alpha(now + MS * 90), Some(1.0));
++        let mut last = 1.0;
++        for frame in 1..=16 {
++            let alpha = fade.alpha(now + MS * (90 + 17 * frame)).unwrap();
++            assert!(alpha <= last && last - alpha < 0.12, "a step from {last} to {alpha}");
++            last = alpha;
++        }
++        assert_eq!(fade.alpha(now + MS * (90 + 17 * 17)), None);
++    }
++
++    #[test]
++    fn the_desktop_never_stays_covered() {
++        let now = Instant::now();
++        let mut fade = Fade::new(now);
++        fade.alpha(now);
++        assert_eq!(fade.alpha(now + OVER_BY), None);
++    }
++}
+diff --git a/src/shell/layout/floating/closing.rs b/src/shell/layout/floating/closing.rs
+index b86be84..52cec03 100644
+--- a/src/shell/layout/floating/closing.rs
++++ b/src/shell/layout/floating/closing.rs
+@@ -23,6 +23,7 @@ use smithay::{
+         gles::{GlesTexture, Uniform, UniformValue, element::TextureShaderElement},
+         utils::RendererSurfaceStateUserData,
+     },
++    reexports::wayland_server::protocol::wl_surface::WlSurface,
+     utils::{Logical, Point, Rectangle, Scale, Size, Transform},
+     wayland::{
+         compositor::{TraversalAction, with_surface_tree_downward},
+@@ -47,19 +48,19 @@ const CLOSE_SCALE: f64 = 0.92;
+ 
+ /// The contents of one surface as it was last drawn.
+ #[derive(Debug, Clone)]
+-struct Piece {
+-    id: Id,
+-    texture: GlesTexture,
++pub struct Piece {
++    pub id: Id,
++    pub texture: GlesTexture,
+     /// From the top left corner of the window, without its server-side header.
+-    offset: Point<f64, Logical>,
+-    src: Rectangle<f64, Logical>,
+-    dst: Size<i32, Logical>,
+-    buffer_scale: i32,
+-    transform: Transform,
++    pub offset: Point<f64, Logical>,
++    pub src: Rectangle<f64, Logical>,
++    pub dst: Size<i32, Logical>,
++    pub buffer_scale: i32,
++    pub transform: Transform,
+ }
+ 
+ /// The pieces of a window from front to back, once per renderer: a texture works only in the context it was made in.
+-type Pictures = Vec<(ContextId<GlesTexture>, Vec<Piece>)>;
++pub type Pictures = Vec<(ContextId<GlesTexture>, Vec<Piece>)>;
+ 
+ /// Kept in the user data of a window, see `remember`.
+ #[derive(Default)]
+@@ -73,11 +74,21 @@ where
+     R::TextureId: 'static,
+ {
+     let Some(surface) = window.wl_surface() else { return };
++    let drawn = pieces(renderer, &surface, window.0.geometry().loc.to_f64());
++    let mut pictures = window.0.user_data().get_or_insert_threadsafe(LastPicture::default).0.lock().unwrap();
++    store(&mut pictures, renderer.glow_renderer().context_id(), drawn);
++}
++
++/// The textures `surface` and its subsurfaces were just drawn with, from front to back, with offsets from `origin`.
++pub fn pieces<R>(renderer: &R, surface: &WlSurface, origin: Point<f64, Logical>) -> Vec<Piece>
++where
++    R: AsGlowRenderer,
++    R::TextureId: 'static,
++{
+     let context = renderer.glow_renderer().context_id();
+-    let origin = window.0.geometry().loc.to_f64();
+     let mut pieces = Vec::new();
+     with_surface_tree_downward(
+-        &surface,
++        surface,
+         Point::<f64, Logical>::default(),
+         |_, states, location| {
+             let data = states.data_map.get::<RendererSurfaceStateUserData>();
+@@ -107,10 +118,14 @@ where
+         },
+         |_, _, _| true,
+     );
++    pieces
++}
++
++/// Keep `pieces` as the last picture for `context`; nothing drawn keeps the old one.
++pub fn store(pictures: &mut Pictures, context: ContextId<GlesTexture>, pieces: Vec<Piece>) {
+     if pieces.is_empty() {
+         return;
+     }
+-    let mut pictures = window.0.user_data().get_or_insert_threadsafe(LastPicture::default).0.lock().unwrap();
+     match pictures.iter_mut().find(|(id, _)| *id == context) {
+         Some((_, old)) => *old = pieces,
+         None => pictures.push((context, pieces)),
+diff --git a/src/shell/layout/floating/mod.rs b/src/shell/layout/floating/mod.rs
+index 631e7c1..fced6a9 100644
+--- a/src/shell/layout/floating/mod.rs
++++ b/src/shell/layout/floating/mod.rs
+@@ -52,7 +52,7 @@ use crate::{
+     wayland::handlers::xdg_shell::popup::get_popup_toplevel,
+ };
+ 
+-mod closing;
++pub mod closing;
+ mod grabs;
+ pub use self::grabs::*;
+ 
+diff --git a/src/wayland/handlers/session_lock.rs b/src/wayland/handlers/session_lock.rs
+index c4e93ec..0f8ec87 100644
+--- a/src/wayland/handlers/session_lock.rs
++++ b/src/wayland/handlers/session_lock.rs
+@@ -32,6 +32,8 @@ impl SessionLockHandler for State {
+ 
+         let ext_session_lock = locker.ext_session_lock().clone();
+         locker.lock();
++        // OCHNA-A023: pictures of an earlier lock screen are of no use
++        crate::backend::render::unlock_fade::stop("locked again");
+         shell.session_lock = Some(SessionLock {
+             ext_session_lock,
+             surfaces: HashMap::new(),
+@@ -44,7 +46,10 @@ impl SessionLockHandler for State {
+ 
+     fn unlock(&mut self) {
+         let mut shell = self.common.shell.write();
+-        shell.session_lock = None;
++        // OCHNA-A023: the lock screen fades out over the desktop
++        if shell.session_lock.take().is_some() && crate::shell::layout::floating::motion_enabled() {
++            crate::backend::render::unlock_fade::start();
++        }
+ 
+         let seats = shell.seats.iter().cloned().collect::<Vec<_>>();
+         for seat in &seats {

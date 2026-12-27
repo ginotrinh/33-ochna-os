@@ -45,6 +45,7 @@ patches() {
     for dir in desktop/patches/*/; do
         name="$(basename "$dir")"
         [ "$name" = libcosmic ] && continue
+        [ "$name" = smithay ] && continue
         sha="" repo=""
         read -r sha repo <<<"$(pin "$name")" || true
         [ -n "$sha" ] || { echo "FAIL $name: has patches but is not in components.txt"; fail=1; continue; }
@@ -58,6 +59,7 @@ patches() {
         done
     done
     libcosmic
+    smithay
 }
 
 # The libcosmic patches go into every libcosmic commit the components lock (desktop/build.sh), so check each.
@@ -86,10 +88,29 @@ libcosmic() {
     done
 }
 
+# OCHNA-A024: desktop/patches/smithay on the commit cosmic-comp locks
+smithay() {
+    local sha repo rev p
+    ls desktop/patches/smithay/*.patch >/dev/null 2>&1 || return 0
+    read -r sha repo <<<"$(pin cosmic-comp)"
+    rev="$(curl -fsSL "https://raw.githubusercontent.com/$repo/$sha/Cargo.lock" 2>/dev/null |
+        sed -n 's|^source = "git+https://github.com/smithay/smithay[^#]*#\([0-9a-f]*\)"$|\1|p' | sort -u | head -n 1 || true)"
+    [ -n "$rev" ] || { echo "FAIL smithay: no locked commit found"; fail=1; return 0; }
+    fetch "$TMP/smithay" smithay/smithay "$rev"
+    for p in desktop/patches/smithay/*.patch; do
+        if patch -d "$TMP/smithay" -p1 -f --no-backup-if-mismatch <"$p" >"$TMP/err" 2>&1; then
+            echo "ok   $p on smithay ${rev:0:7}"
+        else
+            echo "FAIL $p on smithay ${rev:0:7}: $(head -n 3 "$TMP/err")"; fail=1; break
+        fi
+    done
+}
+
 changed() {
     local base="$1" names
     names="$({
-        git diff --name-only "$base...HEAD" -- desktop/patches | awk -F/ '$3 != "libcosmic" {print $3}'
+        git diff --name-only "$base...HEAD" -- desktop/patches |
+            awk -F/ '$3 == "smithay" {print "cosmic-comp"; next} $3 != "libcosmic" {print $3}'
         git diff -U0 "$base...HEAD" -- desktop/components.txt desktop/remove.txt |
             sed -n 's/^+\([a-z][a-z0-9-]*\) .*/\1/p'
     } | sort -u)"

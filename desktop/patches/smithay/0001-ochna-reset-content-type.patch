@@ -1,0 +1,14 @@
+--- a/src/wayland/text_input/text_input_handle.rs	2026-12-26 15:58:27.711308065 +0000
++++ b/src/wayland/text_input/text_input_handle.rs	2026-12-26 15:58:27.713000000 +0000
+@@ -307,6 +307,11 @@
+                         drop(guard);
+                         self.input_method_handle.activate_input_method(state, &focus);
+                         state.activated(new_state.content_type);
++                        // OCHNA-A024: `enable` resets the content type (text-input-v3), so tell the input method also when
++                        // the client sets none.
++                        // BUG: after the password field of the lock screen, a client without a content type (VS Code) was
++                        // still a password field for fcitx5, which then ignored Ctrl+Space and stayed on English.
++                        new_state.content_type.get_or_insert((ContentHint::None, ContentPurpose::Normal));
+                     }
+                     Some(false) => {
+                         *active_text_input_id = None;

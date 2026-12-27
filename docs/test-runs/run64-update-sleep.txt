@@ -1,0 +1,56 @@
+RUN 64: update, restart, sleep test (P50)
+=========================================
+About 15 minutes. The restart ends every job and
+the Claude session: do it when long jobs are done.
+Keep the input method on English.
+
+STEP 1 (install, about 5 minutes)
+---------------------------------
+cd ~/Desktop/projects/33-ochna-os/tmp/wt-sleep
+sudo bash docs/test-runs/run64-install.sh
+
+Wanted, last line: RUN 64: OK to restart.
+Anything else: do not restart, tell Claude.
+
+STEP 2 (restart)
+----------------
+Power menu, Restart. Log in, open a Terminal:
+
+uname -r
+
+Wanted: 6.18.70-ochna
+
+STEP 3 (sleep once)
+-------------------
+Save your work. Power menu, Suspend.
+Wanted: the screen darkens smoothly to black.
+Wait 10 seconds, wake it with the power button.
+Wanted: black for 2 or 3 seconds, then the lock
+screen comes up smoothly. No grey, no flash.
+
+STEP 4 (sleep more)
+-------------------
+The same with the lid, then Suspend a few more
+times. Ten sleeps in total is the goal; stop
+at the first one that hangs.
+
+STEP 5 (keep awake again)
+-------------------------
+Needed only for long jobs:
+
+systemd-run --user --unit=keep-awake systemd-inhibit --what=sleep:handle-lid-switch --who=gino --why="keep P50 running, screen off" sleep infinity
+
+STEP 6 (tell Claude)
+--------------------
+"run 64 xong", how many sleeps, and what did not
+look right.
+
+IF SOMETHING IS WRONG
+---------------------
+The new kernel does not start: hold the power
+button, start again, pick 6.18.67 in the menu.
+
+Sleep or the screen is bad: go back to the
+released version, then log out and in:
+
+sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/rc-51802383230/desktop-cosmic-comp/cosmic-comp_0.1+ochna53_amd64.deb
