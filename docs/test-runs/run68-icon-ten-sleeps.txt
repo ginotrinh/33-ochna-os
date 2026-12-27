@@ -5,7 +5,7 @@ jobs. Pick a moment without long jobs.
 
 STEP 1 (install)
 ----------------
-sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/rc-52042898689/desktop-cosmic-files/cosmic-files_1.11.0+ochna60_amd64.deb
+sudo dpkg -i ~/Desktop/projects/33-ochna-os/tmp/rc-52048988268/desktop-cosmic-files/cosmic-files_1.11.0+ochna62_amd64.deb
 
 STEP 2 (log out, log in)
 ------------------------
@@ -16,7 +16,8 @@ STEP 3 (icons)
 Click an icon, move the mouse over another, press
 Ctrl+A, click an empty place.
 Wanted: one glass frame around icon and name, and
-no background at all when nothing is selected.
+plain black names without a background when
+nothing is selected.
 
 STEP 4 (ten sleeps)
 -------------------
