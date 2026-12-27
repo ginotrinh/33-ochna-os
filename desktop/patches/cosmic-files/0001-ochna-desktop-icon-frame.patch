@@ -1,5 +1,5 @@
 diff --git a/src/tab.rs b/src/tab.rs
-index d462c11..0bb7f75 100644
+index d462c11..d0fc234 100644
 --- a/src/tab.rs
 +++ b/src/tab.rs
 @@ -11,8 +11,8 @@ use cosmic::iced::keyboard::Modifiers;
@@ -187,22 +187,25 @@ index d462c11..0bb7f75 100644
  fn button_style(
      selected: bool,
      highlighted: bool,
-@@ -5694,8 +5844,12 @@ impl Tab {
+@@ -5694,8 +5844,15 @@ impl Tab {
  
          let text_height = 3 * 20; // 3 lines of text
          let item_width = (3 * space_xxs + icon_sizes.grid() + 3 * space_xxs) as usize;
 -        let item_height =
 -            (space_xxxs + icon_sizes.grid() + space_xxxs + text_height + space_xxxs) as usize;
 +        let desktop = matches!(self.mode, Mode::Desktop);
-+        // OCHNA-A026: the halo of a name on the desktop needs room above and below it
-+        let halo_room = if desktop { 2.0 * HALO_ROOM } else { 0.0 } as usize;
++        // OCHNA-A026: on the desktop a cell also holds the halo above and below the name and the lower edge of the frame.
++        // In a window it keeps its height, where a name of three lines has no pixel to spare.
++        let frame_padding = if desktop { space_xxxs } else { 0 };
++        let halo_room = if desktop { 2 * HALO_ROOM as usize } else { 0 };
 +        let item_height = (space_xxxs + icon_sizes.grid() + space_xxxs + text_height + space_xxxs)
 +            as usize
-+            + halo_room;
++            + halo_room
++            + frame_padding as usize;
  
          let (width, height) = match self.size_opt.get() {
              Some(size) => (
-@@ -5784,6 +5938,7 @@ impl Tab {
+@@ -5784,6 +5941,7 @@ impl Tab {
                  // Only build elements if visible (for performance)
                  if item_rect.intersects(&visible_rect) {
                      //TODO: one focus group per grid item (needs custom widget)
@@ -210,7 +213,7 @@ index d462c11..0bb7f75 100644
                      let buttons: Vec<Element<Message>> = vec![
                          widget::button::custom(
                              widget::icon::icon(item.icon_handle_grid.clone())
-@@ -5791,27 +5946,39 @@ impl Tab {
+@@ -5791,27 +5949,39 @@ impl Tab {
                                  .size(icon_sizes.grid()),
                          )
                          .padding(space_xxxs)
@@ -263,7 +266,7 @@ index d462c11..0bb7f75 100644
                              widget::text::body(&item.name),
                              widget::tooltip::Position::Bottom,
                          )
-@@ -5820,7 +5987,6 @@ impl Tab {
+@@ -5820,7 +5990,6 @@ impl Tab {
  
                      let mut column = widget::column::with_capacity(buttons.len())
                          .align_x(Alignment::Center)
@@ -271,7 +274,7 @@ index d462c11..0bb7f75 100644
                          .width(Length::Fixed(item_width as f32));
                      for button in buttons {
                          column = column.push(
-@@ -5831,6 +5997,14 @@ impl Tab {
+@@ -5831,6 +6000,14 @@ impl Tab {
                                  }),
                          );
                      }
@@ -279,7 +282,7 @@ index d462c11..0bb7f75 100644
 +                    // frame is there in every state, so the text does not move when the item is selected.
 +                    let column = widget::container(
 +                        widget::container(column)
-+                            .padding(padding::bottom(space_xxxs))
++                            .padding(padding::bottom(frame_padding))
 +                            .class(frame.container()),
 +                    )
 +                    .height(Length::Fixed(item_height as f32));
