@@ -107,8 +107,10 @@ if [ -f Cargo.toml ]; then
                 echo "desktop/build.sh: applied libcosmic $(basename "$p") to $(basename "$lc")"
             done
         done
-        # OCHNA-A024: the same for desktop/patches/smithay, in the checkout cosmic-comp uses
-        for ti in $(find "$CHECKOUTS" -path '*/src/wayland/text_input/text_input_handle.rs'); do
+        # OCHNA-A024: the same for desktop/patches/smithay, for cosmic-comp only
+        # BUG: cosmic-panel locks another smithay commit, the patch does not fit there and its build stopped (run 63).
+        # WHY only cosmic-comp: it is the program that talks to the input method; the panel draws applets.
+        for ti in $([ "$NAME" = cosmic-comp ] && find "$CHECKOUTS" -path '*/src/wayland/text_input/text_input_handle.rs'); do
             sm="${ti%/src/wayland/text_input/text_input_handle.rs}"
             for p in "$HERE"/patches/smithay/*.patch; do
                 [ -e "$p" ] || continue

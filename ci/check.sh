@@ -113,6 +113,8 @@ changed() {
             awk -F/ '$3 == "smithay" {print "cosmic-comp"; next} $3 != "libcosmic" {print $3}'
         git diff -U0 "$base...HEAD" -- desktop/components.txt desktop/remove.txt |
             sed -n 's/^+\([a-z][a-z0-9-]*\) .*/\1/p'
+        # desktop/build.sh builds every component: try two that lock different commits of the same library (smithay)
+        git diff --quiet "$base...HEAD" -- desktop/build.sh || printf '%s\n' cosmic-comp cosmic-panel
     } | sort -u)"
     printf '%s\n' $names | python3 -c 'import json, sys; print(json.dumps([n.strip() for n in sys.stdin if n.strip()]))'
 }
