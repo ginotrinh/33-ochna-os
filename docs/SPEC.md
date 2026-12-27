@@ -768,11 +768,11 @@ Why: the icon had a white background and the name a blue one, two marks for one 
 
 Done when:
 - [x] 1. Selected, hovered, several selected and a long name look like the mockup `docs/mockups/desktop-icon-select.py` (picture from the VM). — bằng chứng: VM 2026-12-27, `tmp/a022/icon-shots.sh`, `icon-real.png`.
-- [x] 2. Icon and name do not move when the item is selected, and the frame never touches the item below. — bằng chứng: the same picture; a cell is 3 lines of text high and the frame ends inside it (names of one and two lines seen).
-- [x] 3. Windows of the file manager look as before, in grid and in list view. — bằng chứng: VM 2026-12-27, old and new program, everything selected: no pixel differs in either view.
+- [x] 2. Icon and name do not move when the item is selected, and the frame never touches the item below. — bằng chứng: the same picture; a cell is 3 lines of text high and the frame ends inside it (names of one, two and three lines seen).
+- [x] 3. Windows of the file manager look as before, in grid and in list view. — bằng chứng: VM 2026-12-27, old and new program, everything selected, one name of three lines: no pixel differs in either view (`tmp/a022/files-check.sh`, package 1.11.0+ochna60).
 - [x] 4. The name is readable on the frame, in the light and in the dark theme (contrast at least 4.5:1). — bằng chứng: `tmp/a022/icon-contrast.py`: light 10.8 to 15.0, dark 6.3 to 10.9.
 - [ ] 5. The owner accepts it on the P50.
-- [ ] 6. An item in rest has no background behind icon or name, and its name is readable at the top and at the bottom of the wallpaper (mockup `docs/mockups/desktop-icon-rest.py`).
+- [x] 6. An item in rest has no background behind icon or name, and its name is readable at the top and at the bottom of the wallpaper (mockup `docs/mockups/desktop-icon-rest.py`). — bằng chứng: VM 2026-12-27, package 1.11.0+ochna60, `icon-real.png`, light and dark theme; in the dark theme on this bright wallpaper the lower names are weaker, as in the mockup.
 
 Out of scope: blur behind the frame (icons and wallpaper are not separate surfaces for the compositor there).
 
