@@ -759,3 +759,25 @@ Done when:
 Out of scope: the way into the lock screen, the login after a start.
 
 Requested: OCHNA-A023, 2026-12-26, owner: "fix được ko ?"
+
+## OCHNA-A026: a selected desktop icon has one glass frame
+
+Status: accepted by the owner on the P50, 2026-12-27; waits for the merge.
+
+What: on the desktop, a selected item gets one light glass frame around its icon and its name, with a white edge and a bold name. The item under the mouse gets the same frame, fainter. An item in rest looks like one under the mouse without the frame: plain black text in the light theme, plain white text in the dark theme.
+
+Why: the icon had a white background and the name a blue one, two marks for one thing (owner, 2026-12-26: "vi sao luc chon no lai hien background o ca icon va text ben duoi").
+
+Done when:
+- [x] 1. Selected, hovered, several selected and a long name look like the mockup `docs/mockups/desktop-icon-select.py` (picture from the VM). — bằng chứng: VM 2026-12-27, `tmp/a022/icon-shots.sh`, `icon-real.png`.
+- [x] 2. Icon and name do not move when the item is selected, and the frame never touches the item below. — bằng chứng: the same picture; a cell is 3 lines of text high and the frame ends inside it (names of one, two and three lines seen).
+- [x] 3. Windows of the file manager look as before, in grid and in list view. — bằng chứng: VM 2026-12-27, old and new program, everything selected, one name of three lines: no pixel differs in either view (`tmp/a022/files-check.sh`, package 1.11.0+ochna62).
+- [x] 4. The name is readable on the frame, in the light and in the dark theme (contrast at least 4.5:1). — bằng chứng: `tmp/a022/icon-contrast.py`: light 10.8 to 15.0, dark 6.3 to 10.9.
+- [x] 5. The owner accepts it on the P50. — bằng chứng: 2026-12-27, package 1.11.0+ochna62, owner: "ổn rồi nhé", with four screenshots.
+- [x] 6. An item in rest has no background and no halo: the name is the same text as on the frame, black in the light theme, white in the dark one. In the light theme it is readable at the top and at the bottom of the wallpaper (mockup `docs/mockups/desktop-icon-rest.py`). — bằng chứng: VM 2026-12-27, package 1.11.0+ochna62, `icon-real.png`. In the dark theme on this bright wallpaper the lower names can hardly be read; the owner was told and chose plain white.
+
+Out of scope: blur behind the frame (icons and wallpaper are not separate surfaces for the compositor there).
+
+Changed 2026-12-27 after the owner saw it on the P50 ("lúc chưa chọn gì thì icon nó vẫn có background, ko đúng lắm với expected"): criterion 6, the name in rest is now in scope. Changed again the same day after he saw the light halo ("lúc chưa chọn gì thì nó phải giống như lúc chọn nhưng ko có background, màu text là đen nhé"): no halo in the light theme; then for the dark theme "sửa chữ trắng là đc, còn lại giữ nguyên": no halo there either.
+
+Duyệt: OCHNA-A026, 2026-12-27, owner: "duyệt mẫu icon"; criterion 6: "kiểu 1, áp kiểu 2 nền tối"
