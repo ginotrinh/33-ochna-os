@@ -162,6 +162,6 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 
 ### OCHNA-A028: a screenshot has a file address other programs cannot read
 
-- Type: bug in COSMIC, found while trying ShareX for Linux (2026-12-28). Status: fix in `desktop/patches/xdg-desktop-portal-cosmic/0001-ochna-screenshot-file-uri.patch`, being tested in the VM.
+- Type: bug in COSMIC, found while trying ShareX for Linux (2026-12-28). Status: fixed by `desktop/patches/xdg-desktop-portal-cosmic/0001-ochna-screenshot-file-uri.patch`, tried in the VM with the official ShareX 22.5.0.2231: package +ochna64 fails on every capture, +ochna65 saves full screen and region; `cosmic-screenshot` works in both modes. Not published yet.
 - Cause: the portal builds `file:///` plus an absolute path, so the address is `file:////tmp/x.png`. .NET reads four slashes as a Windows share and looks for `/\\tmp\x.png`; ShareX shows "Could not find file" for every capture.
 - Fix: the address comes from the `url` crate, which also escapes spaces and accents.
