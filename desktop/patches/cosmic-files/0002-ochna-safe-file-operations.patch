@@ -1,0 +1,1121 @@
+diff --git a/src/operation/mod.rs b/src/operation/mod.rs
+index 62dbba6..4195e24 100644
+--- a/src/operation/mod.rs
++++ b/src/operation/mod.rs
+@@ -26,6 +26,9 @@ pub mod reader;
+ use self::recursive::{Context, Method};
+ pub mod recursive;
+ 
++#[cfg(test)]
++mod safety_tests;
++
+ async fn handle_replace(
+     msg_tx: Arc<TokioMutex<Sender<Message>>>,
+     file_from: PathBuf,
+@@ -133,37 +136,29 @@ async fn copy_or_move(
+         //TODO: allow rename to be used for directories in recursive context?
+ 
+         let from_to_pairs: Vec<(PathBuf, PathBuf)> = if matches!(method, Method::Move { .. }) {
+-            from_to_pairs_iter
+-                .map(|(from, to)| async move {
+-                    //TODO: show replace dialog here?
+-                    if to.exists() {
+-                        return Some((from, to));
+-                    }
+-
+-                    match compio::fs::rename(&from, &to).await {
+-                        Ok(()) => {
+-                            log::info!("renamed {} to {}", from.display(), to.display());
+-                            None
+-                        }
+-                        Err(err) => {
+-                            log::info!(
+-                                "failed to rename {} to {}, fallback to recursive move: {}",
+-                                from.display(),
+-                                to.display(),
+-                                err
+-                            );
+-                            Some((from, to))
+-                        }
+-                    }
+-                })
+-                .collect::<cosmic::iced::futures::stream::FuturesOrdered<_>>()
+-                .fold(Vec::new(), |mut pairs, pair| async move {
+-                    if let Some(pair) = pair {
+-                        pairs.push(pair);
++            // One after the other: two of them may have the same name
++            let mut pairs = Vec::new();
++            for (from, to) in from_to_pairs_iter {
++                let renamed = {
++                    let (from, to) = (from.clone(), to.clone());
++                    compio::runtime::spawn_blocking(move || rename_new(&from, &to))
++                        .await
++                        .map_err(wrap_compio_spawn_error)?
++                };
++                match renamed {
++                    Ok(()) => log::info!("renamed {} to {}", from.display(), to.display()),
++                    Err(err) => {
++                        log::info!(
++                            "failed to rename {} to {}, fallback to recursive move: {}",
++                            from.display(),
++                            to.display(),
++                            err
++                        );
++                        pairs.push((from, to));
+                     }
+-                    pairs
+-                })
+-                .await
++                }
++            }
++            pairs
+         } else {
+             from_to_pairs_iter.collect()
+         };
+@@ -213,6 +208,88 @@ async fn copy_or_move(
+     .map_err(wrap_compio_spawn_error)?
+ }
+ 
++/// OCHNA-A030: gives a file a new path, and fails when something is there already, also a broken link
++/// BUG: the original looked whether the target exists and renamed afterwards. Files with one name from several folders were
++///      looked at together and then replaced one another, so only the last one was left.
++/// FIX: the kernel does both in one step (RENAME_NOREPLACE).
++/// WHY: any check of our own leaves a moment in which the target can appear. Only for a file system that does not know the
++///      flag, the check is all there is.
++pub fn rename_new(from: &Path, to: &Path) -> io::Result<()> {
++    use std::os::unix::ffi::OsStrExt;
++    let c_path = |path: &Path| std::ffi::CString::new(path.as_os_str().as_bytes());
++    let (c_from, c_to) = (c_path(from)?, c_path(to)?);
++    // SAFETY: both are strings that end with NUL and live until the call returns
++    let result = unsafe {
++        libc::renameat2(
++            libc::AT_FDCWD,
++            c_from.as_ptr(),
++            libc::AT_FDCWD,
++            c_to.as_ptr(),
++            libc::RENAME_NOREPLACE,
++        )
++    };
++    if result == 0 {
++        return Ok(());
++    }
++    let err = io::Error::last_os_error();
++    match err.raw_os_error() {
++        Some(libc::EINVAL | libc::ENOSYS | libc::EOPNOTSUPP) => {
++            if fs::symlink_metadata(to).is_ok() {
++                return Err(io::Error::from_raw_os_error(libc::EEXIST));
++            }
++            fs::rename(from, to)
++        }
++        // "a.txt" to "A.txt" on a disk that sees no difference is the same file, nothing is replaced
++        Some(libc::EEXIST) if from.parent() == to.parent() && is_other_case(from, to) => {
++            fs::rename(from, to)
++        }
++        _ => Err(err),
++    }
++}
++
++/// The two names differ in upper and lower case only, and lead to one file
++fn is_other_case(a: &Path, b: &Path) -> bool {
++    use std::os::unix::fs::MetadataExt;
++    let lower = |path: &Path| path.to_string_lossy().to_lowercase();
++    a != b
++        && lower(a) == lower(b)
++        && matches!((fs::symlink_metadata(a), fs::symlink_metadata(b)), (Ok(a), Ok(b)) if a.dev() == b.dev() && a.ino() == b.ino() && a.nlink() == 1)
++}
++
++/// Both paths are one and the same entry of a folder, reached in two ways (a link to the folder, a disk mounted twice).
++/// Moving it from one to the other would copy or replace it with itself and then remove it
++pub fn is_same_entry(a: &Path, b: &Path) -> bool {
++    use std::os::unix::fs::MetadataExt;
++    if a.file_name() != b.file_name() {
++        return false;
++    }
++    let folder = |path: &Path| fs::metadata(path.parent()?).ok();
++    matches!((folder(a), folder(b)), (Some(a), Some(b)) if a.dev() == b.dev() && a.ino() == b.ino())
++}
++
++/// The file system has no way to flush a file. That is no fault of the disk
++pub fn cannot_flush(err: &io::Error) -> bool {
++    matches!(
++        err.raw_os_error(),
++        Some(libc::EINVAL | libc::ENOSYS | libc::EOPNOTSUPP)
++    )
++}
++
++/// Flushes copies whose sources are removed next, and unlike `sync_to_disk` tells when the disk could not take them
++pub async fn flush_copies(copies: Vec<PathBuf>) -> io::Result<()> {
++    let results: Vec<io::Result<()>> = stream::iter(copies.into_iter().map(|path| async move {
++        let file = compio::fs::File::open(&path).await?;
++        match file.sync_all().await {
++            Err(err) if !cannot_flush(&err) => Err(err),
++            _ => Ok(()),
++        }
++    }))
++    .buffer_unordered(32)
++    .collect()
++    .await;
++    results.into_iter().collect()
++}
++
+ pub async fn sync_to_disk(
+     written_files: Vec<PathBuf>,
+     target_dirs: std::collections::HashSet<PathBuf>,
+@@ -440,7 +517,11 @@ impl OperationError {
+     }
+ 
+     pub fn from_err<T: ToString>(err: T, controller: &Controller) -> Self {
+-        controller.set_state(ControllerState::Failed);
++        // A cancel in the middle of a file comes here as an error. It has to stay a cancel, or the user is told that what
++        // they stopped has failed
++        if !controller.is_cancelled() {
++            controller.set_state(ControllerState::Failed);
++        }
+ 
+         Self {
+             kind: OperationErrorType::Generic(err.to_string()),
+@@ -461,6 +542,20 @@ impl OperationError {
+ 
+ impl std::error::Error for OperationError {}
+ 
++/// The text of an error followed by the texts of its causes, each one once
++pub fn with_causes(err: &(dyn std::error::Error + 'static)) -> String {
++    let mut text = err.to_string();
++    let mut cause = err.source();
++    while let Some(err) = cause {
++        let more = err.to_string();
++        if !text.contains(&more) {
++            text = format!("{text}: {more}");
++        }
++        cause = err.source();
++    }
++    text
++}
++
+ impl std::fmt::Display for OperationError {
+     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+         match &self.kind {
+@@ -694,7 +789,7 @@ impl Operation {
+ 
+                         match archive_type {
+                             ArchiveType::Tgz => {
+-                                let mut archive = fs::File::create(&to)
++                                let mut archive = fs::File::create_new(&to)
+                                     .map(io::BufWriter::new)
+                                     .map(|w| {
+                                         flate2::write::GzEncoder::new(
+@@ -734,7 +829,7 @@ impl Operation {
+                                     .map_err(|e| OperationError::from_err(e, &controller))?;
+                             }
+                             ArchiveType::Zip => {
+-                                let mut archive = fs::File::create(&to)
++                                let mut archive = fs::File::create_new(&to)
+                                     .map(io::BufWriter::new)
+                                     .map(zip::ZipWriter::new)
+                                     .map_err(|e| OperationError::from_err(e, &controller))?;
+@@ -1064,7 +1159,10 @@ impl Operation {
+                         .check()
+                         .await
+                         .map_err(|s| OperationError::from_state(s, &controller))?;
+-                    compio::fs::File::create(&path)
++                    compio::fs::OpenOptions::new()
++                        .write(true)
++                        .create_new(true)
++                        .open(&path)
+                         .await
+                         .map_err(|e| OperationError::from_err(e, &controller))?;
+                     Result::<_, OperationError>::Ok(OperationSelection {
+@@ -1124,8 +1222,10 @@ impl Operation {
+                         .check()
+                         .await
+                         .map_err(|s| OperationError::from_state(s, &controller))?;
+-                    compio::fs::rename(&from, &to)
++                    let (old, new) = (from.clone(), to.clone());
++                    compio::runtime::spawn_blocking(move || rename_new(&old, &new))
+                         .await
++                        .map_err(wrap_compio_spawn_error)?
+                         .map_err(|e| OperationError::from_err(e, &controller))?;
+                     Result::<_, OperationError>::Ok(OperationSelection {
+                         ignored: vec![from],
+@@ -1173,7 +1273,7 @@ impl Operation {
+                             std::fs::create_dir_all(parent)
+                                 .map_err(|e| OperationError::from_err(e, &controller))?;
+                         }
+-                        std::fs::rename(&from, &to)
++                        rename_new(&from, &to)
+                             .map_err(|e| OperationError::from_err(e, &controller))?;
+                     }
+                 }
+diff --git a/src/operation/recursive.rs b/src/operation/recursive.rs
+index 84e4cc9..16a0d54 100644
+--- a/src/operation/recursive.rs
++++ b/src/operation/recursive.rs
+@@ -2,7 +2,9 @@
+ // SPDX-License-Identifier: GPL-3.0-only
+ 
+ use super::{Controller, OperationSelection, ReplaceResult, copy_unique_path};
+-use crate::operation::{OperationError, sync_to_disk};
++use crate::operation::{
++    OperationError, cannot_flush, flush_copies, is_same_entry, rename_new, sync_to_disk,
++};
+ use anyhow::Context as AnyhowContext;
+ use compio::BufResult;
+ use compio::buf::{IntoInner, IoBuf};
+@@ -16,9 +18,10 @@ use std::error::Error;
+ use std::fs;
+ use std::future::Future;
+ use std::ops::ControlFlow;
+-use std::path::PathBuf;
++use std::path::{Path, PathBuf};
+ use std::pin::Pin;
+ use std::rc::Rc;
++use std::sync::atomic::{AtomicU64, Ordering};
+ use std::time::Instant;
+ use walkdir::WalkDir;
+ 
+@@ -34,6 +37,27 @@ pub enum GioCopyError {
+     GLib(#[from] glib::Error),
+ }
+ 
++/// OCHNA-A030: a file that is overwritten is there until the new one is complete
++/// BUG: the original removed the old file as soon as the user chose "replace" and copied afterwards. A cancel, a read
++///      error or a kill in between lost it. After an error it also removed whatever was at the target, its own or not.
++/// FIX: the new content goes to a hidden file beside the target and is renamed over it in one step. Only a file that this
++///      operation created is removed after an error (`Context::partial`).
++/// WHY: a rename within one folder is atomic, so at every moment the target is the old file or the new one.
++fn temporary_beside(target: &Path) -> PathBuf {
++    static COUNTER: AtomicU64 = AtomicU64::new(0);
++    loop {
++        let path = target.with_file_name(format!(
++            ".cosmic-files-{}-{}.part",
++            std::process::id(),
++            COUNTER.fetch_add(1, Ordering::Relaxed)
++        ));
++        // Only a file left behind by a killed program with the same number can be there
++        if fs::symlink_metadata(&path).is_err() {
++            return path;
++        }
++    }
++}
++
+ pub enum Method {
+     Copy,
+     Move { cross_device_copy: bool },
+@@ -47,6 +71,10 @@ pub struct Context {
+     pub(crate) op_sel: OperationSelection,
+     replace_result_opt: Option<ReplaceResult>,
+     remaining_conflicts: usize,
++    /// The unfinished file that the running copy has created, to be removed if it fails
++    partial: Option<PathBuf>,
++    /// Copies made by a move between two disks, their sources are removed at the end
++    copied_for_move: Vec<PathBuf>,
+ }
+ 
+ pub trait OnProgress: Fn(&Op, &Progress) + 'static {}
+@@ -72,6 +100,8 @@ impl Context {
+             op_sel: OperationSelection::default(),
+             replace_result_opt: None,
+             remaining_conflicts: 0,
++            partial: None,
++            copied_for_move: Vec::new(),
+         }
+     }
+ 
+@@ -162,6 +192,7 @@ impl Context {
+                         cleanup: Cell::new(false),
+                     }),
+                     is_cleanup: false,
++                    overwrite: false,
+                 };
+                 if matches!(method, Method::Move { .. })
+                     && let Some(cleanup_op) = op.move_cleanup_op()
+@@ -206,6 +237,19 @@ impl Context {
+                 total_bytes: None,
+             };
+             (self.on_progress)(&op, &progress);
++            if op.is_cleanup && !self.copied_for_move.is_empty() {
++                // The sources go away next: a power cut must not find the copies in the memory only, and a disk that
++                // fails to write them (a worn out USB stick) must not cost the user the sources
++                flush_copies(std::mem::take(&mut self.copied_for_move))
++                    .await
++                    .map_err(|err| {
++                        OperationError::from_err(
++                            format!("failed to write the copies to the disk, no source was removed: {err}"),
++                            &self.controller,
++                        )
++                    })?;
++                sync_to_disk(Vec::new(), target_dirs.clone()).await;
++            }
+             if op.run(self, progress).await.map_err(|err| {
+                 OperationError::from_err(
+                     format!(
+@@ -213,7 +257,7 @@ impl Context {
+                         op.kind,
+                         op.from.display(),
+                         op.to.display(),
+-                        err
++                        crate::operation::with_causes(&*err)
+                     ),
+                     &self.controller,
+                 )
+@@ -254,6 +298,7 @@ impl Context {
+         self
+     }
+ 
++    /// Asks what to do with a file that is at the target. It stays there, also for "replace"
+     async fn replace(&mut self, op: &Op) -> Result<ControlFlow<bool, PathBuf>, Box<dyn Error>> {
+         let replace_result = match self.replace_result_opt {
+             Some(result) => result,
+@@ -265,7 +310,6 @@ impl Context {
+                 if apply_to_all {
+                     self.replace_result_opt = Some(replace_result);
+                 }
+-                compio::fs::remove_file(&op.to).await?;
+                 Ok(ControlFlow::Continue(op.to.clone()))
+             }
+             ReplaceResult::KeepBoth => match op.to.parent() {
+@@ -317,6 +361,8 @@ pub struct Op {
+     pub to: PathBuf,
+     pub skipped: Rc<Skip>,
+     pub is_cleanup: bool,
++    /// The user agreed to overwrite the file at the target
++    pub overwrite: bool,
+ }
+ 
+ impl Op {
+@@ -333,22 +379,62 @@ impl Op {
+             to: self.to.clone(),
+             skipped: self.skipped.clone(),
+             is_cleanup: true,
++            overwrite: false,
+         })
+     }
+ 
++    /// Settles a conflict with a file at the target. Some means that the operation ends here with that result
++    async fn ask_about_target(
++        &mut self,
++        ctx: &mut Context,
++    ) -> Result<Option<bool>, Box<dyn Error>> {
++        if self.overwrite || !self.to.is_file() {
++            return Ok(None);
++        }
++        match ctx.replace(self).await? {
++            ControlFlow::Continue(to) => {
++                self.overwrite = to == self.to;
++                self.to = to;
++                Ok(None)
++            }
++            ControlFlow::Break(result) => Ok(Some(result)),
++        }
++    }
++
+     async fn run(&mut self, ctx: &mut Context, progress: Progress) -> Result<bool, Box<dyn Error>> {
+         if self.skipped.normal.get() || (self.is_cleanup && self.skipped.cleanup.get()) {
+             return Ok(true);
+         }
++        if !self.is_cleanup && is_same_entry(&self.from, &self.to) {
++            self.skipped.normal.set(true);
++            self.skipped.cleanup.set(true);
++            return Ok(true);
++        }
+         match self.kind {
+             OpKind::Copy => {
+-                crate::operation::actively_writing_add(self.to.clone());
+-                let result = self.copy(ctx, progress).await;
+-
+-                if result.is_err() {
+-                    _ = compio::fs::remove_file(&self.to).await;
++                if let Some(result) = self.ask_about_target(ctx).await? {
++                    return Ok(result);
++                }
++                let target = self.to.clone();
++                if self.overwrite {
++                    self.to = temporary_beside(&target);
+                 }
+ 
++                crate::operation::actively_writing_add(target.clone());
++                let mut result = self.copy(ctx, progress).await;
++                if result.is_ok() && self.overwrite {
++                    result = match compio::fs::rename(&self.to, &target).await {
++                        Ok(()) => Ok(true),
++                        Err(err) => Err(err.into()),
++                    };
++                }
++                if result.is_err()
++                    && let Some(partial) = ctx.partial.take()
++                {
++                    _ = compio::fs::remove_file(&partial).await;
++                }
++                ctx.partial = None;
++                self.to = target;
+                 crate::operation::actively_writing_remove(&self.to);
+                 return result;
+             }
+@@ -358,20 +444,34 @@ impl Op {
+                     self.skipped.cleanup.set(true);
+                 }
+ 
+-                // Remove `to` if overwriting and it is an existing file
+-                if self.to.is_file() {
+-                    match ctx.replace(self).await? {
+-                        ControlFlow::Continue(to) => {
+-                            self.to = to;
++                if let Some(result) = self.ask_about_target(ctx).await? {
++                    return Ok(result);
++                }
++                let moved = if self.overwrite {
++                    // Takes the place of the old file in one step
++                    compio::fs::rename(&self.from, &self.to).await
++                } else {
++                    // This is atomic and ensures `to` is not created by any other process
++                    match compio::fs::hard_link(&self.from, &self.to).await {
++                        // FAT, exFAT and some network disks have no hard links
++                        Err(err)
++                            if matches!(
++                                err.raw_os_error(),
++                                Some(libc::EPERM | libc::EOPNOTSUPP | libc::ENOSYS | libc::EMLINK)
++                            ) =>
++                        {
++                            rename_new(&self.from, &self.to)
+                         }
+-                        ControlFlow::Break(ret) => {
+-                            return Ok(ret);
++                        result => result,
++                    }
++                };
++                match moved {
++                    Ok(()) => {
++                        if fs::symlink_metadata(&self.from).is_err() {
++                            // Nothing is left to clean up after a rename
++                            self.skipped.cleanup.set(true);
+                         }
+                     }
+-                }
+-                // This is atomic and ensures `to` is not created by any other process
+-                match compio::fs::hard_link(&self.from, &self.to).await {
+-                    Ok(()) => {}
+                     Err(err) => {
+                         // https://docs.rs/windows-sys/latest/windows_sys/Win32/Foundation/constant.ERROR_NOT_SAME_DEVICE.html
+                         #[cfg(windows)]
+@@ -391,8 +491,13 @@ impl Op {
+                                 to: self.to.clone(),
+                                 skipped: self.skipped.clone(),
+                                 is_cleanup: self.is_cleanup,
++                                overwrite: self.overwrite,
+                             };
+-                            return Box::pin(copy_op.run(ctx, progress)).await;
++                            let done = Box::pin(copy_op.run(ctx, progress)).await?;
++                            if done && !cross_device_copy {
++                                ctx.copied_for_move.push(copy_op.to);
++                            }
++                            return Ok(done);
+                         }
+                         return Err(err.into());
+                     }
+@@ -408,28 +513,19 @@ impl Op {
+                 compio::fs::remove_dir(&self.from).await?;
+             }
+             OpKind::Symlink { ref target } => {
+-                // Remove `to` if overwriting and it is an existing file
+-                if self.to.is_file() {
+-                    match ctx.replace(self).await? {
+-                        ControlFlow::Continue(to) => {
+-                            self.to = to;
+-                        }
+-                        ControlFlow::Break(ret) => {
+-                            return Ok(ret);
+-                        }
+-                    }
++                let target = target.clone();
++                if let Some(result) = self.ask_about_target(ctx).await? {
++                    return Ok(result);
+                 }
+-                #[cfg(unix)]
+-                {
+-                    std::os::unix::fs::symlink(target, &self.to)?;
+-                }
+-                #[cfg(windows)]
+-                {
+-                    if target.is_dir() {
+-                        std::os::windows::fs::symlink_dir(target, &self.to)?;
+-                    } else {
+-                        std::os::windows::fs::symlink_file(target, &self.to)?;
++                if self.overwrite {
++                    let link = temporary_beside(&self.to);
++                    std::os::unix::fs::symlink(target, &link)?;
++                    if let Err(err) = fs::rename(&link, &self.to) {
++                        _ = fs::remove_file(&link);
++                        return Err(err.into());
+                     }
++                } else {
++                    std::os::unix::fs::symlink(target, &self.to)?;
+                 }
+             }
+         }
+@@ -441,18 +537,6 @@ impl Op {
+         ctx: &mut Context,
+         mut progress: Progress,
+     ) -> Result<bool, Box<dyn Error>> {
+-        // Remove `to` if overwriting and it is an existing file
+-        if self.to.is_file() {
+-            match ctx.replace(self).await? {
+-                ControlFlow::Continue(to) => {
+-                    self.to = to;
+-                }
+-                ControlFlow::Break(ret) => {
+-                    return Ok(ret);
+-                }
+-            }
+-        }
+-
+         let (from_file_open_result, metadata, to_file_open_result) = cosmic::iced::futures::join!(
+             async {
+                 compio::fs::OpenOptions::new()
+@@ -472,10 +556,20 @@ impl Op {
+             }
+         );
+ 
++        if to_file_open_result.is_ok() {
++            ctx.partial = Some(self.to.clone());
++        }
+         let from_file = from_file_open_result?;
+ 
+         let mut to_file = match to_file_open_result {
+             Ok(file) => file,
++            // Somebody else created it a moment ago, or it is a broken link. It is not ours to replace
++            Err(why) if why.kind() == std::io::ErrorKind::AlreadyExists => {
++                _ = from_file.close().await;
++                return Err(why)
++                    .with_context(|| format!("{} exists", self.to.display()))
++                    .map_err(Into::into);
++            }
+             #[cfg(not(feature = "gvfs"))]
+             Err(why) => {
+                 _ = from_file.close().await;
+@@ -486,6 +580,7 @@ impl Op {
+             #[cfg(feature = "gvfs")]
+             Err(_why) => {
+                 _ = from_file.close().await;
++                ctx.partial = Some(self.to.clone());
+                 return self
+                     .gio_file_copy(ctx, progress)
+                     .await
+@@ -602,7 +697,14 @@ impl Op {
+             }
+         }
+ 
+-        _ = to_file.close().await;
++        // The old file goes away next, so the new content must not be in the memory only
++        if self.overwrite {
++            match to_file.sync_all().await {
++                Err(err) if !cannot_flush(&err) => Err(err).context("failed to write to disk")?,
++                _ => {}
++            }
++        }
++        to_file.close().await.context("failed to write")?;
+ 
+         Ok(true)
+     }
+diff --git a/src/operation/safety_tests.rs b/src/operation/safety_tests.rs
+new file mode 100644
+index 0000000..0739309
+--- /dev/null
++++ b/src/operation/safety_tests.rs
+@@ -0,0 +1,497 @@
++// SPDX-License-Identifier: GPL-3.0-only
++// Copyright 2026 Gino
++
++//! What must never happen to the files of the user: a source or an older file that is damaged by a copy, a move, a
++//! cancel, an error or a kill.
++
++use super::{Controller, Operation, OperationError, OperationSelection, ReplaceResult};
++use crate::app::{DialogPage, Message};
++use cosmic::iced::futures::{StreamExt, channel::mpsc, future};
++use std::collections::BTreeMap;
++use std::os::unix::fs::{PermissionsExt, symlink};
++use std::path::{Path, PathBuf};
++use std::time::Duration;
++use std::{fs, process};
++use tempfile::TempDir;
++
++/// Runs an operation and gives `answer` to every question about an existing file
++async fn run(
++    operation: Operation,
++    controller: Controller,
++    answer: ReplaceResult,
++) -> (Result<OperationSelection, OperationError>, usize) {
++    let (tx, mut rx) = mpsc::channel(1);
++    let tx = tokio::sync::Mutex::new(tx).into();
++    let questions = async move {
++        let mut count = 0;
++        while let Some(message) = rx.next().await {
++            if let Message::DialogPush(DialogPage::Replace { tx, .. }, _) = message {
++                count += 1;
++                tx.send(answer).await.unwrap();
++            }
++        }
++        count
++    };
++    let work = async move { operation.perform(&tx, controller).await };
++    let (count, result) = future::join(questions, work).await;
++    (result, count)
++}
++
++async fn copy(paths: Vec<PathBuf>, to: &Path, answer: ReplaceResult) -> usize {
++    let to = to.to_path_buf();
++    let (result, count) = run(Operation::Copy { paths, to }, Controller::default(), answer).await;
++    result.unwrap();
++    count
++}
++
++async fn move_to(paths: Vec<PathBuf>, to: &Path, answer: ReplaceResult) -> usize {
++    let operation = Operation::Move {
++        paths,
++        to: to.to_path_buf(),
++        cross_device_copy: false,
++    };
++    let (result, count) = run(operation, Controller::default(), answer).await;
++    result.unwrap();
++    count
++}
++
++/// Everything below a folder: relative path to kind, permissions and content
++fn tree(root: &Path) -> BTreeMap<PathBuf, (char, u32, Vec<u8>)> {
++    walkdir::WalkDir::new(root)
++        .min_depth(1)
++        .into_iter()
++        .map(|entry| {
++            let entry = entry.unwrap();
++            let path = entry.path();
++            let mode = entry.metadata().unwrap().permissions().mode() & 0o777;
++            let content = if entry.path_is_symlink() {
++                (
++                    'l',
++                    0,
++                    fs::read_link(path)
++                        .unwrap()
++                        .into_os_string()
++                        .into_encoded_bytes(),
++                )
++            } else if path.is_dir() {
++                ('d', mode, Vec::new())
++            } else {
++                ('f', mode, fs::read(path).unwrap())
++            };
++            (path.strip_prefix(root).unwrap().to_path_buf(), content)
++        })
++        .collect()
++}
++
++/// A folder with the cases that are easy to get wrong
++fn sample(root: &Path) -> PathBuf {
++    let dir = root.join("Dự án");
++    fs::create_dir_all(dir.join("Thư mục trống")).unwrap();
++    fs::create_dir_all(dir.join("Ảnh/Đà Nẵng")).unwrap();
++    fs::write(dir.join("Ảnh/Đà Nẵng/biển 1.jpg"), vec![7; 300_000]).unwrap();
++    fs::write(dir.join("rỗng.txt"), "").unwrap();
++    fs::write(dir.join("chỉ đọc.txt"), "không sửa").unwrap();
++    fs::set_permissions(dir.join("chỉ đọc.txt"), fs::Permissions::from_mode(0o444)).unwrap();
++    fs::write(dir.join("chạy.sh"), "#!/bin/sh").unwrap();
++    fs::set_permissions(dir.join("chạy.sh"), fs::Permissions::from_mode(0o755)).unwrap();
++    symlink("Ảnh/Đà Nẵng", dir.join("lối tắt")).unwrap();
++    symlink("không có", dir.join("lối tắt hỏng")).unwrap();
++    dir
++}
++
++/// No unfinished file of ours is left
++fn no_leftovers(root: &Path) {
++    let parts: Vec<_> = tree(root)
++        .into_keys()
++        .filter(|path| path.to_string_lossy().contains(".part"))
++        .collect();
++    assert_eq!(parts, Vec::<PathBuf>::new());
++}
++
++/// Another disk than the temporary folder, so that a move has to copy. `/dev/shm` is always a file system of its own
++fn other_disk() -> TempDir {
++    TempDir::new_in(std::env::var("OCHNA_TEST_DISK").unwrap_or("/dev/shm".into())).unwrap()
++}
++
++#[compio::test]
++async fn copy_keeps_a_whole_tree() {
++    let root = TempDir::new().unwrap();
++    let source = sample(root.path());
++    let before = tree(&source);
++    let to = TempDir::new().unwrap();
++    assert_eq!(
++        copy(vec![source.clone()], to.path(), ReplaceResult::Cancel).await,
++        0
++    );
++    assert_eq!(tree(&to.path().join("Dự án")), before);
++    assert_eq!(tree(&source), before, "the source is unchanged");
++}
++
++#[compio::test]
++async fn move_keeps_a_whole_tree_on_one_disk_and_between_two() {
++    for to in [TempDir::new().unwrap(), other_disk()] {
++        let root = TempDir::new().unwrap();
++        let source = sample(root.path());
++        let before = tree(&source);
++        move_to(vec![source.clone()], to.path(), ReplaceResult::Cancel).await;
++        assert_eq!(tree(&to.path().join("Dự án")), before);
++        assert!(!source.exists());
++    }
++}
++
++#[compio::test]
++async fn trash_and_restore_bring_a_tree_back() {
++    // The trash of the user running the test, in the home folder because /tmp may have none
++    let root = TempDir::new_in(crate::home_dir()).unwrap();
++    let source = sample(root.path());
++    let before = tree(&source);
++
++    let delete = Operation::Delete {
++        paths: vec![source.clone()],
++    };
++    run(delete, Controller::default(), ReplaceResult::Cancel)
++        .await
++        .0
++        .unwrap();
++    assert!(!source.exists());
++
++    let items: Vec<_> = trash::os_limited::list()
++        .unwrap()
++        .into_iter()
++        .filter(|item| item.original_path() == source)
++        .collect();
++    assert_eq!(items.len(), 1);
++    run(
++        Operation::Restore { items },
++        Controller::default(),
++        ReplaceResult::Cancel,
++    )
++    .await
++    .0
++    .unwrap();
++    assert_eq!(tree(&source), before);
++}
++
++#[compio::test]
++async fn every_answer_to_a_conflict_is_kept() {
++    for same_disk in [true, false] {
++        for is_move in [true, false] {
++            for (answer, old_name, new_name) in [
++                (ReplaceResult::Replace(false), "mới", None),
++                (ReplaceResult::Skip(false), "cũ", None),
++                (ReplaceResult::KeepBoth, "cũ", Some("mới")),
++                (ReplaceResult::Cancel, "cũ", None),
++            ] {
++                let from = TempDir::new().unwrap();
++                let to = if same_disk {
++                    TempDir::new().unwrap()
++                } else {
++                    other_disk()
++                };
++                let source = from.path().join("ghi chú.txt");
++                let target = to.path().join("ghi chú.txt");
++                fs::write(&source, "mới").unwrap();
++                fs::write(&target, "cũ").unwrap();
++
++                let count = if is_move {
++                    move_to(vec![source.clone()], to.path(), answer).await
++                } else {
++                    copy(vec![source.clone()], to.path(), answer).await
++                };
++                let case = format!("{answer:?}, move {is_move}, same disk {same_disk}");
++                assert_eq!(count, 1, "asked once: {case}");
++                assert_eq!(fs::read_to_string(&target).unwrap(), old_name, "{case}");
++                let others: Vec<_> = tree(to.path())
++                    .into_iter()
++                    .filter(|(path, _)| path != Path::new("ghi chú.txt"))
++                    .collect();
++                match new_name {
++                    Some(content) => {
++                        assert_eq!(others.len(), 1, "{case}");
++                        assert_eq!(others[0].1.2, content.as_bytes(), "{case}");
++                    }
++                    None => assert_eq!(others, [], "{case}"),
++                }
++                let gone = is_move
++                    && matches!(answer, ReplaceResult::Replace(_) | ReplaceResult::KeepBoth);
++                assert_eq!(source.exists(), !gone, "{case}");
++            }
++        }
++    }
++}
++
++/// A pipe instead of a file cannot be copied, and a file without read permission fails when it is opened
++#[compio::test]
++async fn an_error_leaves_the_old_file() {
++    let from = TempDir::new().unwrap();
++    for to in [TempDir::new().unwrap(), other_disk()] {
++        let source = from.path().join("a.txt");
++        let target = to.path().join("a.txt");
++        fs::write(&source, "mới").unwrap();
++        fs::set_permissions(&source, fs::Permissions::from_mode(0o000)).unwrap();
++        fs::write(&target, "cũ").unwrap();
++        let operation = Operation::Copy {
++            paths: vec![source.clone()],
++            to: to.path().into(),
++        };
++        let (result, _) = run(
++            operation,
++            Controller::default(),
++            ReplaceResult::Replace(false),
++        )
++        .await;
++        // Root may read everything, then the copy is right to succeed
++        let expected = if result.is_err() { "cũ" } else { "mới" };
++        assert_eq!(fs::read_to_string(&target).unwrap(), expected);
++        assert!(source.exists());
++        no_leftovers(to.path());
++        fs::remove_file(&source).unwrap();
++    }
++}
++
++const BIG: usize = 400_000_000;
++
++#[compio::test]
++async fn a_cancel_leaves_the_old_file_and_the_source() {
++    let from = TempDir::new().unwrap();
++    let to = other_disk();
++    let (source, target) = (from.path().join("phim.mkv"), to.path().join("phim.mkv"));
++    fs::File::create(&source)
++        .unwrap()
++        .set_len(BIG as u64)
++        .unwrap();
++    for is_move in [false, true] {
++        fs::write(&target, "cũ").unwrap();
++        let controller = Controller::default();
++        let cancel = controller.clone();
++        std::thread::spawn(move || {
++            while cancel.progress() < 0.05 {
++                std::thread::sleep(Duration::from_millis(1));
++            }
++            cancel.cancel();
++        });
++        let (paths, to_dir) = (vec![source.clone()], to.path().to_path_buf());
++        let operation = if is_move {
++            Operation::Move {
++                paths,
++                to: to_dir,
++                cross_device_copy: false,
++            }
++        } else {
++            Operation::Copy { paths, to: to_dir }
++        };
++        let (result, _) = run(operation, controller.clone(), ReplaceResult::Replace(false)).await;
++        assert!(controller.is_cancelled(), "it is a cancel, not a failure");
++        assert!(
++            result.is_err(),
++            "the copy was finished before the cancel, the file is too small for this test"
++        );
++        assert_eq!(fs::read_to_string(&target).unwrap(), "cũ");
++        assert_eq!(fs::metadata(&source).unwrap().len(), BIG as u64);
++        no_leftovers(to.path());
++    }
++}
++
++const CHILD: &str = "COSMIC_FILES_KILL_TEST";
++
++/// Not a test of its own: the program that `a_kill_leaves_...` starts and kills
++#[compio::test]
++async fn child_that_is_killed() {
++    if let Some(paths) = std::env::var_os(CHILD) {
++        let paths: Vec<_> = std::env::split_paths(&paths).collect();
++        let operation = Operation::Move {
++            paths: vec![paths[0].clone()],
++            to: paths[1].clone(),
++            cross_device_copy: false,
++        };
++        _ = run(
++            operation,
++            Controller::default(),
++            ReplaceResult::Replace(false),
++        )
++        .await;
++    }
++}
++
++#[test]
++fn a_kill_leaves_the_old_file_or_the_new_one() {
++    let from = TempDir::new().unwrap();
++    let to = other_disk();
++    let (source, target) = (from.path().join("phim.mkv"), to.path().join("phim.mkv"));
++    let mut killed_while_writing = 0;
++    for delay in [5, 20, 40, 60, 80, 120, 160, 240] {
++        fs::File::create(&source)
++            .unwrap()
++            .set_len(BIG as u64)
++            .unwrap();
++        fs::write(&target, "cũ").unwrap();
++        let mut child = process::Command::new(std::env::current_exe().unwrap())
++            .args(["--exact", "operation::safety_tests::child_that_is_killed"])
++            .env(
++                CHILD,
++                std::env::join_paths([&source, &to.path().to_path_buf()]).unwrap(),
++            )
++            .stdout(process::Stdio::null())
++            .spawn()
++            .unwrap();
++        std::thread::sleep(Duration::from_millis(delay));
++        _ = child.kill();
++        child.wait().unwrap();
++
++        let size = fs::metadata(&target).unwrap().len();
++        if size == 3 {
++            assert_eq!(fs::read_to_string(&target).unwrap(), "cũ");
++            assert_eq!(
++                fs::metadata(&source).unwrap().len(),
++                BIG as u64,
++                "the source is whole"
++            );
++        } else {
++            assert_eq!(size, BIG as u64, "the new file is whole");
++        }
++        for path in tree(to.path())
++            .into_keys()
++            .filter(|path| path.to_string_lossy().contains(".part"))
++        {
++            killed_while_writing += 1;
++            fs::remove_file(to.path().join(path)).unwrap();
++        }
++    }
++    assert!(
++        killed_while_writing > 0,
++        "no kill came in the middle of a copy, so nothing was tested"
++    );
++}
++
++/// Search results are files from many folders, and names like `image.png` are in many of them
++#[compio::test]
++async fn two_files_with_one_name_both_arrive() {
++    for to in [TempDir::new().unwrap(), other_disk()] {
++        for is_move in [true, false] {
++            let from = TempDir::new().unwrap();
++            let mut paths = Vec::new();
++            for folder in ["một", "hai", "ba"] {
++                fs::create_dir(from.path().join(folder)).unwrap();
++                let path = from.path().join(folder).join("ảnh.png");
++                fs::write(&path, folder).unwrap();
++                paths.push(path);
++            }
++            let dir = to.path().join(if is_move { "chuyển" } else { "chép" });
++            fs::create_dir(&dir).unwrap();
++            if is_move {
++                move_to(paths, &dir, ReplaceResult::KeepBoth).await;
++            } else {
++                copy(paths, &dir, ReplaceResult::KeepBoth).await;
++            }
++            let mut contents: Vec<_> = tree(&dir)
++                .into_values()
++                .map(|(_, _, content)| String::from_utf8(content).unwrap())
++                .collect();
++            contents.sort();
++            assert_eq!(contents, ["ba", "hai", "một"], "move {is_move}");
++        }
++    }
++}
++
++/// A folder has two addresses when a link leads to it. Moving a file from one to the other must not remove it
++#[compio::test]
++async fn a_file_moved_onto_itself_stays() {
++    let root = TempDir::new().unwrap();
++    let dir = root.path().join("thật");
++    fs::create_dir_all(dir.join("con")).unwrap();
++    fs::write(dir.join("a.txt"), "nội dung").unwrap();
++    fs::write(dir.join("con/b.txt"), "nội dung").unwrap();
++    symlink("a.txt", dir.join("lối tắt")).unwrap();
++    symlink(&dir, root.path().join("đường khác")).unwrap();
++    let before = tree(&dir);
++    for is_move in [true, false] {
++        for name in ["a.txt", "con", "lối tắt"] {
++            let paths = vec![dir.join(name)];
++            let to = root.path().join("đường khác");
++            let operation = if is_move {
++                Operation::Move { paths, to, cross_device_copy: false }
++            } else {
++                Operation::Copy { paths, to }
++            };
++            // An error is as good as success, as long as nothing is lost
++            _ = run(operation, Controller::default(), ReplaceResult::Replace(false)).await;
++            assert_eq!(tree(&dir), before, "{name}, move {is_move}");
++        }
++    }
++}
++
++/// The window checks the name before, but another program can be faster
++#[compio::test]
++async fn a_file_that_appeared_meanwhile_is_not_overwritten() {
++    let root = TempDir::new().unwrap();
++    let (a, b) = (root.path().join("a.txt"), root.path().join("b.txt"));
++    fs::write(&a, "a").unwrap();
++    fs::write(&b, "b").unwrap();
++    let operations = [
++        Operation::Rename { from: a.clone(), to: b.clone() },
++        Operation::NewFile { path: b.clone() },
++        Operation::Compress {
++            paths: vec![a.clone()],
++            to: b.clone(),
++            archive_type: crate::app::ArchiveType::Zip,
++            password: None,
++        },
++        Operation::Compress {
++            paths: vec![a.clone()],
++            to: b.clone(),
++            archive_type: crate::app::ArchiveType::Tgz,
++            password: None,
++        },
++    ];
++    for operation in operations {
++        let name = format!("{operation:?}");
++        let (result, _) = run(operation, Controller::default(), ReplaceResult::Cancel).await;
++        assert_eq!(fs::read_to_string(&b).unwrap(), "b", "{name}");
++        assert_eq!(fs::read_to_string(&a).unwrap(), "a", "{name}");
++        assert!(result.is_err(), "{name}");
++    }
++}
++
++/// A broken link is a thing of the user, too
++#[compio::test]
++async fn a_broken_link_at_the_target_stays() {
++    let from = TempDir::new().unwrap();
++    let to = TempDir::new().unwrap();
++    let source = from.path().join("a");
++    fs::write(&source, "nội dung").unwrap();
++    symlink("không có", to.path().join("a")).unwrap();
++    let operation = Operation::Move { paths: vec![source.clone()], to: to.path().into(), cross_device_copy: false };
++    _ = run(operation, Controller::default(), ReplaceResult::Replace(false)).await;
++    assert!(source.exists());
++    assert_eq!(fs::read_link(to.path().join("a")).unwrap(), Path::new("không có"));
++}
++
++/// Needs a disk that takes files and then fails to write them, see `packaging/disk-test.sh` of ochna-files. FROM and TO are folders
++#[compio::test]
++#[ignore = "needs a broken disk"]
++async fn a_move_to_a_broken_disk_keeps_the_sources() {
++    let to = PathBuf::from(std::env::var("OCHNA_TEST_BAD_DISK").unwrap());
++    let from = TempDir::new().unwrap();
++    let paths: Vec<_> = (0..5).map(|n| from.path().join(format!("ảnh {n}.jpg"))).collect();
++    for path in &paths {
++        fs::write(path, vec![7; 200_000]).unwrap();
++    }
++    let operation = Operation::Move { paths: paths.clone(), to, cross_device_copy: false };
++    let (result, _) = run(operation, Controller::default(), ReplaceResult::Cancel).await;
++    println!("{:?}", result.as_ref().map(|_| "moved").map_err(ToString::to_string));
++    assert!(result.is_err());
++    assert!(paths.iter().all(|path| path.exists()), "the sources are the only good copies");
++}
++
++/// Needs one folder mounted at a second place, see `packaging/disk-test.sh` of ochna-files
++#[compio::test]
++#[ignore = "needs a folder mounted twice"]
++async fn a_move_between_two_mounts_of_one_folder_keeps_the_file() {
++    let places = std::env::var("OCHNA_TEST_MOUNTED_TWICE").unwrap();
++    let (one, other) = places.split_once(':').unwrap();
++    let file = Path::new(one).join("a.txt");
++    fs::write(&file, "nội dung").unwrap();
++    let operation = Operation::Move { paths: vec![file.clone()], to: other.into(), cross_device_copy: false };
++    _ = run(operation, Controller::default(), ReplaceResult::Replace(false)).await;
++    assert_eq!(fs::read_to_string(&file).unwrap(), "nội dung");
++}

@@ -171,3 +171,15 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Type: bug between COSMIC and Qt, found with Notepad Next (2026-12-28). Status: fixed by the order in `packaging/desktop/files/usr/lib/environment.d/90-ochna-fcitx5.conf`. Not published yet.
 - Cause: `QT_IM_MODULES=wayland;fcitx;ibus` lets Qt talk to the input method over Wayland. COSMIC then ends the menu right after it opens (`popup_done` in the Wayland log, in 2 of 2 runs with `wayland` first and in 0 of 2 with `fcitx` first). Why COSMIC does that is not known.
 - Fix: `fcitx` first, `wayland` second for programs that bring their own Qt and have no fcitx module.
+
+### OCHNA-A030: COSMIC Files loses files
+
+- Type: bug in COSMIC Files 1.11, found while building ochna-files (2026-12-28). Status: fixed by `desktop/patches/cosmic-files/0002-ochna-safe-file-operations.patch`, tested in the VM. Not published yet.
+- What lost a file:
+  1. overwriting removed the old file before the new one was copied, so a cancel, an error or a crash lost it;
+  2. files with one name from several folders (search results), moved together, replaced one another without a question;
+  3. a file moved onto itself through a link to its folder or a second mount was removed;
+  4. a move to another disk removed the sources although the disk had failed to write the copies;
+  5. a new name, a new file, an archive or a restored file replaced something that had appeared there a moment before.
+- Fix: new content goes to a hidden file beside the target and is renamed over it when it is complete; every other rename and new file fails when the name is taken; the copies are flushed, and checked, before a source is removed.
+- Tests: `src/operation/safety_tests.rs` in the patch, the same as in ochna-files. Nine of them fail on the unchanged program. On FAT32, a double mount and a failing disk: `packaging/disk-test.sh` of ochna-files.
