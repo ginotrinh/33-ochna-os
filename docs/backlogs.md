@@ -159,3 +159,9 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 ### OCHNA-A027: the desktop stays without icons when its program is restarted
 
 - Type: fault. Status: idea, seen in the VM (2026-12-27, `cosmic-files` with OCHNA-A026). After `cosmic-files-applet` ended, the session started it again, but no icon came back until the next login. Not known: whether the unpatched program does the same, which decides if it is ours. It matters after a crash and after an update without a login.
+
+### OCHNA-A028: a screenshot has a file address other programs cannot read
+
+- Type: bug in COSMIC, found while trying ShareX for Linux (2026-12-28). Status: fix in `desktop/patches/xdg-desktop-portal-cosmic/0001-ochna-screenshot-file-uri.patch`, being tested in the VM.
+- Cause: the portal builds `file:///` plus an absolute path, so the address is `file:////tmp/x.png`. .NET reads four slashes as a Windows share and looks for `/\\tmp\x.png`; ShareX shows "Could not find file" for every capture.
+- Fix: the address comes from the `url` crate, which also escapes spaces and accents.
