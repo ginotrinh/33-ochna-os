@@ -165,3 +165,9 @@ Lỗi của chính OchnaOS (kernel, nền, desktop, cập nhật) giữ trong `H
 - Type: bug in COSMIC, found while trying ShareX for Linux (2026-12-28). Status: fixed by `desktop/patches/xdg-desktop-portal-cosmic/0001-ochna-screenshot-file-uri.patch`, tried in the VM with the official ShareX 22.5.0.2231: package +ochna64 fails on every capture, +ochna65 saves full screen and region; `cosmic-screenshot` works in both modes. Not published yet.
 - Cause: the portal builds `file:///` plus an absolute path, so the address is `file:////tmp/x.png`. .NET reads four slashes as a Windows share and looks for `/\\tmp\x.png`; ShareX shows "Could not find file" for every capture.
 - Fix: the address comes from the `url` crate, which also escapes spaces and accents.
+
+### OCHNA-A029: menus of Qt programs close at once
+
+- Type: bug between COSMIC and Qt, found with Notepad Next (2026-12-28). Status: fixed by the order in `packaging/desktop/files/usr/lib/environment.d/90-ochna-fcitx5.conf`. Not published yet.
+- Cause: `QT_IM_MODULES=wayland;fcitx;ibus` lets Qt talk to the input method over Wayland. COSMIC then ends the menu right after it opens (`popup_done` in the Wayland log, in 2 of 2 runs with `wayland` first and in 0 of 2 with `fcitx` first). Why COSMIC does that is not known.
+- Fix: `fcitx` first, `wayland` second for programs that bring their own Qt and have no fcitx module.
