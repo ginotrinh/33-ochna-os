@@ -1,0 +1,40 @@
+OCHNA-A028: a screenshot has a valid file:// address (ShareX and other .NET programs could not open it)
+
+diff --git a/src/screenshot.rs b/src/screenshot.rs
+index ed33c57..44add93 100644
+--- a/src/screenshot.rs
++++ b/src/screenshot.rs
+@@ -561,7 +561,7 @@ impl Screenshot {
+ 
+         // connection.object_server().remove::<Request, _>(&handle);
+         PortalResponse::Success(ScreenshotResult {
+-            uri: format!("file:///{}", doc_path.display()),
++            uri: file_uri(&doc_path),
+         })
+     }
+ 
+@@ -749,7 +749,7 @@ pub fn update_msg(
+ 
+             let response = if success && let Some(image_path) = image_path {
+                 PortalResponse::Success(ScreenshotResult {
+-                    uri: format!("file:///{}", image_path.display()),
++                    uri: file_uri(&image_path),
+                 })
+             } else if success && image_path.is_none() {
+                 PortalResponse::Success(ScreenshotResult {
+@@ -985,3 +985,15 @@ pub fn update_args(
+         cosmic::Task::none()
+     }
+ }
++
++/// The `file://` address of a screenshot, with special characters escaped.
++// OCHNA-A028: ShareX could not open any screenshot
++// BUG: "file:///" plus an absolute path gave "file:////tmp/x.png"; .NET reads that as a Windows share.
++// FIX: build the address with the url crate, as file_chooser.rs does.
++// WHY: only dropping one slash would leave spaces and accents in a folder name unescaped.
++fn file_uri(path: &std::path::Path) -> String {
++    match url::Url::from_file_path(path) {
++        Ok(url) => url.into(),
++        Err(()) => format!("file://{}", path.display()),
++    }
++}
